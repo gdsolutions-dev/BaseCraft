@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ci:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} (${{ matrix.shard }}/4)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -24,6 +24,13 @@ jobs:
         # macOS (2026-11-29): build and unit tests only, no e2e or benches (owner: no interactive session); installers signed and notarized
         # where the secrets exist (2026-12-03, scripts/mac-dist.sh).
         os: [windows-latest, ubuntu-latest, macos-latest]
+        # The e2e suite (over 1,200 scenarios, one worker) no longer fits one 90-minute job: four shards per system. Shard 1 also runs
+        # the unit tests, the benches and the installers; macOS has shard 1 only (no e2e).
+        shard: [1, 2, 3, 4]
+        exclude:
+          - { os: macos-latest, shard: 2 }
+          - { os: macos-latest, shard: 3 }
+          - { os: macos-latest, shard: 4 }
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
     # Live PostgreSQL tests (G3), Linux only: service containers need a Linux runner, and an empty image is not started.
@@ -70,12 +77,13 @@ jobs:
           for _ in $(seq 1 30); do docker exec "$PG" pg_isready -U basecraft -d basecraft_test && break; sleep 1; done
           docker exec "$PG" psql -U basecraft -d basecraft_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" -c "SHOW ssl"
       - run: npm test
+        if: matrix.shard == 1
         env:
           BASECRAFT_PG_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require' || '' }}
           BASECRAFT_MSSQL_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require' || '' }}
       # Access dates are read as wall-clock UTC: the reader must not depend on the machine's time zone.
       - name: Access reader in other time zones
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard == 1
         run: |
           TZ=America/New_York npx vitest run --configLoader runner src/main/links/access.test.ts
           TZ=Asia/Tokyo npx vitest run --configLoader runner src/main/links/access.test.ts
@@ -89,31 +97,40 @@ jobs:
       # e2e writes test-results/perf-a1.json, which the strict bench reads: keep this order.
       - name: e2e (Linux, under xvfb)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run e2e
+        run: xvfb-run -a npm run e2e -- --shard=${{ matrix.shard }}/4
         env:
           BASECRAFT_PG_TEST_URL: postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require
           BASECRAFT_MSSQL_TEST_URL: sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require
       - name: e2e
         if: runner.os == 'Windows'
-        run: npm run e2e
-      # The strict bench reads the e2e output: none on macOS.
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4
+      # The strict bench reads the e2e output (test-results/perf-a1.json, written by recette-a1.spec.ts): none on macOS. That spec may
+      # be in another shard: run it alone here when this shard did not.
       - name: Benches
-        if: runner.os != 'macOS'
-        run: npm run bench
+        if: runner.os != 'macOS' && matrix.shard == 1
+        shell: bash
+        run: |
+          if [ ! -f test-results/perf-a1.json ]; then
+            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx playwright test tests/e2e/recette-a1.spec.ts; else npx playwright test tests/e2e/recette-a1.spec.ts; fi
+          fi
+          npm run bench
         env:
           BASECRAFT_BENCH_STRICT: 1
           BASECRAFT_BENCH_FACTOR: 2
       # Test builds: the dist:* scripts run the strict licence check, which blocks while an exception is pending.
       - run: npx electron-vite build
+        if: matrix.shard == 1
       - run: npm run build:webclient
+        if: matrix.shard == 1
       - run: node scripts/licenses.mjs --allow-pending
+        if: matrix.shard == 1
       - name: Installers (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.shard == 1
         run: npx electron-builder --win --x64 --publish never
       # Signed (Developer ID) and notarized where the repository has the secrets, unsigned elsewhere: scripts/mac-dist.sh.
       # The secrets go to these two steps only.
       - name: Installers (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.shard == 1
         run: bash scripts/mac-dist.sh dist
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -123,9 +140,10 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # ponytail: .deb needs author.email (decision gate, Task 13); once set, drop "AppImage tar.gz" to build all targets.
       - name: Installers (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard == 1
         run: npx electron-builder --linux AppImage tar.gz --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 1
         with:
           name: installers-${{ runner.os }}
           path: |
@@ -138,18 +156,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: The packaged application starts and serves (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.shard == 1
         run: npm run smoke:packaged
       - name: The packaged application starts and serves (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.shard == 1
         run: npm run smoke:packaged
       - name: The packaged application starts and serves (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.shard == 1
         run: xvfb-run -a npm run smoke:packaged
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: diagnostics-${{ runner.os }}
+          name: diagnostics-${{ runner.os }}-${{ matrix.shard }}
           path: |
             test-results/
             playwright-report/

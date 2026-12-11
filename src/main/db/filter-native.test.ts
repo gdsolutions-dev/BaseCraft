@@ -27,8 +27,10 @@ beforeEach(() => {
   createTable(db, T);
   const ins = db.prepare('INSERT INTO "N" ("Big", "Small", "Mid", "Ok", "Dbl") VALUES (?, ?, ?, ?, ?)');
   const big = [null, 0, 1, -1, 2, 3, 7, 100, -2147483648, 2147483647, 5, 5];
+  db.exec('BEGIN'); // one write to disk, not 120: a slow CI disk took over 60 s
   for (let i = 0; i < 120; i++) ins.run(big[i % big.length]!, i % 4 === 0 ? null : i % 256, i % 5 === 0 ? null : (i % 40) - 20, i % 2, i % 6 === 0 ? null : i / 4);
-});
+  db.exec('COMMIT');
+}, 180_000);
 afterEach(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 const CRITERIA = [
@@ -108,7 +110,7 @@ describe.each(SORT_ORDERS as readonly SortOrderId[])('text equality through the 
     const ins = wdb.prepare('INSERT INTO "W" ("Mot", "Long") VALUES (?, ?)');
     for (let i = 0; i < 6200; i++) ins.run(WORDS[i % WORDS.length]!, WORDS[(i * 7) % WORDS.length]!);
     wdb.exec('COMMIT');
-  });
+  }, 180_000);
   afterEach(() => wdb.close());
   const ref = (field: string, lit: string) => {
     const c = compileFilter(tableDesign(wdb, 'W'), [{ field, criteria: `="${lit.replaceAll('"', '""')}"` }], FR, undefined, { native: false });

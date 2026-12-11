@@ -55,7 +55,7 @@ describe.skipIf(!liveUrl)('export to PostgreSQL (live)', () => {
       expect(await s.exportToServer({ ref: { kind: 'table', name: 'Commandes' } }, req('Copie', true), noop)).toMatchObject({ ok: true, rows: 5 });
       const c = await openPg(params, login);
       try {
-        const t = (await c.tables()).find((x) => x.name === 'Copie' && x.schema === schema)!;
+        const t = (await c.tables()).find((x) => x.remote === 'Copie' && x.schema === schema)!; // the link name of a table outside public is <schema>_<table>: the server name is `remote`
         expect(t.key.length).toBe(1);
       } finally { await c.close(); }
     });

@@ -4,10 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinkInfo, ServerLinkInfo } from '../../shared/api';
+import { sameName } from '../../shared/field-types';
 import type { ImportProgress } from '../../shared/import-text';
 import type { ServerImportResult } from '../../shared/migrate';
 import type { OdbcRequest } from '../../shared/odbc';
 import { api } from '../bridge';
+import { missingSources } from '../database-tools/dependencies';
+import { loadDepWorld } from '../database-tools/load-world';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 import { LinkForm } from './LinkDialog';
 
@@ -32,8 +35,10 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
   const [known, setKnown] = useState<LinkInfo[]>([]); // B2: the ODBC sources this front-end already links
   const [canRemember, setCanRemember] = useState(false);
   const [remember, setRemember] = useState(true);
-  const [link, setLink] = useState(false); // D1: link the tables (read-only, kept in memory) instead of copying them
-  const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables'] } | null>(null);
+  const [link, setLink] = useState(false); // link the tables (read live on the source) instead of copying them
+  const [writable, setWritable] = useState(false); // Link: the tables take changes (off: read-only, the source's `writable`)
+  // picked: the tables the base's objects use and it does not have (an Access application converted without its ODBC links): ticked at first
+  const [info, setInfo] = useState<{ label: string; tables: ServerLinkInfo['tables']; picked: string[] } | null>(null);
   const [done, setDone] = useState<Extract<ServerImportResult, { ok: true }> | null>(null);
   const noted = useRef(false); // a link that left values empty shows the result: its form must not close the dialog
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -45,7 +50,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     void api.links.list().then((l) => setKnown(l.filter((x, i) => x.kind === 'odbc' && x.params && l.findIndex((y) => y.sourceId === x.sourceId) === i)), () => undefined);
     void api.links.canRemember().then(setCanRemember, () => setCanRemember(false));
   }, []);
-  const req: OdbcRequest = { dsn, connection: dsn === '' ? connection : '', user, password };
+  const req: OdbcRequest = { dsn, connection: dsn === '' ? connection : '', user, password, ...(link && writable && { writable: true }) };
   const ok = dsn !== '' || connection.trim() !== '';
   const edit = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setError(null); };
 
@@ -59,7 +64,8 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     try {
       const got = await api.odbc.inspect(req, canRemember && remember);
       if (pick) return onClose({ connection: got.connection, user: got.user, label: got.label, timeout: 60 });
-      setInfo(got);
+      const missing = await loadDepWorld(api).then(missingSources, () => []); // unreadable: nothing ticked, as before
+      setInfo({ ...got, picked: got.tables.filter((x) => missing.some((m) => sameName(m, x.remote))).map((x) => x.name) });
     } catch (e) {
       const m = errorMessage(e);
       setError(t(m.key, m.params));
@@ -98,11 +104,13 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
     };
     const busyNote = (
       <div data-testid="import-progress" className="migrate-progress">
-        <p className="modal-message" role="status">{progress?.label ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('migrate.connecting')}</p>
-        <progress max={progress?.total || 1} value={progress?.done ?? 0} />
+        <p className="modal-message" role="status">{progress?.label
+          ? progress.total ? t('migrate.progress', { table: progress.label, done: progress.done, total: progress.total, count: progress.total }) : t('exchange.jobs.read', { object: progress.label })
+          : t('migrate.connecting')}</p>
+        <progress max={progress?.total || undefined} value={progress?.total ? progress.done : undefined} />
       </div>
     );
-    return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} create={create}
+    return <LinkForm server header={<p className="path-text" data-testid="link-path">{t('link.source', { path: info.label })}</p>} tables={info.tables} picked={info.picked} create={create}
       okKey={link ? 'link.ok' : 'import.server.ok'} skippedKey="import.server.skippedInline" busyNote={busyNote} onClose={(v) => { if (v === null || (link && !noted.current)) onClose(v); }} />;
   }
   return (
@@ -145,6 +153,7 @@ function OdbcImportDialog({ pick, onClose }: { pick?: true; onClose(v: true | Re
       {!pick && <fieldset className="modal-field">
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-import" checked={!link} onChange={() => setLink(false)} />{t('import.odbc.modeImport')}</label>
         <label><input type="radio" name="odbc-mode" data-testid="odbc-mode-link" checked={link} onChange={() => setLink(true)} />{t('import.odbc.modeLink')}</label>
+        {link && <label className="odbc-writable"><input type="checkbox" data-testid="odbc-writable" checked={writable} onChange={(e) => setWritable(e.target.checked)} />{t('import.odbc.writable')}</label>}
       </fieldset>}
       {error && <p className="modal-error" role="alert" data-testid="odbc-error">{error}</p>}
       <div className="modal-buttons">

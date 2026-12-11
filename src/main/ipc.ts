@@ -37,12 +37,12 @@ import { hasAccessSignature } from './links/access';
 import { hasSqliteSignature, hasZipSignature, newBasePath, openSourceKind, type OpenSourceKind } from './open-formats';
 import { DbHost, callOwner, type AsyncSession } from './db-host/client';
 import type { HostEvent, HostOpen } from './db-host/protocol';
-import { accessBuildScript, accessExportScript, odbcScript, spellcheckScript } from './app-protocol';
+import { accessBuildScript, accessExportScript, odbcHelper, odbcScript, spellcheckScript } from './app-protocol';
 import { askRunAttachment, askStopExports, e2e, pickAttachmentPaths, pickAttachmentSavePath, pickExcelPath, pickExportPath, pickFolder, pickImportPath, pickLanguagePath, pickLinkPath, pickOpenPath, pickPdfPath, pickPicturePath, pickSavePath, pickThemePath, pickTextPath, showNotice } from './dialogs';
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
+  copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, relinkKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, domainRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint, textOutputPath, importReadPath,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -430,7 +430,7 @@ async function startHost(path: string, create: boolean, sessionId: string): Prom
   };
   try {
     const { host: h } = await inJobLate('open', basename(path), () => DbHost.start({ path, create, ...(create ? { sortOrder: settings.newSortOrder } : {}), appVersion: app.getVersion(), region: region(), sessionId, shared: sharedOptions(),
-      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), ...fastSync(), odbcScript: odbcScript() }, onEvent, () => { if (me) hostCrashed(me); })); // text keys out of date are rebuilt in there: the status bar says so after a moment
+      ...frontEndCopies(path), ...fakeServer(), ...fakeOdbc(), ...fastSync(), odbcScript: odbcScript(), odbcHelper: odbcHelper() }, onEvent, () => { if (me) hostCrashed(me); })); // text keys out of date are rebuilt in there: the status bar says so after a moment
     me = h;
     await pushCredentials(h);
     return h;
@@ -1447,7 +1447,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     return tableOp(() => need().createServerLinks(kind, params, names));
   });
   handle(CH.linksRelinkServer, (n, k, p) => {
-    const names = nameList(n); const kind = serverKind(k); const params = serverParams(kind, p);
+    const names = nameList(n); const kind = relinkKind(k); const params = serverParams(kind, p);
     return tableOp(() => need().relinkServer(names, kind, params));
   });
   handle(CH.linksCanRemember, () => credentials.canStore());

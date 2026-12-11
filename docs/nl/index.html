@@ -60,6 +60,17 @@ h3 { font-weight: 700; font-size: 1.15rem; margin: 0 0 8px; }
 .btn.dark { border-color: var(--border); color: var(--text); }
 .btn:hover { filter: brightness(1.08); }
 .dl { display: contents; }
+.dlmenu { position: relative; }
+.dlmenu summary { list-style: none; cursor: pointer; }
+.dlmenu summary::-webkit-details-marker { display: none; }
+.dlmenu summary::after { content: " ▾"; }
+.dlmenu[open] summary::after { content: " ▴"; }
+.dlmenu .menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; min-width: 100%; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(20, 27, 34, 0.25); }
+.dlmenu .menu a { display: block; padding: 8px 12px; border-radius: 5px; color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.dlmenu .menu a:hover, .dlmenu .menu a:focus-visible { background: var(--bg); }
+.dlmenu .menu a.main { background: var(--orange); color: #fff; }
+.dlmenu .menu a.main:hover, .dlmenu .menu a.main:focus-visible { filter: brightness(1.08); }
+.dlmenu .menu a.other { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0; color: var(--muted); font-weight: 500; }
 .shot { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -4px 40px rgba(0, 0, 0, 0.35); }
 .carousel { margin-top: 8px; }
 .os-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
@@ -275,19 +286,20 @@ document.querySelectorAll('.langs a').forEach(function (a) {
 })();
 </script>
 <script>
-// Download buttons: the files of the latest release (prereleases included) for the visitor's system.
+// Download button: a menu of the latest release's files (prereleases included) for the visitor's system, the main one first and highlighted.
 // Unknown system (phone, tablet) or no answer from GitHub: the link to the releases page stays.
 (function () {
-  var T = ["Downloaden voor Windows", "Windows draagbaar: .zip", "Downloaden voor macOS Apple silicon", "macOS: .zip", "Andere systemen en bestanden", ": "]; // Windows, Windows zip, macOS, macOS zip, other files, separator
+  var T = ["Downloaden voor %s", "Installatieprogramma (.exe)", "Draagbaar (.zip)", "Andere systemen en bestanden"]; // button ("%s" = system), Windows installer, Windows portable, other systems and files
   var ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
   if (/Android|iPhone|iPad|iPod/.test(ua) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return;
   var os = /Win/.test(p) ? 'win' : /mac/i.test(p) ? 'mac' : /Linux|X11/.test(p + ua) ? 'linux' : null;
   if (!os) return;
-  function lin(a, k) { return [['-linux-' + k[0] + '.AppImage', a + T[5] + 'AppImage'], ['-linux-' + k[1] + '.deb', a + T[5] + '.deb'], ['-linux-' + k[2] + '.tar.gz', a + T[5] + '.tar.gz']]; }
+  function lin(a, k) { return [['-linux-' + k[0] + '.AppImage', a + ' (AppImage)'], ['-linux-' + k[1] + '.deb', a + ' (.deb)'], ['-linux-' + k[2] + '.tar.gz', a + ' (.tar.gz)']]; }
   var x64 = lin('Linux x64', ['x86_64', 'amd64', 'x64']), arm = lin('Linux ARM64', ['arm64', 'arm64', 'arm64']);
+  var sys = { win: 'Windows', mac: 'macOS', linux: 'Linux' }[os];
   var files = {
-    win: [['-win-x64.exe', T[0]], ['-win-x64.zip', T[1]]],
-    mac: [['-mac-arm64.dmg', T[2]], ['-mac-arm64.zip', T[3]]],
+    win: [['-win-x64.exe', T[1]], ['-win-x64.zip', T[2]]],
+    mac: [['-mac-arm64.dmg', 'Apple silicon (.dmg)'], ['-mac-arm64.zip', 'Apple silicon (.zip)']],
     linux: /aarch64|arm/i.test(ua) ? arm.concat(x64) : x64.concat(arm)
   }[os];
   fetch('https://api.github.com/repos/gdsolutions-dev/BaseCraft/releases?per_page=1')
@@ -296,19 +308,26 @@ document.querySelectorAll('.langs a').forEach(function (a) {
       var rel = list[0], v = rel.tag_name.replace(/^v/, ''), links = [];
       files.forEach(function (f) {
         var a = rel.assets.filter(function (x) { return x.name.slice(-f[0].length) === f[0]; })[0];
-        if (a) links.push([a.browser_download_url, f[1] + ' (' + v + ')']);
+        if (a) links.push([a.browser_download_url, f[1]]);
       });
       if (!links.length) return;
-      links.push([rel.html_url, T[4]]);
+      links.push([rel.html_url, T[3]]);
       document.querySelectorAll('.dl').forEach(function (box) {
-        box.textContent = '';
+        var d = document.createElement('details'), s = document.createElement('summary'), m = document.createElement('div');
+        d.className = 'dlmenu'; s.className = 'btn primary'; m.className = 'menu';
+        s.textContent = T[0].replace('%s', sys) + ' (' + v + ')';
         links.forEach(function (l, k) {
           var a = document.createElement('a');
           a.href = l[0]; a.textContent = l[1];
-          a.className = k === 0 ? 'btn primary' : box.hasAttribute('data-dark') ? 'btn dark' : 'btn';
-          box.appendChild(a);
+          if (k === 0) a.className = 'main'; else if (k === links.length - 1) a.className = 'other';
+          m.appendChild(a);
         });
+        d.appendChild(s); d.appendChild(m);
+        box.textContent = ''; box.appendChild(d);
       });
+      function closeAll(except) { document.querySelectorAll('.dlmenu[open]').forEach(function (d) { if (d !== except) d.open = false; }); }
+      document.addEventListener('click', function (e) { closeAll(e.target.closest && e.target.closest('.dlmenu')); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
     })
     .catch(function () {});
 })();

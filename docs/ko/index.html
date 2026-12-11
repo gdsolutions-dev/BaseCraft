@@ -59,6 +59,7 @@ h3 { font-weight: 700; font-size: 1.15rem; margin: 0 0 8px; }
 .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
 .btn.dark { border-color: var(--border); color: var(--text); }
 .btn:hover { filter: brightness(1.08); }
+.dl { display: contents; }
 .shot { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -4px 40px rgba(0, 0, 0, 0.35); }
 .carousel { margin-top: 8px; }
 .os-tabs { display: flex; gap: 6px; margin: 0 0 14px; }
@@ -131,7 +132,7 @@ a { color: var(--link); }
       <h1>데스크톱 데이터베이스,<br><span>Access 방식으로.</span></h1>
       <p class="lead">BaseCraft는 Microsoft Access의 정신을 잇는 오픈 소스 데스크톱 데이터베이스 애플리케이션입니다. 테이블, 쿼리, 양식, 보고서, 매크로, Python 코드를 하나의 파일에 담고, Windows, macOS, Linux에서 11개 언어로 실행됩니다. 가지고 계신 Access 데이터베이스도 열 수 있습니다.</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 다운로드</a>
+        <span class="dl"><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 다운로드</a></span>
         <a class="btn" href="#access">내 Access 데이터베이스 가져오기</a>
         <a class="btn" href="https://github.com/gdsolutions-dev/BaseCraft">GitHub에서 보기</a>
       </div>
@@ -223,7 +224,7 @@ a { color: var(--link); }
       <p>x64 및 ARM64. AppImage, <code>.deb</code> 또는 <code>.tar.gz</code>. 여기서는 Debian으로 가져온 Access 데이터베이스를 보여 줍니다.</p>
     </div>
   </div>
-  <div class="actions"><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 0.9.4 다운로드</a></div>
+  <div class="actions"><span class="dl" data-dark><a class="btn primary" href="https://github.com/gdsolutions-dev/BaseCraft/releases">미리 보기 0.9.4 다운로드</a></span></div>
 
   <h2>BaseCraft를 쓰는 이유</h2>
   <div class="grid">
@@ -271,6 +272,45 @@ document.querySelectorAll('.langs a').forEach(function (a) {
   tabs.forEach(function (t, k) { t.addEventListener('click', function () { chosen = true; stop(); show(k); }); });
   c.addEventListener('mouseenter', stop); c.addEventListener('mouseleave', start);
   start();
+})();
+</script>
+<script>
+// Download buttons: the files of the latest release (prereleases included) for the visitor's system.
+// Unknown system (phone, tablet) or no answer from GitHub: the link to the releases page stays.
+(function () {
+  var T = ["Windows용 다운로드", "Windows 휴대용: .zip", "macOS Apple 실리콘용 다운로드", "macOS: .zip", "다른 시스템 및 파일", ": "]; // Windows, Windows zip, macOS, macOS zip, other files, separator
+  var ua = navigator.userAgent, p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/Android|iPhone|iPad|iPod/.test(ua) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return;
+  var os = /Win/.test(p) ? 'win' : /mac/i.test(p) ? 'mac' : /Linux|X11/.test(p + ua) ? 'linux' : null;
+  if (!os) return;
+  function lin(a, k) { return [['-linux-' + k[0] + '.AppImage', a + T[5] + 'AppImage'], ['-linux-' + k[1] + '.deb', a + T[5] + '.deb'], ['-linux-' + k[2] + '.tar.gz', a + T[5] + '.tar.gz']]; }
+  var x64 = lin('Linux x64', ['x86_64', 'amd64', 'x64']), arm = lin('Linux ARM64', ['arm64', 'arm64', 'arm64']);
+  var files = {
+    win: [['-win-x64.exe', T[0]], ['-win-x64.zip', T[1]]],
+    mac: [['-mac-arm64.dmg', T[2]], ['-mac-arm64.zip', T[3]]],
+    linux: /aarch64|arm/i.test(ua) ? arm.concat(x64) : x64.concat(arm)
+  }[os];
+  fetch('https://api.github.com/repos/gdsolutions-dev/BaseCraft/releases?per_page=1')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (list) {
+      var rel = list[0], v = rel.tag_name.replace(/^v/, ''), links = [];
+      files.forEach(function (f) {
+        var a = rel.assets.filter(function (x) { return x.name.slice(-f[0].length) === f[0]; })[0];
+        if (a) links.push([a.browser_download_url, f[1] + ' (' + v + ')']);
+      });
+      if (!links.length) return;
+      links.push([rel.html_url, T[4]]);
+      document.querySelectorAll('.dl').forEach(function (box) {
+        box.textContent = '';
+        links.forEach(function (l, k) {
+          var a = document.createElement('a');
+          a.href = l[0]; a.textContent = l[1];
+          a.className = k === 0 ? 'btn primary' : box.hasAttribute('data-dark') ? 'btn dark' : 'btn';
+          box.appendChild(a);
+        });
+      });
+    })
+    .catch(function () {});
 })();
 </script>
 </body>

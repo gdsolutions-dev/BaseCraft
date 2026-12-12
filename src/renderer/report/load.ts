@@ -37,7 +37,7 @@ export function checkWhere(fields: SourceInfo['fields'], where: string): void {
 /** Every row of the source, read DATA_PAGE at a time up to `total`; rejects with name 'AbortError' once `signal` is aborted.
  *  `where`: the opening's Where Condition (OpenReport, R8): only the rows it keeps. `max`: at most that many rows (Layout view). */
 export async function loadReportData(api: Pick<BasecraftApi, 'sources'> & { attachments?: Pick<BasecraftApi['attachments'], 'faces'> }, ref: RecordSourceRef, params?: Record<string, CellInput>,
-  signal?: AbortSignal, where?: string, max = Infinity): Promise<ReportData> {
+  signal?: AbortSignal, where?: string, max = Infinity, onRows?: (read: number) => void): Promise<ReportData> {
   const info = await api.sources.describe(ref);
   const { fields } = info;
   if (where !== undefined) checkWhere(fields, where);
@@ -59,8 +59,12 @@ export async function loadReportData(api: Pick<BasecraftApi, 'sources'> & { atta
     const p = await api.sources.page(ref, { offset, limit: Math.min(DATA_PAGE, max - offset), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}), ...(offset === 0 ? { fresh: true } : {}) });
     if (signal?.aborted) throw aborted();
     rows.push(...p.rows); rowids.push(...p.rowids);
+    onRows?.(rows.length);
     if (rows.length > max) { rows.length = max; rowids.length = max; }
-    if (!p.rows.length || offset + DATA_PAGE >= p.total || rows.length >= max) return done();
+    if (!p.rows.length || offset + DATA_PAGE >= p.total || rows.length >= max) {
+      const all = await done();
+      return p.total > rows.length ? { ...all, total: p.total } : all;
+    }
   }
 }
 
@@ -140,9 +144,9 @@ export const reportFilter = (doc: DesignDoc, where?: string): { filter: string |
 /** Step 3: every row of the record source (none without one), with the parameter values (docParameters) and the Where
  *  Condition on every page read; `max`: at most that many rows. */
 export async function loadDocData(api: Pick<BasecraftApi, 'sources'> & { attachments?: Pick<BasecraftApi['attachments'], 'faces'> }, doc: DesignDoc, params?: Record<string, CellInput>, signal?: AbortSignal,
-  where?: string, max?: number): Promise<ReportData> {
+  where?: string, max?: number, onRows?: (read: number) => void): Promise<ReportData> {
   if (!doc.recordSource) return { fields: [], rows: [] };
-  return addLookups(api, doc, await addMultiValues(api, doc, await loadReportData(api, doc.recordSource, params, signal, reportWhere(doc, where), max)));
+  return addLookups(api, doc, await addMultiValues(api, doc, await loadReportData(api, doc.recordSource, params, signal, reportWhere(doc, where), max, onRows)));
 }
 
 /** A combo box or list box bound to a field prints its list's text, as a form shows it (loadRowSource: the first visible column of the row whose bound column

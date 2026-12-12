@@ -319,7 +319,27 @@ describe('layoutReport: responsiveness and scale', () => {
     expect(seen).toEqual(r.pages.map((_, i) => i + 1));
     seen.length = 0;
     const r2 = await run(FACTURES_REPORT, FACTURES_ROWS, frEnv({ onPage: (p) => { seen.push(p.length); } }));
-    expect(seen).toEqual(r2.pages.map((_, i) => i + 1));   // la passe qui compte les pages n'en montre aucune
+    expect(seen).toEqual(r2.pages.map((_, i) => i + 1));   // the counting pass shows none
+  });
+  it('a head layout (first rows of a long source) is one pass whose pages are all shown, [Pages] reading « ? » (Null in a sum)', async () => {
+    const seen: string[] = [];
+    const doc = withControl(FACTURES_REPORT, 'detail', tb('Reste', '=[Pages] - [Page]'));
+    const r = await layoutReport(readReport(doc, FACTURES_FIELDS), { fields: FACTURES_FIELDS, rows: FACTURES_ROWS }, frEnv({ onPage: (p) => { seen.push(JSON.stringify(p.at(-1))); } }), { head: true });
+    expect(seen).toHaveLength(r.pages.length);   // one pass
+    expect(seen[0]).toContain('?');   // « Page 1 sur ? »
+    expect(seen[0]).not.toContain('#Erreur');   // the difference reads Null, not an error
+  });
+  it('on a head layout a control named Pages is read before the page count, and CStr([Pages]) reads « ? »', async () => {
+    let doc = withControl(FACTURES_REPORT, 'detail', tb('Pages', '="mien"', { left: 9000, width: 900 }));
+    doc = withControl(doc, 'detail', tb('Lu', '=[Pages]', { left: 10000, width: 900 }));
+    doc = withControl(doc, 'detail', tb('Txt', '=CStr([Pages])', { left: 11000, width: 900 }));
+    const r = await layoutReport(readReport(doc, FACTURES_FIELDS), { fields: FACTURES_FIELDS, rows: FACTURES_ROWS.slice(0, 3) }, frEnv(), { head: true });
+    const t = texts(bands(r, 'detail')[0]!);
+    expect(t).toContain('mien');
+    expect(t.filter((x) => x === 'mien')).toHaveLength(3);   // the control « Pages », [Pages] and CStr([Pages]) read as that control
+    const plain = withControl(FACTURES_REPORT, 'detail', tb('Txt', '=CStr([Pages])', { left: 11000, width: 900 }));
+    const q = await layoutReport(readReport(plain, FACTURES_FIELDS), { fields: FACTURES_FIELDS, rows: FACTURES_ROWS.slice(0, 3) }, frEnv(), { head: true });
+    expect(texts(bands(q, 'detail')[0]!)).toContain('?');
   });
   it('the pass that counts the pages formats a band of fixed shape once, and gives the same pages', async () => {
     let calls = 0;

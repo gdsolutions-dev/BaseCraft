@@ -8,12 +8,20 @@ import { evaluate, fromStored, type EvalEnv } from '../expr/evaluate';
 import { fail, infoOf, num } from '../expr/library';
 import { hasAggregate } from '../expr/parser';
 import type { SqlValue } from '../coerce';
-import { sameName } from '../field-types';
+import { foldName, sameName } from '../field-types';
 import type { SourceField } from '../record-source';
+
+const indexes = new WeakMap<SourceField[], Map<string, number>>();
+/** The index of the first field named `name` (sameName), 0-based, -1 when none: one lookup per name and field list instead of a scan per cell. */
+export function fieldIndex(fields: SourceField[], name: string): number {
+  let m = indexes.get(fields);
+  if (!m) { m = new Map(); fields.forEach((f, j) => { const k = foldName(f.name); if (!m!.has(k)) m!.set(k, j); }); indexes.set(fields, m); }
+  return m.get(foldName(name)) ?? -1;
+}
 
 /** A row's field by name (sameName) as the evaluator reads it: unknown → unknownField; no row (a report section) → Null. */
 export const rowField = (fields: SourceField[], row: SqlValue[] | null) => (name: string): Value => {
-  const j = fields.findIndex((f) => sameName(f.name, name));
+  const j = fieldIndex(fields, name);
   if (j < 0) return fail('unknownField');
   return row === null ? null : fromStored(fields[j]!, row[j] ?? null);
 };

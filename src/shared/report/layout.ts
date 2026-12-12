@@ -19,6 +19,8 @@ import { ReportLoadError, type LaidOutBand, type LaidOutItem, type LaidOutPage, 
 
 /** Past this many pages the layout stops (tooManyPages): a definition gone wrong never fills the renderer's memory. */
 export const MAX_PAGES = 10000;
+/** MAX_PAGES, unless an end-to-end test lowers it (globalThis.__BC_MAX_PAGES) to reach the limit with a few rows. */
+export const maxPages = (): number => (globalThis as { __BC_MAX_PAGES?: number }).__BC_MAX_PAGES ?? MAX_PAGES;
 
 /** A band to print: its section, its row (null for the report sections) and its total scope. */
 interface Job { s: SectionSpec; row: number | null; scope: number[]; starts?: Span[] /* groups whose first band it is */; closes?: Span[] /* … last band */; alt?: boolean /* drawn on the section's Alternate Back Color */;
@@ -323,12 +325,12 @@ const uses = (s: SectionSpec | undefined, k: 'usesPage' | 'usesPages') => !!s?.c
  * Lays the report out on pages, in twips from the page's top left corner. One pass, or two when a control reads [Pages]
  * (pass 1 counts the pages, pass 2 prints "of N"; a third, the last, when widening text changed the count). Every band
  * goes through `formatBand` (which calls `onFormat`), every placed band part through `onPrint`; `env.tick` is awaited
- * after 50 ms of work and `env.signal` stops the layout with an AbortError. `env.onPage` sees the pages of a pass whose
- * count is known as they close (Print Preview shows page 1 long before the last). `opts.flow`: one unbounded page (LayoutOpts).
+ * after 50 ms of work and `env.signal` stops the layout with an AbortError. `env.onPage` sees the pages of a pass whose count is known as they close
+ * (Print Preview shows page 1 long before the last). `opts.flow`: one unbounded page; `opts.head`: the first rows of a long source, one pass, [Pages] unknown (LayoutOpts).
  */
 export async function layoutReport(spec: ReportSpec, data: ReportData, env: LayoutEnv, opts?: LayoutOpts): Promise<LaidOutReport> {
   await loadLocalFonts([...fontNamesIn(spec)]);   // the installed fonts the report names: their own metrics, before the first line is measured
-  const flow = !!opts?.flow;
+  const flow = !!opts?.flow, head = !!opts?.head;
   // Column Size > Height: each Detail cell of a multi-column layout is that tall (it neither grows nor shrinks)
   if (!flow && spec.columns.count > 1 && spec.columns.height && spec.detail) spec = { ...spec, detail: { ...spec.detail, height: spec.columns.height, canGrow: false, canShrink: false } };
   const { order, keys } = await sortAndGroup(spec, data, env);
@@ -362,7 +364,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     let pg = fresh(1), after = false, cellAfter = false;
     // the pass that only counts the pages (its pages are never shown): a band of a fixed shape is formatted once per section
     // (pass 2 lays out again if the count were wrong); never with event hooks, which may change anything
-    const counting = total === null && readsPages && !env.hooks?.onFormat && !env.hooks?.onPrint, once = new Map<SectionSpec, FormattedBand | null>();
+    const counting = total === null && readsPages && !env.hooks?.onFormat && !env.hooks?.onPrint && !head, once = new Map<SectionSpec, FormattedBand | null>();
 
     const format = async (job: Job, repeat = false): Promise<FormattedBand | null> => {
       await beat();
@@ -372,7 +374,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
       }
       const formatCount = (times.get(job) ?? 0) + 1;
       times.set(job, formatCount);
-      const f = await formatBand(job.s, data, { row: job.row, scope: job.scope, page: pg.number, pages: total, formatCount, ...shared, ...(formatCount > 1 && !repeat ? { retreat: true } : {}) }, env);
+      const f = await formatBand(job.s, data, { row: job.row, scope: job.scope, page: pg.number, pages: total, ...(total === null && head ? { provisional: true } : {}), formatCount, ...shared, ...(formatCount > 1 && !repeat ? { retreat: true } : {}) }, env);
       for (const i of f?.issues ?? []) issues.set(issueKey(i), i);
       if (f) for (const [k, v] of Object.entries(f.event.values)) printed[foldName(k)] = v;
       return f;
@@ -435,7 +437,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     };
     const newPage = async () => {
       await beat();
-      if (pages.length + 1 >= MAX_PAGES) throw new ReportLoadError('tooManyPages');
+      if (pages.length + 1 >= maxPages()) throw new ReportLoadError('tooManyPages');
       await close();
       pg = fresh(pages.length + 1);
       reservePH();
@@ -528,8 +530,8 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     return { pages, issues, end: pg.y + pfH };
   };
 
-  let r = await pass(flow ? 1 : null, flow || !readsPages);
-  if (readsPages && !flow) {
+  let r = await pass(flow ? 1 : null, flow || !readsPages || head);   // head: one pass, [Pages] reading « ? »
+  if (readsPages && !flow && !head) {
     const first = r.pages.length;
     r = await pass(first, true);
     if (r.pages.length !== first) r = await pass(r.pages.length, true);   // only widening text changes the count: this pass is the last

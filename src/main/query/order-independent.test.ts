@@ -267,12 +267,12 @@ it('the covering scan is gone from the plans: the table is scanned, an exempt = 
   expect(planOf('SELECT T1.id FROM T1 WHERE T1.id In (SELECT x.id FROM T1 AS x WHERE x.b > 3)')).toMatch(/USING (COVERING )?INDEX bcx_T1\.b/);   // a subquery is a set
 });
 
-// One table that no index covers compiles to the SQL it did before: no typeof, no NOT INDEXED, the same text as on a table with no index
+// One table that no index covers compiles to the SQL it did before: no typeof guard (a native sort key spells typeof too), no NOT INDEXED, the same text as on a table with no index
 it('a statement no index covers is not changed: the SQL of an indexed table is the one of T0', () => {
   for (const sql of ['SELECT {T}.id, {T}.seq FROM {T} WHERE {T}.b > 3', 'SELECT TOP 5 {T}.id, {T}.d FROM {T} WHERE {T}.b In (5, 9, 40)', 'SELECT First({T}.seq) AS f FROM {T} WHERE {T}.g > 1',
     'SELECT {T}.seq, Count(*) AS n FROM {T} GROUP BY {T}.seq', 'SELECT {T}.id, {T}.cur FROM {T} ORDER BY {T}.cur']) {
     const base = compileSelect(bindQuery(parseSql(sql.replaceAll('{T}', 'T0')), catalog), {}, { locale: 'fr-FR' });
-    expect(base.sql).not.toMatch(/typeof|NOT INDEXED/);
+    expect(base.sql).not.toMatch(/typeof\([^)]*\) IS NOT NULL|NOT INDEXED/);
     for (const T of TABLES.slice(1)) {
       const c = compileSelect(bindQuery(parseSql(sql.replaceAll('{T}', T)), catalog), {}, { locale: 'fr-FR' });
       expect(c.sql.replaceAll(`"${T}"`, '"T0"'), `${T}: ${sql}`).toBe(base.sql);
@@ -366,7 +366,7 @@ let generated: (seed: number) => string[] = () => [];
           expect(safe(q, true), q).toEqual(ref0);
           if (T === 'T4' || T === 'T1A') expect(safe(q, false), q + ' (plain)').toEqual(ref0);
         }
-        if (TABLES.some((T) => /typeof\(/.test(compileSelect(bindQuery(parseSql(sql.replaceAll('{T}', T)), catalog), {}, { locale: 'fr-FR' }).sql))) guarded++;
+        if (TABLES.some((T) => /typeof\([^)]*\) IS NOT NULL/.test(compileSelect(bindQuery(parseSql(sql.replaceAll('{T}', T)), catalog), {}, { locale: 'fr-FR' }).sql))) guarded++;
       }
       expect(guarded, 'statements an index covers').toBeGreaterThan(PER * 0.25);
     }, 600_000);
@@ -442,7 +442,7 @@ describe('the count of a covered query scans the index again, the page still sca
     // a count only (limit 0)
     const r = seen(sql, { limit: 0 });
     expect(r.counts, 'a count ran').toHaveLength(1);
-    expect(r.counts[0]).not.toMatch(/typeof\(|NOT INDEXED/);
+    expect(r.counts[0]).not.toMatch(/typeof\([^)]*\) IS NOT NULL|NOT INDEXED/);
     expect(plan(r.counts[0])).toMatch(/USING (COVERING )?INDEX/);
     expect(r.total).toBe(safe(sql, true).length);
     expect(r.total).toBe(safe(tpl.replaceAll('{T}', 'T0'), false).length);
@@ -507,8 +507,8 @@ describe('the count of a covered query scans the index again, the page still sca
       for (const T of TABLES.slice(1)) {
         const q = tpl.replaceAll('{T}', T);
         const r = seen(q, { limit: 0 });
-        const guarded = /typeof\(/.test(compileSelect(bindQuery(parseSql(q), catalog), {}, { locale: 'fr-FR' }).sql);
-        if (guarded && r.counts.length === 1) { expect(r.counts[0], q).not.toMatch(/typeof\(/); counted++; }
+        const guarded = /typeof\([^)]*\) IS NOT NULL/.test(compileSelect(bindQuery(parseSql(q), catalog), {}, { locale: 'fr-FR' }).sql);
+        if (guarded && r.counts.length === 1) { expect(r.counts[0], q).not.toMatch(/typeof\([^)]*\) IS NOT NULL/); counted++; }
         expect(r.total, q).toBe(ref0.length);
       }
     }

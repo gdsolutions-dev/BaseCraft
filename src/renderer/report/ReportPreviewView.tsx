@@ -9,6 +9,7 @@ import { DEFAULT_THEME, effectiveTheme } from '../../shared/design/theme';
 import { TYPE_HINT_KEYS } from '../../shared/chart/spec';
 import { trendLabels } from '../../shared/chart/trend';
 import { layoutReport } from '../../shared/report/layout';
+import { afterCancel, canLayHead, headRowsFor, needsEveryRow, readsAllRows, tooLong } from './head';
 import { currentSettings, fourDigitYear } from '../settings-store';
 import { pageGeometry, readReport, type ColumnSetup, type PageSetup, type ReportIssue } from '../../shared/report/model';
 import { dataOnlyReport, renderPageHtml, reportCss } from '../../shared/report/render';
@@ -73,7 +74,7 @@ export function ReportIssues({ issues }: { issues: ReportIssue[] }) {
 }
 
 /** `partial`: the pages laid out so far, shown while the layout goes on (no print, no export, no page count yet). */
-type Phase = { k: 'loading' } | { k: 'error'; message: string; list?: string[] } | { k: 'ready'; report: LaidOutReport; partial?: true };
+type Phase = { k: 'loading' } | { k: 'error'; message: string; list?: string[] } | { k: 'ready'; report: LaidOutReport; partial?: true; stopped?: string /* why the pages shown are the only ones */ };
 type Step = 'object' | 'data' | 'layout';
 const PX_PER_TWIP = 1 / 15; // 96 px per inch, 1440 twips per inch
 const GAP = 16; // px between two pages and around them
@@ -196,10 +197,14 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [draft, setDraft] = useState<string | null>(null); // the page number being typed; null: the current page's
   const [layoutAllowed, setLayoutAllowed] = useState<boolean | null>(null); // L3: AllowLayoutView of the definition read; null: none read
+  const [prog, setProg] = useState<{ rows?: number; pages?: number }>({});   // rows read, pages laid out, while it goes on
   const doc = useRef<DesignDoc | null>(null);
   const data = useRef<ReportData | null>(null);
   const params = useRef<Record<string, CellInput> | undefined>(undefined);   // les paramètres de ces lignes, pour les graphiques d'une nouvelle mise en page
   const ctl = useRef<AbortController | null>(null);
+  /** The background read of a long source (its head and the rest): it outlives a layout-only run (orientation, margins, theme), which reuses it. */
+  const bg = useRef<{ first: ReportData; later: Promise<ReportData>; rest: AbortController } | null>(null);
+  const dropBg = () => { bg.current?.rest.abort(); bg.current = null; };
   const events = useRef<ReportEvents | null>(null);
   const name = useRef(tab.name);
   name.current = tab.name;
@@ -213,7 +218,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
     ctl.current = ac;
     const live = () => !ac.signal.aborted;
     const before = { phase, data: data.current };
-    let cleared = false, release: (() => void) | undefined;
+    let cleared = false, release: (() => void) | undefined, rest: AbortController | undefined, later: Promise<ReportData> | undefined, first: ReportData | undefined;   // rest, later, first: the background read (the run's own, or the one a layout run reuses); first is never kept in data.current
     /** On Open or On No Data cancelled: no preview (OpenReport fails, 2501). */
     const refused = () => { if (live()) { reportShown(tab.name, false); closePreview(); } };
     try {
@@ -223,6 +228,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
       if (!live()) return;
       cleared = true;
       setPhase({ k: 'loading' });
+      setProg({});
       setFontsReady(false);
       if (from === 'object' || !doc.current) {
         doc.current = null; // a definition that can no longer be read is never saved back by Page Setup
@@ -240,18 +246,30 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         if (!live()) return;
       } else release = events.current?.register();
       const d = doc.current;
-      if (from !== 'layout' || !data.current) {
+      if (from === 'layout' && !data.current && bg.current) ({ first, later, rest } = bg.current);   // layout only: the read goes on, nothing is asked or fired again
+      else if (from !== 'layout' || !data.current) {
+        dropBg();
         data.current = null;
         const asked2 = kept ? asked : await docParameters(api, d, askParameters(modal));
         if (!live()) return;
         params.current = asked2;
-        const rows = await loadDocData(api, d, asked2, ac.signal, tab.openArgs?.where);   // OpenReport's Where Condition (R8)
+        // a long source: its first rows at once (page 1 is shown from them) while the rest is read behind
+        const headMax = headRowsFor(!!events.current?.layoutMacros || needsEveryRow(d));
+        const head = headMax === undefined ? null : await loadDocData(api, d, asked2, ac.signal, tab.openArgs?.where, headMax);   // OpenReport's Where Condition (R8)
+        if (!live()) return;
+        if (head?.total) {
+          rest = new AbortController();   // not tied to this run: a layout-only run reuses the read (bg), the others and Cancel abort it
+          later = Promise.resolve((globalThis as { __BC_HOLD_READ?: Promise<void> }).__BC_HOLD_READ).then(() => loadDocData(api, d, asked2, rest!.signal, tab.openArgs?.where, undefined, (n) => !ctl.current?.signal.aborted && setProg((p) => ({ ...p, rows: n }))));   // __BC_HOLD_READ: a test-only promise that holds the background read until it settles
+          later.catch(() => {});   // read below, or aborted
+          bg.current = { first: head, later, rest };   // owned from now on: any abort before the end (On Load window, tab close, Cancel) stops it
+        }
+        const rows = head ?? await loadDocData(api, d, asked2, ac.signal, tab.openArgs?.where, undefined, (n) => live() && setProg((p) => ({ ...p, rows: n })));
         if (!live()) return;
         if (!rows.rows.length && await events.current?.noData()) return refused();
         if (!live()) return;
         await events.current?.load();   // On Load: shown in a window, once (Access)
         if (!live()) return;
-        data.current = rows;
+        if (later) first = rows; else data.current = rows;   // the head alone is never the report's data
       }
       reportShown(tab.name, true);
       const env = { ...await layoutEnv(), ...reportFilter(d, tab.openArgs?.where) };
@@ -262,13 +280,31 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
       if (!live()) return;
       const charts = await loadDocCharts(api, d, params.current);
       if (!live()) return;
-      const spec = readReport(d, data.current.fields, { theme, resources, charts, ...(env.chartLabels ? { chartLabels: env.chartLabels } : {}) }), { width, height } = pageGeometry(spec.page);
+      const src = data.current ?? first!, spec = readReport(d, src.fields, { theme, resources, charts, ...(env.chartLabels ? { chartLabels: env.chartLabels } : {}) }), { width, height } = pageGeometry(spec.page);
       let shownAt = 0;
       const onPage = (pages: LaidOutPage[]) => {   // page 1 at once, then at most twice a second
         if (pages.length > 1 && Date.now() - shownAt < 500) return;
         shownAt = Date.now();
+        setProg((p) => ({ ...p, pages: pages.length }));
         setPhase({ k: 'ready', report: { width, height, pages: pages.slice(), issues: [], ...(spec.background ? { background: spec.background } : {}) }, partial: true });
       };
+      if (later && first) {   // the first rows are laid out now; the pages of the whole report follow, unless there are too many to lay out
+        if (canLayHead(spec) && !readsAllRows(spec)) {   // the source's order is the report's, and no value outside the Report Footer reads every row
+          const part = { ...spec, reportFooter: undefined };   // no Report Footer: its totals would read the first rows only
+          const shown = await withDomainCache(() => layoutReport(part, first!, { ...env, signal: ac.signal, subPath: [tab.name], onPage: (p) => live() && onPage(p) }, { head: true }));
+          if (!live()) return;
+          shownAt = 0; onPage(shown.pages);   // the head's last pages, whatever the throttle held back
+          if (tooLong(shown.pages.length, first.rows.length, first.total!)) {   // every page costs as much as these: the 10,000 pages cannot be reached
+            dropBg();
+            setPhase({ k: 'ready', report: shown, partial: true, stopped: t('report.firstPagesOnly') });
+            return;
+          }
+        }
+        const all = await later;
+        if (!live()) return;
+        data.current = all;
+        bg.current = null;
+      }
       const report = await withDomainCache(() => layoutReport(spec, data.current!, { ...env, signal: ac.signal, subPath: [tab.name], onPage: (p) => live() && onPage(p),
         ...(events.current ? { hooks: events.current.hooks } : {}) }));
       if (!live()) return;
@@ -280,6 +316,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
       if ((e as Error | null)?.name === 'AbortError') {   // Cancel on a parameter prompt: opening, the preview closes; else it stays as it was
         if (from === 'object') refused();
         else if (cleared) { data.current = before.data; setPhase(before.phase); }
+        else if (bg.current && doc.current) void cmds.current.run('layout');   // Refresh cancelled at its prompt while the read went on: the aborted layout is taken up again, on the same read
         return;
       }
       if (e instanceof ReportLoadError && (e.code === 'unknownWhereField' || e.code === 'badWhere') && from === 'object') {   // an OpenReport condition that cannot be read: On Error, then the report does not open (Access)
@@ -291,10 +328,20 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         if (live()) closePreview();
         return;
       }
+      dropBg();   // a failed read is not kept: the next run reads again
       if (e instanceof ReportLoadError) setPhase({ k: 'error', message: t(`report.${e.code}`), list: e.list });
       else { const m = dialogError(e); setPhase({ k: 'error', message: t(m.key, m.params) }); }
       reportShown(tab.name, true);   // opened, with its error
     } finally { release?.(); }
+  };
+
+  /** Cancel while the report loads or is laid out: the pages laid out so far stay (print and export off), else the preview closes. */
+  const cancel = () => {
+    ctl.current?.abort();
+    dropBg();
+    const kept = afterCancel(phase, t('report.cancelled'));
+    if (kept) { data.current = null; setPhase(kept); }
+    else { reportShown(tab.name, false); closePreview(); }
   };
 
   /** Back to the view it was entered from (Design or Layout), else the tab closes. */
@@ -358,19 +405,22 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
 
   useEffect(() => {
     void cmds.current.run('object');
-    return () => ctl.current?.abort();   // closing during its macros: the layout stops, no message (a message box shown finishes)
+    return () => { ctl.current?.abort(); dropBg(); };   // closing during its macros: the layout stops, no message (a message box shown finishes)
   }, [tab.name, tab.reloadToken]);
   const seenTheme = useRef(baseTheme);
   useEffect(() => {   // le thème par défaut change (sans rouvrir l'état) : la mise en page est refaite, sans rejouer les événements d'ouverture
     if (seenTheme.current === baseTheme) return;
     seenTheme.current = baseTheme;
-    if (doc.current && data.current) void cmds.current.run('layout');
+    if (doc.current && (data.current || bg.current)) void cmds.current.run('layout');
   }, [baseTheme]);
-  useEffect(() => onResourcesChanged(() => { if (doc.current && data.current) void cmds.current.run('layout'); }), []);   // F3 : image partagée remplacée, la page se redessine
-  useEffect(() => onUserFunctionsChanged(() => { if (doc.current && data.current) void cmds.current.run('layout'); }), []);   // D3 R5: Python functions added, removed or edited
+  useEffect(() => onResourcesChanged(() => { if (doc.current && (data.current || bg.current)) void cmds.current.run('layout'); }), []);   // F3 : image partagée remplacée, la page se redessine
+  useEffect(() => onUserFunctionsChanged(() => { if (doc.current && (data.current || bg.current)) void cmds.current.run('layout'); }), []);   // D3 R5: Python functions added, removed or edited
   useEffect(() => () => { reportShown(name.current, false); void events.current?.close(); }, []);   // the preview closes
 
   const ready = phase.k === 'ready' && !phase.partial;
+  const stopped = phase.k === 'ready' && !!phase.stopped;   // never finished: its own tip (cancelled, or past the page limit)
+  const tip = t(!stopped ? 'report.notReady' : phase.k === 'ready' && phase.stopped === t('report.cancelled') ? 'report.notPrintableCancelled' : 'report.notPrintable');
+  useEffect(() => registerCommandStates(tab.id, ready ? {} : { print: { enabled: false, tip }, exportPdf: { enabled: false, tip } }), [tab.id, ready, tip]);
   useEffect(() => registerCommands(tab.id, {
     refresh: () => cmds.current.run('data'), // Shift+F9 (C5): the data again, then the layout
     printDataOnly: () => void cmds.current.applySetup({ dataOnly: doc.current && readReport(doc.current, []).page.dataOnly ? undefined : true }),
@@ -391,7 +441,8 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
     closePreview: () => cmds.current.closePreview(),
     ...(unsavedDesignSave.has(tab.id) ? { save: async () => { await unsavedDesignSave.get(tab.id)?.(); } } : {}),   // a new or modified report: Save saves its design (a new one's name asked)
     // only once laid out: until then the two commands show disabled
-    ...(ready ? { print: () => cmds.current.output('printer'), exportPdf: () => cmds.current.output('pdf') } : {}),
+    // a handler always: without one the shell's own exportPdf would export the Navigation Pane's selection; not ready, it is shown disabled (below)
+    ...(ready ? { print: () => cmds.current.output('printer'), exportPdf: () => cmds.current.output('pdf') } : { exportPdf: () => {} }),
   }), [tab.id, dispatch, ready, tab.isNew]);
 
   // Portrait / Landscape pressed as the definition's page setup says (the rule of Design view); none while loading
@@ -462,7 +513,10 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         onKeyDown={(e) => {
           if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); go(first + (e.key === 'PageDown' ? step : -step)); }
         }}>
-        {phase.k === 'loading' && <div className="rp-message" role="status" data-testid="report-progress">{t('report.progress')}</div>}
+        {phase.k === 'loading' && <div className="rp-message" role="status" data-testid="report-progress">
+          <span>{prog.rows !== undefined ? t('report.rowsRead', { rows: prog.rows.toLocaleString() }) : t('report.progress')}</span>
+          <button type="button" className="rp-cancel" data-testid="report-cancel" onClick={cancel}>{t('report.cancel')}</button>
+        </div>}
         {phase.k === 'error' && (
           <div className="rp-message rp-error" role="alert" data-testid="report-error">
             <p>{phase.message}</p>
@@ -496,8 +550,13 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         </span>
         {navBtn('next', ChevronRight, first + step, first + step >= count)}
         {navBtn('last', ChevronLast, count - 1, first >= count - 1)}
-        <span data-testid="preview-page-of">{!report ? '' : phase.k === 'ready' && phase.partial ? t('report.pageFormatting', { page: first + 1 })
+        <span data-testid="preview-page-of">{!report ? '' : phase.k === 'ready' && phase.stopped ? '' : phase.k === 'ready' && phase.partial ? t('report.pageFormatting', { page: first + 1 })
           : t('report.pageOf', { page: first + 1, pages: count })}</span>
+        {phase.k === 'ready' && phase.partial && !phase.stopped && (
+          <span data-testid="preview-laying-out" role="status">{prog.pages !== undefined && `${t('report.pagesLaidOut', { pages: prog.pages.toLocaleString() })} `}
+            <button type="button" className="rp-cancel" data-testid="report-cancel" onClick={cancel}>{t('report.cancel')}</button></span>
+        )}
+        {phase.k === 'ready' && phase.stopped && <span data-testid="preview-stopped" role="status">{phase.stopped}</span>}
       </div>
       {(menu === 'margins' || menu === 'pageSize') && doc.current && (
         <PageSetupMenu menu={menu} page={readReport(doc.current, []).page} onClose={() => setMenu(null)}

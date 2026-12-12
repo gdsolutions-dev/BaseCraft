@@ -189,6 +189,9 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           }
           const { design, added } = usable.length ? withKey(given, multiFields.map((m) => m.name)) : { design: given, added: undefined };
           createTable(d.front, design);
+          // The table is empty and the rows come in one go: its plain indexes (they refuse nothing) are built once at the end, not updated by each row. A unique index stays: it must refuse a repeated value at its row.
+          const later = (d.front.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql LIKE 'CREATE INDEX %'`).all(design.name.normalize('NFC')) as { name: string; sql: string }[]);
+          for (const ix of later) d.front.exec(`DROP INDEX ${quoteIdent(ix.name)}`);
           const made = [] as { map: MultiTable; relation: Relation; field: MultiField; values: Awaited<ReturnType<typeof valuesOf>>; claimed: Set<number>; shared: number; at: number[]; insert: ReturnType<DatabaseSync['prepare']>; valueField: FieldDef }[];
           const multiLines: ReportLine[] = [];
           const taken = takenNames();
@@ -231,6 +234,8 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           for (const f of design.fields.filter((x) => x.props.type === 'attachment' && !oleFields.has(x.name.toLowerCase()))) {
             try { attached.set(f.name, attachmentsOf(table, f.name)); } catch { broken.add(f.name); } // the hidden table itself is unreadable: each cell counts as damaged
           }
+          // what each field needs, decided once: the rows below do no lookup by name
+          const plan = design.fields.map((f) => ({ f, added: f.name === added, ole: oleFields.has(f.name.toLowerCase()), plain: f.props.type !== 'attachment', extended: extended.has(f.name), currency: f.props.type === 'currency' }));
           const size = pageSize();
           let sinceTick = 0; // bytes of files read since Stop was last looked at
           const spent = async (bytes: number) => { // Stop and progress: after each 8 MB of files, or a file over 1 MB
@@ -255,9 +260,9 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
             rowsRead += page.length;
             for (const [at, row] of page.entries()) {
               const values: (string | number | null)[] = [];
-              for (const f of design.fields) {
-                if (f.name === added) { values.push(offset + at + 1); continue; } // the key made for the table: its rows numbered
-                if (oleFields.has(f.name.toLowerCase())) {
+              for (const { f, added: isAdded, ole, plain, extended: isExtended, currency } of plan) {
+                if (isAdded) { values.push(offset + at + 1); continue; } // the key made for the table: its rows numbered
+                if (ole) {
                   fromOle.set(f.name, fromOle.get(f.name) ?? 0); // the field is reported even when it holds nothing
                   const cell = row[f.name];
                   if (!Buffer.isBuffer(cell)) { values.push(null); continue; }
@@ -276,11 +281,11 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
                   await spent(made.data.length);
                   continue;
                 }
-                if (f.props.type !== 'attachment') {
-                  const v = stored(f, row[f.name]);
-                  if (v === null && row[f.name] !== null && row[f.name] !== undefined) lost.set(f.name, (lost.get(f.name) ?? 0) + 1);
-                  else if (extended.has(f.name) && hasFraction(row[f.name])) fractions.set(f.name, (fractions.get(f.name) ?? 0) + 1);
-                  else if (f.props.type === 'currency' && currencyChanged(row[f.name])) rounded.set(f.name, (rounded.get(f.name) ?? 0) + 1);
+                if (plain) {
+                  const cell = row[f.name], v = stored(f, cell);
+                  if (v === null && cell !== null && cell !== undefined) lost.set(f.name, (lost.get(f.name) ?? 0) + 1);
+                  else if (isExtended && hasFraction(cell)) fractions.set(f.name, (fractions.get(f.name) ?? 0) + 1);
+                  else if (currency && currencyChanged(cell)) rounded.set(f.name, (rounded.get(f.name) ?? 0) + 1);
                   values.push(v);
                   continue;
                 }
@@ -317,6 +322,11 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
             done += page.length;
             await d.tick({ done, total, label: name });
             if (d.stopped()) throw new Error('bc:cancelled');
+          }
+          for (const ix of later) { // each one is a pass over every row: progress shows and Stop is looked at between them
+            await d.tick({ done, total, label: `${name}: ${ix.name}` });
+            if (d.stopped()) throw new Error('bc:cancelled');
+            d.front.exec(ix.sql);
           }
           // values of the hidden table that no record took
           const unattached = new Map<string, number>();

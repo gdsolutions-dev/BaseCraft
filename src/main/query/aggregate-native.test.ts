@@ -542,7 +542,7 @@ it('Double: SQLite\'s sum() of REALs is today\'s Neumaier sum bit for bit, and A
 it("Double: Sum and Avg with a text in the column are today's (a text such as '0x10' is a valid addend, so an abnormal row does not decide the group); Count is native as for Currency", () => {
   createTable(db, t('DX', [f('id', 'autoNumber'), f('d', 'number', { numberSize: 'double' }), f('g', 'number', { numberSize: 'byte' })]));
   db.exec(`INSERT INTO "DX" ("d", "g") VALUES (1.5, 1), ('0x10', 1), (0.1, 1), (2, 2), ('abc', 2)`);
-  expect(compiled('SELECT g, Sum(d) AS a, Avg(d) AS b FROM DX GROUP BY g', true).sql).toContain(`CASE WHEN (EXISTS (SELECT 1 FROM "DX" WHERE "d" > 1.7976931348623157e308 OR "d" < -1.7976931348623157e308)) THEN bc_agg_Sum`);
+  expect(compiled('SELECT g, Sum(d) AS a, Avg(d) AS b FROM DX GROUP BY g', true).sql).toContain(`COALESCE(bc_agg_Sum(`);
   const [one, two] = cboth('SELECT g, Sum(d) AS a FROM DX GROUP BY g');
   expect(one).toMatch(/^n1\|17\.6/); // 1.5 + 16 + 0.1: the text counts as 16
   expect(two).toBe('n2|null'); // 'abc': an error
@@ -551,8 +551,8 @@ it("Double: Sum and Avg with a text in the column are today's (a text such as '0
 });
 
 // ---- Guarded forms: Min and Max of a Currency or Double column, Sum and Avg of a Double column (commit 3) ----
-// CASE WHEN guard THEN today's aggregate FILTER (WHERE guard) ELSE SQLite's own END, the guard being « the base column holds a text or a BLOB ».
-const NATIVE_IS_GUARDED = /CASE WHEN \(EXISTS/;
+// COALESCE(today's aggregate FILTER (WHERE guard), SQLite's own), the guard being « the base column holds a text or a BLOB ».
+const NATIVE_IS_GUARDED = /FILTER \(WHERE \(EXISTS/;
 const GUARD_TEST = /WHERE ("[^"]+") > 1\.7976931348623157e308 OR \1 < -1\.7976931348623157e308/g;
 const G_ROWS: [string, (number | string | Uint8Array | null)[][]][] = [
   ['GN', Array.from({ length: 300 }, (_, k) => [k % 4, [null, 1.5, 0.1, -3.25, 1e10, 0.30000000000000004, 5, 0, -0.0, 2.5e-7, 123456.789, -1e300, 1e300][(k * 7) % 13], [null, 1.5, 0.1, -3.25, 7, 0.00005, 922337203685477.5, 0, -0.0, 1e11, 12.3456][(k * 5) % 11]])],
@@ -657,15 +657,15 @@ it('Guarded: each guard is an uncorrelated subquery run once, a scan of its colu
   const sql = 'SELECT g, Sum(d) AS a, Max(d) AS b FROM GP GROUP BY g';
   const c = compiled(sql, true);
   let r = guardRuns(c.sql, c.params);
-  expect(r.mentions).toBe(4); // two aggregates, two mentions each (the CASE and the FILTER)
-  expect(r.runs).toBe(4 * 2000 * 2); // (two comparisons a value) not once a row of the query: once a statement, each a scan of the 2000 values
+  expect(r.mentions).toBe(2); // two aggregates, one mention each (the FILTER)
+  expect(r.runs).toBe(2 * 2000 * 2); // (two comparisons a value) not once a row of the query: once a statement, each a scan of the 2000 values
   const one = compiled('SELECT Min(d) AS a FROM GP', true);
   r = guardRuns(one.sql, one.params);
-  expect(r.runs).toBe(2 * 2000 * 2);
+  expect(r.runs).toBe(1 * 2000 * 2);
   // an abnormal value in the first row: EXISTS stops there (and the whole statement is then today's)
   db.exec(`UPDATE "GP" SET "d" = 'abc' WHERE rowid = 1`);
   r = guardRuns(one.sql, one.params);
-  expect(r.runs).toBe(2);
+  expect(r.runs).toBe(1);
   expect(crows('SELECT Min(d) AS a FROM GP', true)).toEqual(crows('SELECT Min(d) AS a FROM GP', false));
 });
 

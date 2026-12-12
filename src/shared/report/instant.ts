@@ -9,6 +9,7 @@ import { DEFAULT_PAGE_SETUP, pageGeometry, type PageSetup } from './model';
 /** Between two columns; the width of the report header's date and time boxes (also the designer's Date and Time). */
 export const GAP = 57, STAMP = 3402;
 const MIN_WIDTH = 567;
+const MAX_REPORT_WIDTH = 32767;
 const MIN_TOTAL = 4535 + GAP + STAMP;   // the title, the date and the page number need some room even over one column
 /** Values the band formatter right-aligns under `general`: their column label is right-aligned too, as in Access. */
 const RIGHT: FieldType[] = ['autoNumber', 'number', 'currency', 'dateTime'];
@@ -32,7 +33,14 @@ export function instantReport(source: RecordSourceRef & { name: string }, info: 
     return { kind, name, left, top, width, height, props };
   };
 
-  let widths = info.fields.map(widthOf);
+  // BaseCraft never prints a report across pages (a band is clipped at the page width), unlike Access, which spreads its 15 fields over
+  // 32,767 twips (measured: 20 short fields give the same 15, 100 give 15). So every field stays while all of them still fit the
+  // landscape page at the minimum width; only a source too wide for that takes Access's cut: natural widths up to 32,767 twips.
+  const all = info.fields, minimal = all.length * MIN_WIDTH + GAP * Math.max(0, all.length - 1);
+  const landscape: PageSetup = { ...(opts.margins ? { orientation: 'portrait', paper: 'a4', margins: opts.margins } : DEFAULT_PAGE_SETUP), orientation: 'landscape' };
+  let at = 0;
+  const fields = minimal <= pageGeometry(landscape).printableWidth ? all : all.filter((f) => { const keep = at < MAX_REPORT_WIDTH; at += widthOf(f) + GAP; return keep; });
+  let widths = fields.map(widthOf);
   const gaps = GAP * Math.max(0, widths.length - 1), sum = () => widths.reduce((a, b) => a + b, 0) + gaps;
   const base: PageSetup = opts.margins ? { orientation: 'portrait', paper: 'a4', margins: opts.margins } : DEFAULT_PAGE_SETUP;   // O3 R9: the options' margins
   let pageSetup: PageSetup = opts.orientation ? { ...base, orientation: opts.orientation } : base;   // the Report Wizard asks for one
@@ -48,13 +56,13 @@ export function instantReport(source: RecordSourceRef & { name: string }, info: 
   const title = ctl('label', 'Titre', 0, 283, width - STAMP - GAP, 567, { Caption: opts.title ?? source.name, FontSize: 18, FontWeight: 'bold' });
   const date = ctl('textBox', 'Auto_Date', width - STAMP, 57, STAMP, 340, { ControlSource: '=Date()', Format: 'longDate', TextAlign: 'right' });
   const time = ctl('textBox', 'Auto_Heure', width - STAMP, 454, STAMP, 340, { ControlSource: '=Time()', Format: 'longTime', TextAlign: 'right' });
-  const labels = info.fields.map((f, i) => ctl('label', `Étiquette_${f.name}`, lefts[i]!, 57, widths[i]!, 340, { Caption: f.props.caption || f.name, FontWeight: 'bold', ...(RIGHT.includes(f.type) ? { TextAlign: 'right' } : {}) }));
-  const boxes = info.fields.map((f, i) => ctl(f.type === 'yesNo' ? 'checkBox' : 'textBox', f.name, lefts[i]!, 0, widths[i]!, 340,
+  const labels = fields.map((f, i) => ctl('label', `Étiquette_${f.name}`, lefts[i]!, 57, widths[i]!, 340, { Caption: f.props.caption || f.name, FontWeight: 'bold', ...(RIGHT.includes(f.type) ? { TextAlign: 'right' } : {}) }));
+  const boxes = fields.map((f, i) => ctl(f.type === 'yesNo' ? 'checkBox' : 'textBox', f.name, lefts[i]!, 0, widths[i]!, 340,
     { ControlSource: f.name, ...(f.type === 'longText' ? { CanGrow: true } : {}) }));
   const page = opts.lang === 'fr' ? '="Page " & [Page] & " sur " & [Pages]' : '="Page " & [Page] & " of " & [Pages]';
   const pageNo = ctl('textBox', 'Numéro_Page', 0, 57, width, 340, { ControlSource: page, TextAlign: 'right' });
   // A Currency first column shows its sum rather than the count (one control per place).
-  const totals = info.fields.flatMap((f, i): [number, ControlDef][] => f.type === 'currency' ? [[i, ctl('textBox', `Somme_${f.name}`, lefts[i]!, 57, widths[i]!, 340, { ControlSource: `=Sum([${f.name}])` })]]
+  const totals = fields.flatMap((f, i): [number, ControlDef][] => f.type === 'currency' ? [[i, ctl('textBox', `Somme_${f.name}`, lefts[i]!, 57, widths[i]!, 340, { ControlSource: `=Sum([${f.name}])` })]]
     : i === 0 ? [[0, ctl('textBox', 'Nombre', 0, 57, widths[0]!, 340, { ControlSource: '=Count(*)' })]] : []);
 
   const section = (kind: SectionDef['kind'], height: number, controls: ControlDef[], props: Record<string, unknown> = {}): SectionDef => ({ kind, height, props, controls });
@@ -65,7 +73,7 @@ export function instantReport(source: RecordSourceRef & { name: string }, info: 
     sections: [
       section('reportHeader', 1134, [title, date, time]),
       section('pageHeader', 454, labels),
-      section('detail', 340, boxes, info.fields.some((f) => f.type === 'longText') ? { CanGrow: true } : {}),
+      section('detail', 340, boxes, fields.some((f) => f.type === 'longText') ? { CanGrow: true } : {}),
       section('pageFooter', 454, [pageNo]),
       section('reportFooter', 454, totals.map(([, t]) => t)),
     ],

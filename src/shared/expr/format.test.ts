@@ -200,3 +200,16 @@ describe('four-digit year (O2 R11)', () => {
     expect(formatValue(num(26), '00', y4)).toBe('26');
   });
 });
+
+describe('formatValue: the Intl formatters are cached', () => {
+  it('a second call (cache hit) gives the first call\'s text, for many values and locales', () => {
+    const locales = ['fr-FR', 'en-US', 'de-DE', 'ja-JP', 'es-ES', 'pt-BR'];
+    const formats = [undefined, 'shortDate', 'longDate', 'longTime', 'mediumTime', 'mediumDate', 'currency', 'euro', 'standard'];
+    const values: Value[] = [];
+    for (let i = 0; i < 40; i++) values.push(d(`${1950 + i * 2}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i * 7) % 28).padStart(2, '0')} ${String(i % 24).padStart(2, '0')}:${String((i * 13) % 60).padStart(2, '0')}:${String((i * 29) % 60).padStart(2, '0')}`), num(i * 1234.567 - 5000));
+    const run = () => locales.flatMap((l) => formats.flatMap((f) => values.map((v) => { try { return fmt(v, f, l); } catch (e) { return String(e); } })));
+    const cold = run();
+    expect(run()).toEqual(cold);
+    expect(cold.filter(Boolean).length).toBeGreaterThan(1000);
+  });
+});

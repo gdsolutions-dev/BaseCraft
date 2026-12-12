@@ -811,7 +811,10 @@ export function compileValue(e: Expr, ctx: SqlCompileCtx): SqlFragment {
               // stepped); else every row goes to today's aggregate, and SQLite's own result is ignored
               const [g, c] = [nat.guard, nat.sql], fin = (avg: number) => `bc_dfin(sum(${c}), count(${c}), ${avg})`;
               const own = x.name === 'Sum' ? fin(0) : x.name === 'Avg' ? fin(1) : (nat.as === 'currency' ? `bc_cur(${x.name.toLowerCase()}(${c}))` : `${x.name.toLowerCase()}(${c})`);
-              return `CASE WHEN ${g} THEN bc_agg_${x.name}(${L()}, ${P(type)}, ${rawColumn(arg as { name: string })!}) FILTER (WHERE ${g}) ELSE ${own} END`;
+              // ONE mention of the guard (each mention is its own scan of the table): COALESCE(today's aggregate over the rows the guard lets through, SQLite's own). Guard false: the accumulator
+              // is never stepped and gives Null, so SQLite's own answers, as the CASE did. Guard true: every row is stepped; today's result is Null only when the group holds no value but
+              // Null (Sum, Avg, Min, Max give Null for those and nothing else, an error being a BLOB), and then SQLite's own is Null too (no value: sum and count give bc_dfin's Null, min and max Null)
+              return `COALESCE(bc_agg_${x.name}(${L()}, ${P(type)}, ${rawColumn(arg as { name: string })!}) FILTER (WHERE ${g}), ${own})`;
             }
             // SQLite's own aggregate, cast to REAL: the class (and value) the bc_agg_ result has, as every bc_* function returns a double
             if (nat && (x.name === 'Sum' || x.name === 'Avg')) {

@@ -31,3 +31,4 @@
 .rp-tabs { display: flex; gap: 2px; margin-bottom: var(--bc-space-3); border-bottom: 1px solid var(--bc-border); }
 .rp-tabs button { padding: 4px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: inherit; }
 .rp-tabs button[aria-selected="true"] { border-bottom-color: var(--bc-accent); font-weight: 600; }
+.rp-cancel { margin-inline-start: var(--bc-space-3); }

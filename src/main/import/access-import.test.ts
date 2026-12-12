@@ -8,7 +8,7 @@ import { localeInfo } from '../../shared/locale-format';
 import { listRelations } from '../db/relations';
 import { registerFunctions, SYSTEM_DDL } from '../db/file-format';
 import { getObject, listObjects, saveObject } from '../db/objects';
-import { isTableName, tableDesign } from '../db/schema';
+import { createTableStatements, isTableName, tableDesign } from '../db/schema';
 import { findLink } from '../links/store';
 import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, ExportTable, FileReadFailure } from '../../shared/access-export';
 import { loadAccessCache, openAccess } from '../links/access';
@@ -312,6 +312,53 @@ describe('importAccess', () => {
       const res = await run(front, open('Ventes-complet.accdb'), pair, { structure: ex, queries: readExportQueries(FIXTURE, ex), stopped: () => ++ticks >= 2 });
       expect(res).toEqual({ ok: false, reason: 'cancelled' });
       expect(listObjects(front, 'query')).toEqual([]);
+    });
+
+    // The plain indexes are built after the rows (access-import.ts): what the base holds must be what createTable alone gives, and Stop, a refused row and a unique index behave as before.
+    const indexSql = (db: DatabaseSync, t: string) => (db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY name`).all(t) as { name: string; sql: string }[]).map((x) => `${x.name} ${x.sql}`);
+    const expectedIndexSql = (db: DatabaseSync, t: string) => createTableStatements(tableDesign(db, t)!).filter((q) => /^CREATE (UNIQUE )?INDEX /.test(q)).map((q) => `${/^CREATE (?:UNIQUE )?INDEX ("(?:[^"]|"")*")/.exec(q)![1]!.slice(1, -1).replace(/""/g, '"')} ${q}`).sort();
+
+    // Commandes with two plain indexes of single fields (the export carries none)
+    const withPlain = (ex: AccessExport): AccessExport => { for (const f of ['Montant', 'Poids']) ex.tables.find((t) => t.name === 'Commandes')!.indexes.push({ name: `By${f}`, primary: false, unique: false, foreign: false, fields: [{ name: f, desc: false }] }); return ex; };
+
+    it.skipIf(!present)('every index of an imported table has the name and the SQL createTable gives it (the plain ones are made after the rows)', async () => {
+      const front = memoryBase();
+      const imp = await run(front, open('Ventes-complet.accdb'), pair, { structure: withPlain(readExport()) }); expect(imp).toMatchObject({ ok: true });
+      for (const t of ['Clients', 'Commandes']) {
+        expect(indexSql(front, t)).toEqual(expectedIndexSql(front, t));
+      }
+      expect(indexSql(front, 'Commandes').some((x) => x.includes('CREATE INDEX'))).toBe(true);
+      expect(indexSql(front, 'Commandes').some((x) => x.includes('CREATE UNIQUE INDEX'))).toBe(true);
+    });
+
+    it.skipIf(!present)('a unique index still refuses the repeated value at its own row; the table is redone and ends with all its indexes', async () => {
+      const front = memoryBase(); const ex = withPlain(readExport());
+      ex.tables.find((t) => t.name === 'Commandes')!.indexes.push({ name: 'UniqueClient', primary: false, unique: true, foreign: false, fields: [{ name: 'Client', desc: false }] });
+      const res = await run(front, open('Ventes-complet.accdb'), pair, { structure: ex });
+      expect(res.ok && res.report.lines).toContainEqual(expect.objectContaining({ code: 'propertyRelaxed', object: 'Commandes', n: 2 })); // the second order of client 1
+      expect(count(front, 'Commandes')).toBe(5);
+      expect(indexSql(front, 'Commandes')).toEqual(expectedIndexSql(front, 'Commandes'));
+      expect(indexSql(front, 'Commandes').some((x) => x.includes('CREATE INDEX'))).toBe(true);
+    });
+
+    it.skipIf(!present)('every plain index is announced by a tick, and a Stop between them leaves no table and no index', async () => {
+      const stop = async (front: DatabaseSync, stopAt: number) => {
+        const labels: string[] = []; let n = 0;
+        const res = await importAccess({ front, r: open('Ventes-complet.accdb'), jet3: false, source: 'Ventes.accdb', tables: pair, linked: [], info: localeInfo('fr-FR'), structure: withPlain(readExport()),
+          tick: async (p) => { if (p.label?.includes(': ')) { labels.push(p.label); n++; } }, stopped: () => n >= stopAt });
+        return { res, labels };
+      };
+      const whole = memoryBase();
+      const full = await stop(whole, Infinity);
+      const plain = indexSql(whole, 'Clients').concat(indexSql(whole, 'Commandes')).filter((x) => x.includes('CREATE INDEX'));
+      expect(plain.length).toBeGreaterThan(1);
+      expect(full.labels.length).toBe(plain.length);
+      expect(full.labels[0]).toMatch(/^(Clients|Commandes): bcx_/);
+      const front = memoryBase();
+      const cut = await stop(front, 1); // Stop is read after the first announcement: the second index is never built
+      expect(cut.res).toEqual({ ok: false, reason: 'cancelled' });
+      expect(userTables(front)).toEqual([]);
+      expect(front.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('Clients', 'Commandes')`).all()).toEqual([]);
     });
 
     it.skipIf(!present)('without queries: the report ends with tablesOnly and queries is empty', async () => {

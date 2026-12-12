@@ -40,10 +40,10 @@ export interface LaidOutBand { section: SectionKind; groupLevel?: number; top: n
 export interface LaidOutPage { number: number; bands: LaidOutBand[] }
 export interface LaidOutReport { /** The last value printed by each control (folded name): a subreport's controls read by [Sub]![x]. */ values?: Record<string, Value>; background?: PictureSpec; width: number; height: number; pages: LaidOutPage[]; issues: ReportIssue[] }
 /** `attachments`: the first file of each row's cell of an Attachment column, by field name, parallel to `rows` (what an Attachment control prints). */
-export interface ReportData { fields: SourceField[]; rows: SqlValue[][]; attachments?: Record<string, (AttachmentFace | null)[]> }
+export interface ReportData { fields: SourceField[]; rows: SqlValue[][]; /** the rows the source holds, set only when the read stopped at its `max` before the end */ total?: number; attachments?: Record<string, (AttachmentFace | null)[]> }
 /** `flow`: one unbounded page (Layout view): no page breaks, Keep Together or Force New Page; the Page Header once after the
  *  Report Header, the Page Footer once after the Report Footer; [Page] and [Pages] read 1; the height is the content's. */
-export interface LayoutOpts { flow?: boolean }
+export interface LayoutOpts { flow?: boolean; /** the first rows of a long source: one pass whose pages are all shown, [Pages] unknown (« ? ») */ head?: boolean }
 export interface LayoutEnv { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean; now(): Date; errorText: { error: string; name: string };
   /** Libellés des graphiques (titre par défaut, catégorie vide) dans la langue de l'interface. */
   chartLabels?: import('../chart/option').ChartLabels;

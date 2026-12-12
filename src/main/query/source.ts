@@ -182,9 +182,9 @@ export const probeOf = (db: DatabaseSync) => (select: SqlFragment, limit: number
 };
 
 /** `db`: the connection the query runs on, given only by a page of a local source or of a linked BaseCraft / SQLite file with its own connection (never an in-memory copy, nor a mixed query) (the compiler's probe: no other caller has it). `answerIgnoresOrder`: the count of a page (see compile.ts). */
-export function compile(b: BoundQuery, values: Record<string, SqlValue>, info: LocaleInfo, db?: DatabaseSync, answerIgnoresOrder = false, tick: boolean | 'each' = false): CompiledSelect {
+export function compile(b: BoundQuery, values: Record<string, SqlValue>, info: LocaleInfo, db?: DatabaseSync, answerIgnoresOrder = false, tick: boolean | 'each' = false, reverse = false): CompiledSelect {
   try {
-    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(answerIgnoresOrder && { answerIgnoresOrder }), ...(tick && { tick }) });
+    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(answerIgnoresOrder && { answerIgnoresOrder }), ...(tick && { tick }), ...(reverse && { reverse }) });
   } catch (e) {
     throw invalidQueryError(e, false) ?? e; // tooComplex
   }
@@ -608,7 +608,28 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
       return shape(got, -1, false);
     };
   };
-  let rows = (!stream && ((keys.length === 0 && req.offset > 0 && small) || sortedKeys)) ? viaKeys((t) => {
+  /**
+   * The last pages of a long result, read from its end: a page past the middle of a result whose count is known is the first page of the same order reversed, which SQLite answers with a bounded
+   * sort of `limit` rows (what a first page costs) where OFFSET holds every row before it (a sort of the whole table: minutes at 500,000 rows of 100 columns). Same rows, same order:
+   * - a datasheet sort: the same statement with every key direction flipped and the row position `bcx_pos` (which makes the order total, no tie) descending;
+   * - the query's own ORDER BY, or none: the query compiled in the reverse order (compile.ts `reverse`: only where that is the exact mirror), no filter on it.
+   * The rows are then turned back. A count that does not match (the data moved without a write here) leaves the plain statement.
+   */
+  let rows: SqlValue[][] | undefined;
+  if (!stream && !built && !kept() && total >= 0 && req.limit > 0 && req.offset > KEY_LIMITS.sortedKeysOffset && total - req.offset - req.limit < req.offset && !req.rowids) {
+    const end = Math.min(req.offset + req.limit, total), count = end - req.offset;
+    let back: SqlValue[][] | undefined;
+    if (count > 0 && keys.length > 0) {
+      const flipped = sort.map((x) => { const k = b.columns.findIndex((col) => !col.hidden && sameName(col.name, x.field)); return orderKeys(`"c${k}"`, b.columns[k].type, x.dir === 'asc' ? 'desc' : 'asc'); });
+      back = run(db, `SELECT ${out} FROM ${from} AS "bcx_q" ORDER BY ${flipped.join(', ')}, "bcx_pos" DESC LIMIT ? OFFSET ?`, [...c.params, count, total - end], compiled.temp);
+    } else if (count > 0 && compiled.temp === undefined && filter.length === 0 && req.where === undefined && c.hasRowid) {
+      const r = compile(b, values, ctx.info, keepable ? db : undefined, false, false, true);
+      if (r.reversed) back = run(db, `SELECT ${out} FROM (${r.sql}) AS "bcx_q" LIMIT ? OFFSET ?`, [...r.params, count, total - end]);
+    }
+    if (back?.length === count) rows = back.reverse();
+  }
+  const early = rows !== undefined;
+  rows ??= (!stream && ((keys.length === 0 && req.offset > 0 && small) || sortedKeys)) && !early ? viaKeys((t) => {
     const ids = run(db, `SELECT "c0" FROM temp."${t}" WHERE rowid > ? AND rowid <= ? ORDER BY rowid`, [req.offset, req.offset + req.limit], t).map((r) => r[0]);
     if (!ids.length) return [];
     const got = new Map(run(db, `SELECT ${out} FROM (${c.sql}) AS "bcx_q" WHERE "bcx_rowid" IN (${ids.map(() => '?').join(', ')})`, [...c.params, ...ids]).map((r) => [r[0], r]));

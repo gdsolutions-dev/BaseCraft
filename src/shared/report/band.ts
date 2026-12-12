@@ -3,7 +3,7 @@
 // est la tâche 6, qui appelle aussi onPrint.
 import { attachmentIconSrc } from '../attachments';
 import { aggregateArgType } from '../expr/aggregate';
-import { ExprRuntimeError, ExprSyntaxError, type Value } from '../expr/ast';
+import { ExprRuntimeError, ExprSyntaxError, type Expr, type Value } from '../expr/ast';
 import { evaluate } from '../expr/evaluate';
 import { formatValue } from '../expr/format';
 import { maskedDisplay } from '../expr/input-mask';
@@ -16,10 +16,10 @@ import { sameName } from '../field-types';
 import type { ControlSource, ControlSpec, ReportIssue, SectionSpec } from './model';
 import { richToPlain, showsRich } from '../rich-text';
 import { lineHeight, measure, wrap, wrapInset } from './text';
-import { computeAggregate, rowField, type AggSpec } from './totals';
+import { computeAggregate, fieldIndex, rowField, type AggSpec } from './totals';
 import type { Border, LaidOutItem, LayoutEnv, ReportData, SectionEvent, SubLayout } from './types';
 
-export interface BandContext { row: number | null; scope: number[]; page: number; pages: number | null; formatCount: number;
+export interface BandContext { row: number | null; scope: number[]; page: number; pages: number | null; /** a page shown before the count: [Pages] reads « ? » */ provisional?: boolean; formatCount: number;
   /** A subreport's content for the band's row (layoutReport's); absent or null: an empty frame. */
   sub?(c: ControlSpec, row: number | null): Promise<SubLayout | null>;
   /** A control of the report named by an expression (any section, as Access): the control and the band context it is read in
@@ -61,7 +61,7 @@ function total(a: AggSpec, data: ReportData, ctx: BandContext, env: LayoutEnv): 
  * no such field (only here, never inside a total), then the row's fields; with no current row a field is Null.
  */
 export async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, data: ReportData, ctx: BandContext, env: LayoutEnv, chain: ControlSpec[] = []): Promise<Value | string> {
-  const column = (name: string) => data.fields.findIndex((f) => sameName(f.name, name));
+  const column = (name: string) => fieldIndex(data.fields, name);
   const field = rowField(data.fields, ctx.row === null ? null : data.rows[ctx.row]!);
   try {
     if (src.kind === 'error') return env.errorText.error;
@@ -87,15 +87,33 @@ export async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, dat
     const totals = new Map<string, Value>();
     for (const a of src.aggs) totals.set(a.id, await total(a, data, ctx, env));
     const page = (name: string, p: string) => sameName(name, p) && column(name) < 0;
-    return await evaluate(src.expr, { ...base, field: (name) => { if (totals.has(name)) return totals.get(name)!;
+    // a page shown before the count: [Pages] is Null for the evaluator, except where it is shown as text (the whole expression, or an operand of &): « ? »
+    const provisional = !!ctx.provisional && ctx.pages === null;
+    return await evaluate(provisional ? shownPages(src.expr) : src.expr, { ...base, field: (name) => { if (totals.has(name)) return totals.get(name)!;
+      if (name === SHOWN_PAGES) { const c = ctx.refs?.('Pages', ctx); return c ? read(c) : column('Pages') < 0 ? str('?') : field('Pages'); }   // a control named Pages wins, as in the full layout
       const r = ctx.refs?.(name, ctx);   // a control wins over a field of the same name (measured in Access)
-      return r ? read(r) : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? num(ctx.pages ?? 0) : field(name); } });
+      return r ? read(r) : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? (ctx.pages === null ? (provisional ? null : num(0)) : num(ctx.pages)) : field(name); } });
   } catch (e) {
     if (e instanceof RefError) return e.text;
     if (e instanceof ExprRuntimeError) return e.code === 'unknownField' || e.code === 'unknownFunction' || e.code === 'contentDisabled' ? env.errorText.name : env.errorText.error;
     if (e instanceof ExprSyntaxError) return env.errorText.error;
     throw e;
   }
+}
+
+const SHOWN_PAGES = '[shown Pages]';   // not a name a control or a field can take
+/** Functions that show their sole argument as text: `CStr([Pages])` reads « ? » too. */
+const TEXT_OF = new Set(['cstr', 'format', 'trim', 'ltrim', 'rtrim']);
+const shownCache = new WeakMap<Expr, Expr>();
+/** [Pages] where it is the whole expression or an operand of & (a text): marked, to read « ? » while the count is unknown. Decided by the form, once. */
+function shownPages(e: Expr): Expr {
+  let r = shownCache.get(e);
+  if (!r) {
+    const mark = (x: Expr): Expr => x.k === 'id' && !x.table && sameName(x.name, 'Pages') ? { k: 'id', name: SHOWN_PAGES } : x.k === 'bin' && x.op === '&' ? { ...x, l: mark(x.l), r: mark(x.r) }
+      : x.k === 'call' && x.args.length === 1 && TEXT_OF.has(x.name.toLowerCase()) ? { ...x, args: [mark(x.args[0]!)] } : x;
+    shownCache.set(e, r = mark(e));
+  }
+  return r;
 }
 
 /** A control of this report read by name in `ctx` (a subreport reads its holder's with [Parent]![x]); rejects as an unknown field when there is none. */
@@ -115,7 +133,7 @@ async function controlValue(c: ControlSpec, data: ReportData, ctx: BandContext, 
 
 /** Format of a text box without one: a bare field's own, else currency for a Currency field or a Currency total. */
 function defaultFormat(src: ControlSource, data: ReportData): string | undefined {
-  const find = (name: string) => data.fields.find((f) => sameName(f.name, name));
+  const find = (name: string) => data.fields[fieldIndex(data.fields, name)];
   if (src.kind === 'field') { const f = find(src.name); return f?.props.format || (f?.type === 'currency' ? 'currency' : undefined); }
   if (src.kind !== 'expr' || src.expr.k !== 'id') return undefined;
   const root = src.expr.name, a = src.aggs.find((x) => x.id === root);   // a total is the whole expression
@@ -207,13 +225,14 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
       case 'label': case 'textBox': case 'comboBox': case 'listBox': {   // a list box prints its bound value, as a combo box does
         // a text box shown as Rich Text (its own Text Format, else its field's): measured as its text (lists marked), drawn as its HTML
         const bound = c.kind === 'textBox' && c.source.kind === 'field' ? c.source.name : null;
-        const rich = bound !== null && data.fields.some((f) => f.type === 'longText' && sameName(f.name, bound) && showsRich(c.textFormat, f.props.textFormat));
+        const boundField = bound !== null ? data.fields[fieldIndex(data.fields, bound)] : undefined;
+        const rich = boundField?.type === 'longText' && showsRich(c.textFormat, boundField.props.textFormat);
         const format = c.format ?? defaultFormat(c.source, data);
         let text = c.kind === 'label' ? c.caption
           : has ? formatValue(v, format, { locale: env.locale, lang: env.lang, decimalPlaces: c.decimalPlaces ?? 'auto', ...(env.fourDigitYear ? { fourDigitYear: true } : {}) })
           : failed.get(c.name) ?? '';
         // a text without a Format is shown through the Input Mask (the box's, else its field's), as in a form
-        const mask = c.inputMask ?? (bound !== null ? data.fields.find((f) => f.type === 'shortText' && sameName(f.name, bound))?.props.inputMask : undefined);
+        const mask = c.inputMask ?? (boundField?.type === 'shortText' ? boundField.props.inputMask : undefined);
         if (c.kind === 'textBox' && v?.t === 'str' && !format && mask) text = maskedDisplay(mask, v.v);
         if (c.kind === 'textBox' && v?.t === 'str' && !format && bound !== null && data.fields.some((f) => f.type === 'hyperlink' && sameName(f.name, bound))) text = linkText(v.v);   // a Hyperlink field prints its display text
         // conditional formatting: the first rule that holds for this row (the control's value is the subject; fields of the row only)

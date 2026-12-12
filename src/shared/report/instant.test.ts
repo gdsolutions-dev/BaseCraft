@@ -61,9 +61,9 @@ describe('instantReport', () => {
     expect(d.sections[2]!.controls.every((c) => c.width >= 567 && c.width < 3402)).toBe(true);
     expect(d.props.Width).toBeLessThanOrEqual(15704);
     expect(readReport(d, longTexts(12).fields).issues).toEqual([]);
-    const clipped = instantReport(src, longTexts(30), { lang: 'fr' });   // 30 × 567 + 29 × 57 > 15704: clipped
-    expect(clipped.sections[2]!.controls.every((c) => c.width === 567)).toBe(true);
-    expect(readReport(clipped, longTexts(30).fields).issues).toEqual([{ code: 'widthExceedsPage' }]);
+    const capped = instantReport(src, longTexts(30), { lang: 'fr' });   // Access keeps the fields that start before 32,767 twips: 10 long texts
+    expect(capped.sections[2]!.controls).toHaveLength(10);
+    expect(readReport(capped, longTexts(30).fields).issues).toEqual([]);
   });
 
   it('date and time in the report header, right-aligned beside the title (as Access)', () => {
@@ -144,5 +144,22 @@ describe('uniqueReportName', () => {
   it('stays within 64 characters', () => {
     const base = 'x'.repeat(64);
     expect(uniqueReportName([base], base)).toBe('x'.repeat(63) + '1');
+  });
+});
+
+describe('instantReport on a wide source', () => {
+  const wide = (n: number) => ({ updatable: true, parameters: [], fields: Array.from({ length: n }, (_, i) => ({ name: `F${i}`, type: 'shortText', props: { ...defaultProps('shortText') } })) }) as SourceInfo;
+  const detailOf = (n: number) => { const d = instantReport({ kind: 'table', name: 'Wide' }, wide(n), { lang: 'en' }); return { d, boxes: d.sections.find((s) => s.kind === 'detail')!.controls }; };
+  it('keeps every field of a table that still fits the landscape page (no regression for 5 or 20 fields)', () => {
+    expect(detailOf(5).boxes).toHaveLength(5);
+    const { d, boxes } = detailOf(20);
+    expect(boxes).toHaveLength(20);
+    expect(d.props.Width as number).toBeLessThanOrEqual(15704);
+  });
+  it('cuts a source too wide to fit at the count Access keeps: fields start before 32,767 twips (100 fields give 15)', () => {
+    const { d, boxes } = detailOf(100);
+    expect(boxes).toHaveLength(15);
+    expect(boxes.every((b) => b.width >= 567)).toBe(true);
+    expect(d.props.Width as number).toBeLessThanOrEqual(15704);
   });
 });

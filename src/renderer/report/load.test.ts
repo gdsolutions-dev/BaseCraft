@@ -38,6 +38,15 @@ describe('loadReportData', () => {
     expect(api.calls.every((c) => c.limit === DATA_PAGE)).toBe(true);
   });
 
+  it('stopped at max, it says how many rows the source holds (total); read to the end, it says nothing', async () => {
+    const api = fakeSources(5000);
+    const head = await loadReportData(api, { kind: 'table', name: 'T' }, undefined, undefined, undefined, 400);
+    expect(head.rows).toHaveLength(400);
+    expect(head.total).toBe(5000);
+    expect(api.calls).toHaveLength(1);
+    expect((await loadReportData(fakeSources(300), { kind: 'table', name: 'T' }, undefined, undefined, undefined, 400)).total).toBeUndefined();
+  });
+
   it("a report's first page is fresh (C6 R7), later pages are not", async () => {
     const api = fakeSources(DATA_PAGE + 5);
     await loadReportData(api, { kind: 'table', name: 'T' });

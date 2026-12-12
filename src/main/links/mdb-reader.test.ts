@@ -95,4 +95,41 @@ describe('mdb-reader on the owner\'s files', () => {
     const inPage = Buffer.concat([Buffer.alloc(3), (() => { const x = Buffer.alloc(8); x.writeBigInt64LE(-125000n); return x; })(), Buffer.alloc(3)]);
     expect(readFieldValue(inPage.subarray(3, 11), { type: 'currency' }, {} as never)).toBe('-12.5000'); // a slice of a bigger buffer
   });
+  // scripts/mdb-reader.mjs reads a Decimal from a BigInt; the library's own algorithm (digit arrays, as it was written) is the reference
+  it('reads a Decimal as the library did, every scale, random bytes and the edges', () => {
+    const original = (b: Buffer): (scale: number | undefined) => string => {
+      let product: unknown = toArray(0, 40), multiplier: unknown = toArray(1, 40);
+      const bytes = b.subarray(1, 17);
+      for (let i = 0; i < bytes.length; ++i) {
+        const byte = bytes[12 - 4 * Math.floor(i / 4) + (i % 4)]!;
+        product = addArray(product, multiplyArray(multiplier, toArray(byte, 40)));
+        multiplier = multiplyArray(multiplier, toArray(256, 40));
+      }
+      return (scale) => buildValue(product, scale, !!(b[0]! & 0x80));
+    };
+    const word = (n: bigint) => { const w = Buffer.alloc(16); for (let k = 0; k < 4; k++) w.writeUInt32LE(Number((n >> BigInt(32 * k)) & 0xffffffffn), 12 - 4 * k); return w; };
+    const edges = [0n, 1n, 9n, 10n, 99999n, 10n ** 4n, 10n ** 28n - 1n, 10n ** 28n, 10n ** 38n, 2n ** 128n - 1n, 2n ** 96n, 2n ** 64n - 1n, 2n ** 32n, 255n, 256n].map(word);
+    const randoms: Buffer[] = [];
+    let seed = 99n;
+    for (let i = 0; i < 3000; i++) {
+      const b = Buffer.alloc(16);
+      for (let k = 0; k < 16; k++) { seed = BigInt.asUintN(64, seed * 6364136223846793005n + 1442695040888963407n); b[k] = Number(seed >> 56n); }
+      const keep = 1 + (i % 16); // short values: leading zeros and a scale larger than the digits
+      for (let k = keep; k < 16; k++) b[12 - 4 * Math.floor(k / 4) + (k % 4)] = 0;
+      randoms.push(b);
+    }
+    for (const body of [...edges, ...randoms]) {
+      for (const sign of [0, 0x80]) {
+        const buf = Buffer.concat([Buffer.from([sign]), body]); // byte 0 is the flags, bytes 1..16 the value
+        const lib = original(buf);
+        // 0..39 is the BigInt's; undefined, a negative scale, 40 and a fraction fall through to the library's own code
+        for (const scale of [...Array.from({ length: 40 }, (_, i) => i), undefined, -1, 40, 41, 1.5, NaN]) {
+          expect(readFieldValue(buf, { type: 'numeric', scale } as never, {} as never), `${buf.toString('hex')}/${scale}`).toBe(lib(scale));
+        }
+      }
+    }
+    const inPage = Buffer.concat([Buffer.alloc(5), Buffer.from([0x80]), word(12345n), Buffer.alloc(5)]);
+    expect(readFieldValue(inPage.subarray(5, 22), { type: 'numeric', scale: 4 } as never, {} as never)).toBe('-1.2345'); // a slice of a bigger buffer
+    expect(readFieldValue(Buffer.from([0x80, ...word(0n)]), { type: 'numeric', scale: 4 } as never, {} as never)).toBe('-0.0000'); // negative zero
+  });
 });

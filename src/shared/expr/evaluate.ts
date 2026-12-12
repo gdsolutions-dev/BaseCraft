@@ -3,7 +3,7 @@ import { ExprRuntimeError, type BinOp, type Expr, type Value } from './ast';
 import { AGGREGATES, DOMAIN_FUNCTIONS } from './catalog';
 import { callDomain } from './domain';
 import {
-  bool, built, compareText, date, decValue, numKind, fail, fromSerial, infoOf, LIBRARY, likeMatch, num, numLiteral, str, toDate, toLong, toNum, toSerial, toText, truthyIIf, truthyLogic,
+  bool, built, compareText, date, decValue, numKind, fail, fromSerial, infoOf, LIBRARY, likeMatch, num, numLiteral, str, toDate, toLong, toNum, toSerial, canonicalSerial, toText, truthyIIf, truthyLogic,
 } from './library';
 import type { CellInput, SqlValue } from '../coerce';
 import { sameName, type FieldDef } from '../field-types';
@@ -242,6 +242,7 @@ export function fromStored(field: FieldDef, v: SqlValue | bigint | Uint8Array): 
   const type = field.props.type;
   if (type === 'shortText' || type === 'longText' || type === 'hyperlink') return str(String(v));
   if (type === 'dateTime') {
+    if (typeof v === 'string') { const n = canonicalSerial(v); if (n !== null) return date(n); } // the stored shape: its serial by arithmetic, the same number as below
     const iso = parseDateTime(String(v), POINT); // forme stockée ; une date ISO sans heure est aussi acceptée
     return iso === null ? str(String(v)) : date(toSerial(iso));
   }

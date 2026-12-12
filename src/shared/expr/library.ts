@@ -340,6 +340,27 @@ export function toSerial(stored: string): number {
   return day < 0 ? day - time : day + time;
 }
 
+/**
+ * The serial of a stored date-time in its exact canonical shape `YYYY-MM-DD HH:MM:SS` (years 0100-9999, a real date, a real time of day), by plain arithmetic: the very number `toSerial` gives
+ * (the same operations on the same integers: whole days since 1899-12-30, then the time of day over 86400, added or, before that date, subtracted), with no regular expression, Date or locale. Null
+ * for anything else (another shape, an impossible date or time, a year before 0100): the caller takes the general path (parseDateTime, then toSerial).
+ */
+export function canonicalSerial(s: string): number | null {
+  if (s.length !== 19 || s.charCodeAt(4) !== 45 || s.charCodeAt(7) !== 45 || s.charCodeAt(10) !== 32 || s.charCodeAt(13) !== 58 || s.charCodeAt(16) !== 58) return null;
+  const dg = (i: number): number => s.charCodeAt(i) - 48;
+  const two = (i: number): number => dg(i) * 10 + dg(i + 1);
+  for (const i of [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18]) { const c = dg(i); if (!(c >= 0 && c <= 9)) return null; }
+  const y = two(0) * 100 + two(2), mo = two(5), d = two(8), h = two(11), mi = two(14), se = two(17);
+  if (y < 100 || mo < 1 || mo > 12 || d < 1 || h > 23 || mi > 59 || se > 59) return null;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  if (d > (mo === 2 ? (leap ? 29 : 28) : mo === 4 || mo === 6 || mo === 9 || mo === 11 ? 30 : 31)) return null;
+  const yy = mo <= 2 ? y - 1 : y, era = Math.floor(yy / 400), yoe = yy - era * 400;
+  const doy = Math.floor((153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const day = era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468 + 25569; // days since 1899-12-30
+  const time = (h * 3600 + mi * 60 + se) / 86400;
+  return day < 0 ? day - time : day + time;
+}
+
 /** Jour chronologique et seconde du jour, arrondie à la seconde la plus proche. */
 function split(serial: number): { day: number; sec: number } {
   if (!Number.isFinite(serial)) fail('overflow');

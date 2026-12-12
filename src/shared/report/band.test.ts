@@ -113,6 +113,24 @@ describe('formatBand: values', () => {
     const b = await fmt(sec([tb('A', '=Sum([Page])'), tb('P', '=[Pages] + 1')]), row(), { ctx: { page: 3, pages: null } });
     expect(text(b, 'A')).toBe('#Nom?'); expect(text(b, 'P')).toBe('1');   // pages inconnu au premier passage : 0
   });
+  it('a provisional [Pages] is Null for the evaluator, « ? » only alone or in a text: one evaluation, a user function called once', async () => {
+    let calls = 0;
+    setUserFunctions(['fn']);
+    try {
+    const callUser = async () => { calls++; return num(7); };
+    const ctx = { page: 1, pages: null, provisional: true };
+    const b = await fmt(sec([tb('A', '=[Pages]'), tb('B', '="Page " & [Page] & " sur " & [Pages]'), tb('C', '=[Pages] + 1'), tb('D', '=IIf(IsNull([Pages]), fn(), 1 / 0)')]), row(), { ctx, callUser });
+    expect(text(b, 'A')).toBe('?'); expect(text(b, 'B')).toBe('Page 1 sur ?'); expect(text(b, 'C')).toBe('');
+    expect(text(b, 'D')).toBe('7'); expect(calls).toBe(1);
+    const c = await fmt(sec([tb('A', '=fn() & [Pages] + 1')]), row(), { ctx, callUser });
+    expect(calls).toBe(2); expect(text(c, 'A')).not.toBe('#Erreur');   // once more, not twice (no retry)
+    } finally { setUserFunctions([]); }
+  });
+  it('a provisional [Pages] shows « ? » through CStr / Format / Trim, and a control named Pages wins', async () => {
+    const ctx = { page: 1, pages: null, provisional: true };
+    const b = await fmt(sec([tb('A', '=CStr([Pages])'), tb('B', '=Format([Pages])'), tb('C', '=Trim([Pages])')]), row(), { ctx });
+    expect(text(b, 'A')).toBe('?'); expect(text(b, 'B')).toBe('?'); expect(text(b, 'C')).toBe('?');
+  });
   it('with no current row a field is Null; an error source shows #Erreur, an unbound one nothing', async () => {
     const b = await fmt(sec([tb('F', '[Client]'), tb('E', '=1 +'), tb('U', '')]), row({ Client: 'A' }), { ctx: { row: null } });
     expect(text(b, 'F')).toBe(''); expect(text(b, 'E')).toBe('#Erreur'); expect(text(b, 'U')).toBe('');

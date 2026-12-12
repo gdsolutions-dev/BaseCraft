@@ -30,6 +30,18 @@ const FIXES = [
     const abs = cents < 0n ? -cents : cents;
     return (cents < 0n ? "-" : "") + (abs / 10000n).toString() + "." + (abs % 10000n).toString().padStart(4, "0");
 `],
+  // Speed, not a fault: a Decimal (Numeric) is 16 bytes the library added up digit by digit in 40-digit arrays (174 microseconds a cell, 60 % of an import of a table
+  // with one Decimal column). The same text from a BigInt over the same bytes (sign bit of byte 0, four little-endian words, the last one the lowest), for every scale
+  // 0..39; any other scale falls through to the library's code. src/main/links/mdb-reader.test.ts compares both.
+  ['data/numeric.js', 'export function readNumeric(buffer, column) {\n', `export function readNumeric(buffer, column) {
+    const scale = column.scale;
+    if (Number.isInteger(scale) && scale >= 0 && scale < 40) {
+        const v = new DataView(buffer.buffer, buffer.byteOffset + 1, 16);
+        const digits = ((BigInt(v.getUint32(0, true)) << 96n) | (BigInt(v.getUint32(4, true)) << 64n) | (BigInt(v.getUint32(8, true)) << 32n) | BigInt(v.getUint32(12, true))).toString().padStart(scale + 1, "0");
+        const cut = digits.length - scale;
+        return (buffer[0] & 0x80 ? "-" : "") + (scale ? digits.slice(0, cut) + "." + digits.slice(cut) : digits);
+    }
+`],
   // A damaged file's usage map: a bitmap page named again and again, or a bitmap with every bit set, listed up to 33 million pages (a quarter of a GB). The pages
   // are those the file has (`pageLimit`, src/main/links/access-guard.ts), and a bitmap page counts once.
   ['usage-map.js', 'return findMapPages0(buffer);', 'return findMapPages0(buffer, database);'],

@@ -230,7 +230,16 @@ function customNumber(value: Dnum, sec: Tok[], info: LocaleInfo, minus: boolean)
 }
 
 /** The currency symbol of a region and where it goes: a space before the symbol after the digits (France), none before it. */
+const memo = <T>(m: Map<string, T>, key: string, make: () => T): T => { let v = m.get(key); if (v === undefined) { v = make(); m.set(key, v); } return v; };
+const patterns = new Map<string, { symbol: string; before: boolean; gap: string }>();
+const regions = new Map<string, string>();
+const dtfs = new Map<string, Intl.DateTimeFormat>();
+/** A cached Intl.DateTimeFormat (building one costs far more than formatting with it); `key` names the options. */
+const dtfOf = (locale: string, key: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => memo(dtfs, `${locale}|${key}`, () => new Intl.DateTimeFormat(locale, o));
 function currencyPattern(locale: string, code?: string): { symbol: string; before: boolean; gap: string } {
+  return memo(patterns, `${locale}|${code ?? ''}`, () => currencyPatternOf(locale, code));
+}
+function currencyPatternOf(locale: string, code?: string): { symbol: string; before: boolean; gap: string } {
   const sample = new Intl.NumberFormat(locale, { style: 'currency', currency: code && code !== 'currency' ? code : regionCurrency(locale), currencyDisplay: 'symbol' }).formatToParts(1234.5);
   const at = sample.findIndex((p) => p.type === 'currency');
   const symbol = sample[at]!.value;
@@ -239,10 +248,10 @@ function currencyPattern(locale: string, code?: string): { symbol: string; befor
   const gapPart = before ? sample[at + 1] : sample[at - 1];
   return { symbol, before, gap: gapPart?.type === 'literal' ? ' ' : '' };
 }
-const regionCurrency = (locale: string): string => {
+const regionCurrency = (locale: string): string => memo(regions, locale, () => {
   const loc = new Intl.Locale(locale);
   return ({ FR: 'EUR', BE: 'EUR', LU: 'EUR', DE: 'EUR', AT: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', PT: 'EUR', IE: 'EUR', FI: 'EUR', GR: 'EUR', CH: 'CHF', CA: 'CAD', US: 'USD', GB: 'GBP' } as Record<string, string>)[loc.region ?? loc.maximize().region ?? ''] ?? 'USD';
-};
+});
 /** A number as a currency amount: grouped digits and decimals from the exact value, the sign in front, the symbol where the region puts it. */
 function currencyText(n: Dnum, dp: number, ctx: FormatCtx, info: LocaleInfo, code: string, group: boolean, lead: boolean, parens: boolean): string {
   const pat = currencyPattern(ctx.locale, code);
@@ -289,16 +298,16 @@ function dateParts(serial: number): DateParts {
 }
 const dayOfYear = (p: DateParts): number => Math.round((Date.UTC(p.y, p.mo - 1, p.d) - Date.UTC(p.y, 0, 1)) / 86400000) + 1;
 const two = (n: number): string => String(n).padStart(2, '0');
-const dtf = (locale: string, o: Intl.DateTimeFormatOptions, at: Date): string => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(at);
+const dtf = (locale: string, o: Intl.DateTimeFormatOptions, at: Date): string => dtfOf(locale, JSON.stringify(o), { ...o, timeZone: 'UTC' }).format(at);
 /** A month's short name without Windows' trailing point (janv, févr). */
 const monthShort = (locale: string, at: Date): string => dtf(locale, { month: 'short' }, at).replace(/\.$/, '');
 /** AM / PM of the region (French Windows has none: empty). */
 const designator = (locale: string, h: number): string => (locale.toLowerCase().startsWith('fr') ? ''
-  : new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(2000, 0, 1, h))).find((x) => x.type === 'dayPeriod')?.value ?? (h < 12 ? 'AM' : 'PM'));
-const shortDate = (p: DateParts, locale: string): string => new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).formatToParts(p.at).map((x) => (x.type === 'year' ? x.value.padStart(4, '0') : x.value)).join('');
-const longDate = (p: DateParts, locale: string): string => new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).formatToParts(p.at).map((x) => (x.type === 'year' ? x.value.padStart(4, '0') : x.value)).join('');
+  : dtfOf(locale, 'ampm', { hour: 'numeric', hour12: true, timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(2000, 0, 1, h))).find((x) => x.type === 'dayPeriod')?.value ?? (h < 12 ? 'AM' : 'PM'));
+const shortDate = (p: DateParts, locale: string): string => dtfOf(locale, 'short', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).formatToParts(p.at).map((x) => (x.type === 'year' ? x.value.padStart(4, '0') : x.value)).join('');
+const longDate = (p: DateParts, locale: string): string => dtfOf(locale, 'long', { dateStyle: 'full', timeZone: 'UTC' }).formatToParts(p.at).map((x) => (x.type === 'year' ? x.value.padStart(4, '0') : x.value)).join('');
 function longTime(p: DateParts, locale: string): string {
-  const t = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'UTC' }).formatToParts(p.at);
+  const t = dtfOf(locale, 'time', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'UTC' }).formatToParts(p.at);
   const h24 = !t.some((x) => x.type === 'dayPeriod');
   return t.map((x) => (x.type === 'hour' && h24 ? x.value.padStart(2, '0') : x.value)).join('');
 }

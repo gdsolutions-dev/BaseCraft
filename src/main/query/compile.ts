@@ -19,8 +19,8 @@ import { textKeyTable } from './text-keys';
 import { schemaOf } from './attach';
 import { after, headRanges, maxPrefix, PREFIX_CHARS, rangeHead } from '../../shared/text-prefix-ranges';
 
-export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */ }
-export interface CompileOptions { locale: string; tick?: boolean | 'each' /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts); 'each': one term per source (a served call's limit only: true keeps the one term it always had) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
+export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */; reversed?: true /* `reverse` took effect: the statement gives the rows in the exact reverse order */ }
+export interface CompileOptions { locale: string; tick?: boolean | 'each' /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts); 'each': one term per source (a served call's limit only: true keeps the one term it always had) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; reverse?: boolean /* the rows in the exact reverse of their order, where that is provable (see `rev` in select): CompiledSelect.reversed tells if it was done. The last page of a long result is then the first of this one */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
   /** `probe(select, limit)`: how many rows (at most `limit`) the one-table SELECT `select` returns, undefined if unknown (see `cond`). Only the speed of a query depends on it, never its rows or their order. */
   probe?: (select: SqlFragment, limit: number) => number | undefined }
 /** Deliberate ceiling of the probe (cond): a one-table query (sorted or not) whose native criterion matches at most `rows` rows is read through its index. SQLite builds the whole
@@ -72,13 +72,40 @@ const nulls = (dir: 'asc' | 'desc'): string => (dir === 'desc' ? 'NULLS LAST' : 
 /** ORDER BY keys of an encoded value `x`, as the table sort: text folded, a date by its serial, Null first ascending;
  *  ties broken by the grouping key (bc_gkey), so values tie exactly when compareText finds them equal: "zoe" before "Zoé",
  *  and TOP keeps "Lyon" and "LYON" together, as Access. */
-const sortKeys = (x: F, dir: 'asc' | 'desc'): F => cat('bc_skey(', x, `) ${dirOf(dir)} ${nulls(dir)}, bc_gkey(`, x, `) ${dirOf(dir)}`);
+const sortKeys = (x: F, dir: 'asc' | 'desc', parts?: KeyParts): F => cat(parts?.sk ?? cat('bc_skey(', x, ')'), ` ${dirOf(dir)} ${nulls(dir)}, `, parts?.gk ?? cat('bc_gkey(', x, ')'), ` ${dirOf(dir)}`);
+
+/** The two sort keys of a row (bc_skey, bc_gkey of its value `x`) and what SQLite can give for them without a JavaScript call. */
+interface KeyParts { sk: F; gk: F }
+const TEXT_TYPES: ReadonlySet<string> = new Set(['shortText', 'longText', 'hyperlink']);
+const NUMBER_TYPES: ReadonlySet<string> = new Set(['autoNumber', 'number', 'currency']);
+/**
+ * `x` is `bc_val(<type>, c)`, the stored value `c` of a column read as its type. The keys of one ROW, so nothing about the other rows of the column is assumed (a statement-wide test would be a scan):
+ * - a text column: bc_val of a TEXT is that text itself (fromStored: str(String(v)); a string leaves as it came), so the keys of `CASE WHEN typeof(c) = 'text' THEN c ELSE x END` are the same keys,
+ *   with one JavaScript call less each (bc_val is not called for the texts); any other value (a number another tool wrote, a BLOB, Null) goes through bc_val as before.
+ * - a number, AutoNumber or Currency column: bc_val of an INTEGER within +-(2^53 - 1) or of a REAL within +-DBL_MAX is that number as a double (fromStored: Number(v), or v), whatever the size (its kind
+ *   only matters to arithmetic; a Single or Currency is encoded as its number's text, which bc_skey and bc_gkey read back as the same double: the shortest text of a double reads back as it), and bc_skey and bc_gkey of a number
+ *   are that number: for such a value both keys are `c` itself (SQLite compares an INTEGER with a REAL exactly, which below 2^53 is the comparison of their doubles; -0.0 is not stored). Null stays Null (both keys), and every other
+ *   value (a text, a BLOB, an integer beyond 2^53, an infinity: a Decimal is a TEXT column) takes bc_skey(x) and bc_gkey(x) as before. A key is then a number whether it came from SQLite or from bc_skey, as it was.
+ */
+function keyParts(type: string | undefined, c: string, x: F): KeyParts | undefined {
+  if (type !== undefined && TEXT_TYPES.has(type)) {
+    const xt = cat(`CASE WHEN typeof(${c}) = 'text' THEN ${c} ELSE `, x, ' END');
+    return { sk: cat('bc_skey(', xt, ')'), gk: cat('bc_gkey(', xt, ')') };
+  }
+  if (type !== undefined && NUMBER_TYPES.has(type)) {
+    const own = `CASE WHEN typeof(${c}) = 'integer' AND ${c} BETWEEN -9007199254740991 AND 9007199254740991 THEN ${c} WHEN typeof(${c}) = 'real' AND ${c} BETWEEN -${MAX_REAL} AND ${MAX_REAL} THEN ${c} WHEN ${c} IS NULL THEN NULL ELSE `;
+    return { sk: cat(own, 'bc_skey(', x, ') END'), gk: cat(own, 'bc_gkey(', x, ') END') };
+  }
+  return undefined;
+}
 
 /** ORDER BY keys of a stored column of type `type` (a query page sorted by one of its columns). The type name, from the
  *  closed FieldType set, is the only text written in the SQL. */
 export function orderKeys(columnSql: string, type: FieldType, dir: 'asc' | 'desc'): string {
   if (!/^[A-Za-z]+$/.test(type)) throw new Error(`bad field type: ${type}`);
-  return sortKeys({ sql: `bc_val('${type}', ${type === 'hyperlink' ? `bc_linktext(${columnSql})` : columnSql})`, params: [] }, dir).sql;   // a Hyperlink sorts on its display text, as the table does
+  const col = type === 'hyperlink' ? `bc_linktext(${columnSql})` : columnSql;   // a Hyperlink sorts on its display text, as the table does
+  const x = { sql: `bc_val('${type}', ${col})`, params: [] };
+  return sortKeys(x, dir, keyParts(type, col, x)).sql;
 }
 
 /** A SELECT being compiled, with the SQL alias of each of its sources. */
@@ -147,7 +174,8 @@ export function compileSelect(b: BoundQuery, values: Record<string, SqlValue>, o
   const top = b.query.body;
   if (top.k !== 'select' && top.k !== 'union') throw new Error('bc:notSelectQuery');
   const hasRowid = top.k === 'select' && b.updatable && b.keyAlias !== undefined;
-  return { ...compiler(b, values, opts).body(b, { rowid: hasRowid, encoded: false }), hasRowid };
+  const c = compiler(b, values, opts);
+  return { ...c.body(b, { rowid: hasRowid, encoded: false }), hasRowid, ...(c.reversed() && { reversed: true as const }) };
 }
 
 /**
@@ -280,6 +308,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
   const mixedRun = isMixed(b.source);
   const outside = (s: BoundSource): boolean => (mixedRun && s.kind === 'table' && s.source !== undefined && s.source !== LOCAL_SOURCE) || b.materialized?.has(s) === true;
   let next = 0; // source aliases, unique in the statement: a correlated subquery names the enclosing ones
+  let reversed = false;   // the top SELECT was compiled in the reverse order (opts.reverse, select)
   let keptIndex = 0; // the native conjuncts that kept their index under a plus (see `uncoveredColumn` in select)
   const active = new Map<string, string>(); // the `Field.Value`s of the comparison being compiled inside an EXISTS: their alias there
 
@@ -769,7 +798,9 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
        * A column BaseCraft made holds only REALs and NULL unless another tool wrote a text or a BLOB (no CHECK on a REAL column), and a REAL can be an
        * infinity. Such a value does not decide the group by itself (a text such as '0x10' is the number 16 for fromStored and comparable, so
        * Sum of 1.5, '0x10', 0.1 is 17.6), and a floating sum cannot be split in two as the exact ones are, so the aggregate is chosen for the whole statement:
-       *   CASE WHEN guard THEN bc_agg_X(...) FILTER (WHERE guard) ELSE <SQLite's own form> END
+       *   COALESCE(bc_agg_X(...) FILTER (WHERE guard), <SQLite's own form>)
+       * (ONE mention of the guard: each mention is a scan of the column. today's aggregate is Null exactly when the group holds no value but Null, or when it was never stepped, and
+       * SQLite's own form is Null for such a group too, so the COALESCE gives the CASE's answer: guard true, every row is stepped and a non-Null result is kept; guard false, nothing is stepped.)
        * - guard = EXISTS (SELECT 1 FROM <base table> WHERE col > DBL_MAX OR col < -DBL_MAX), one a base column (a UNION of tables: one each, OR-ed; a saved
        *   query or derived table: walked down to its tables, none found: not native). In SQLite's order every text and BLOB sorts after every number, so
        *   col > DBL_MAX is true exactly for +Infinity, a text or a BLOB, and col < -DBL_MAX for -Infinity; NULL gives NULL (false); the REAL affinity changes
@@ -781,7 +812,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
        *   is a superset of the rows the query reads: a text anywhere in the column (a row a WHERE leaves out too) sends the whole statement to today's
        *   path, which is exact, only slower.
        * - Guard false: every value read is a REAL or NULL, the FILTER rejects every row (the accumulator is stepped 0 times, tested) and SQLite's own form answers.
-       *   Guard true: every row goes to today's aggregate, as without the guard, and SQLite's own result is ignored (never evaluated).
+       *   Guard true: every row goes to today's aggregate, as without the guard, and SQLite's own result is used only for a group of Nulls (where it is Null as well).
        * - Sum, Avg: SQLite's sum() of REALs is today's Neumaier sum + carry bit for bit, in the same row order (tested on random doubles, SQLite 3.54.1; the test
        *   fails, naming the version, if a SQLite changes it). Today's result is finite(sum + carry), and Avg finite((sum + carry) / n), an error value beyond the
        *   range. bc_dfin(sum(x), count(x), avg) applies that finite() once a group: Null for no value (or only Null), else its error when the result is not finite.
@@ -1192,7 +1223,29 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     /** The columns that hold the records of source `a`: its rowid, or those of the records a saved query's row is made of. */
     const recordCols = (a: string): string[] => { const s = sel.sources.find((x) => x.alias === a)!; return s.kind === 'table' ? [rowOf(a)] : behind(s)!.map((_, j) => `"${lvl.alias.get(s)}"."bcx_r${j}"`); };
     if (mode.rows) mode.rows.flatMap(recordCols).forEach((c, k) => cols.splice(1 + k, 0, { sql: `${c} AS "bcx_r${k}"`, params: [] }));
-    const gkeys = (es: Expr[]): F[] => es.map((e) => cat('bc_gkey(', compileValue(e, plain), ')'));
+    /**
+     * The grouping key of `e` (GROUP BY, DISTINCT): bc_gkey(bc_val(type, column)), two JavaScript calls a row, except for a plain column of a table, where SQLite gives the same key itself.
+     * - A whole-number Number column (storedInt 'bounded': integers or Null, a REAL only if another tool wrote one): bc_gkey of the number bc_val reads is that number (bc_val: Number(v);
+     *   bc_gkey: a number as is), so the column itself is the key, written `+col` so that no index of the column serves the grouping (the rows keep the order they have today).
+     *   An AutoNumber is left out (above 2^53 bc_val rounds, two keys would become one), as is every other type.
+     * - A Short or Long Text column: bc_val gives a text its String(v) and bc_gkey its textGroupKey = engineKey(s, order), which for a text of printable ASCII (' ' to '~') is exactly
+     *   lower(s without its trailing spaces) in every order but Turkish (engineKey's first branch: no character beyond 127 and none NUL, the end spaces trimmed, toLowerCase; Turkish
+     *   lowers I to a dotless i, so `bc_gkey('I') = 'i'`, a constant SQLite evaluates once, turns the native form off there). SQLite's lower() and rtrim(x, ' ') do the same on such a text.
+     *   A row is native when typeof is 'text', `NOT GLOB '*[^ -~]*'` (a character outside ' '..'~', an invalid UTF-8 byte included) and length(x) = length(CAST(x AS BLOB)) (GLOB and length stop
+     *   at a NUL: a NUL makes the two lengths differ). Every other row, a Null excepted (bc_val of Null is Null, bc_gkey of Null Null), goes through bc_gkey(bc_val(..)) as before.
+     *   The two branches give the very same key string for texts engineKey finds equal (both ARE engineKey's result for the ones the native form takes), so a group never splits nor
+     *   merges: the key domains match. A number or BLOB another tool wrote in the column takes the JavaScript branch; the result is a key of the same kind as before (SQLite compares them as it did).
+     */
+    const gkey = (e: Expr): F => {
+      const slow = cat('bc_gkey(', compileValue(e, plain), ')');
+      const r = e.k === 'id' ? qb.refs.get(e) : undefined;
+      if (opts.fastPath === false || r?.kind !== 'column' || r.depth !== 0 || r.multi) return slow;
+      if (storedInt(sel, r, b.materialized, 'bounded')) return cat('+', column(stack, r, e).sql);
+      if ((r.type !== 'shortText' && r.type !== 'longText') || sel.sources.find((x) => x.alias === r.alias)?.kind !== 'table') return slow;
+      const c = column(stack, r, e).sql;
+      return cat(`CASE WHEN ${c} IS NULL THEN NULL WHEN bc_gkey('I') = 'i' AND typeof(${c}) = 'text' AND ${c} NOT GLOB '*[^ -~]*' AND length(${c}) = length(CAST(${c} AS BLOB)) THEN lower(rtrim(${c}, ' ')) ELSE `, slow, ' END');
+    };
+    const gkeys = (es: Expr[]): F[] => es.map(gkey);
     // one row a record of the tables the select list names, once the table of values is joined by a comparison (see above)
     const named = new Set(outIds.map((r) => r.src));
     const dedupe: F[] = !sel.grouped && !q.distinct && lvl.extra.length > 0 && outIds.length > 0 && (lvl.dupes === true || sel.sources.some((x) => x.kind === 'table' && !named.has(x)))
@@ -1221,12 +1274,18 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const keepAll = made > 1 || (made > 0 && (q.where !== undefined || q.from.some((x) => x.k === 'join')));
     const drKeys: F[] = q.distinctRow && !sel.grouped && !keepAll && dn.size > 0 && dn.size < sel.sources.length ? sel.sources.filter((x) => dn.has(x)).flatMap(rowKeys) : [];
     const groupBy = q.groupBy.length ? gkeys(q.groupBy) : q.distinct && !sel.grouped ? gkeys(sel.columns.map((c) => c.expr)) : [...drKeys, ...dedupe];
-    const order = q.orderBy.map((o) => ({ x: compileValue(px(o.e), grouped), dir: o.dir }));
+    // a sort by a plain column of a table: its keys with no JavaScript call for the values SQLite can key itself (keyParts)
+    const order = q.orderBy.map((o) => {
+      const x = compileValue(px(o.e), grouped);
+      const r = o.e.k === 'id' && !sel.grouped && opts.fastPath !== false ? qb.refs.get(o.e) : undefined;
+      const parts = r?.kind === 'column' && r.depth === 0 && !r.multi && sel.sources.find((y) => y.alias === r.alias)?.kind === 'table' ? keyParts(r.type, column(stack, r, o.e as Expr & { k: 'id' }).sql, x) : undefined;
+      return { x, dir: o.dir, parts };
+    });
     const dedup = q.distinct && sel.grouped; // DISTINCT after the groups: on the output columns
     const ranked = q.top !== undefined && (order.length > 0 || q.top.percent);
     const wrapped = dedup || ranked;
     // a wrapped SELECT orders by hidden key columns, the only ones its outer level sees
-    const hidden = wrapped ? order.flatMap((o, k) => [cat('bc_skey(', o.x, `) AS "bcx_s${k}"`), cat('bc_gkey(', o.x, `) AS "bcx_o${k}"`)]) : [];
+    const hidden = wrapped ? order.flatMap((o, k) => [cat(o.parts?.sk ?? cat('bc_skey(', o.x, ')'), ` AS "bcx_s${k}"`), cat(o.parts?.gk ?? cat('bc_gkey(', o.x, ')'), ` AS "bcx_o${k}"`)]) : [];
     const core = cat(
       'SELECT ', list([...cols, ...hidden]),
       q.from.length ? cat(' FROM ', list(q.from.map(fromItem))) : '',
@@ -1236,7 +1295,27 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     );
     const limit = (sql: string): F => ({ sql, params: [q.top!.n] });
     if (!wrapped) {
-      return cat(core, order.length ? cat(' ORDER BY ', list(order.map((o) => sortKeys(o.x, o.dir)))) : '', q.top ? cat(' LIMIT ', limit('?')) : '');
+      /**
+       * `reverse` (the last page of a long result: source.ts reads it from this end): the same ORDER BY with every direction flipped (bc_skey ASC NULLS FIRST is DESC NULLS LAST; the tie-break bc_gkey flipped) and the
+       * table's rowid DESC last, or just `rowid DESC` for a query with no sort. It is the exact mirror of the order of the statement as it is only where that statement's ties come in the table's own order, rowid ascending:
+       * SQLite's ORDER BY with a LIMIT keeps equal keys in the order it met the rows (a sequence number in its sort key), and a table with no WHERE, read by a select list that no index covers
+       * (uncoveredColumn undefined: the plan is a scan of the table, whatever the order), is met in rowid order. So: the top SELECT of the query, one table alone, no WHERE, join, grouping, DISTINCT, TOP, multivalued
+       * field, nor a table of another file (its rowids follow the same rule, but it is not measured).
+       */
+      let rev = false;
+      const only = sel.sources[0];
+      if (opts.reverse && mode.rowid && !mode.pin && !mode.rows && outer.length === 0 && qb === b && q.top === undefined && !q.where && !q.distinct && !q.distinctRow && !sel.grouped && !q.groupBy.length && !q.having
+        && sel.sources.length === 1 && !sel.joins?.length && !sel.perRecord?.length && lvl.extra.length === 0 && !asks && q.from.length === 1 && q.from[0].k !== 'join' && only.kind === 'table' && !keyed.has(only) && !outside(only) && !opts.tick) {
+        const read = new Set<string>();
+        for (const r of qb.refs.values()) if (r.kind === 'column' && r.src === only && !r.multi) read.add(r.field);
+        rev = uncoveredColumn(only.design!, read) === undefined;
+      }
+      if (rev) {
+        reversed = true;
+        const flip = (d: 'asc' | 'desc'): 'asc' | 'desc' => (d === 'asc' ? 'desc' : 'asc');
+        return cat(core, ' ORDER BY ', list([...order.map((o) => sortKeys(o.x, flip(o.dir), o.parts)), { sql: `"${lvl.alias.get(only)}".rowid DESC`, params: [] }]));
+      }
+      return cat(core, order.length ? cat(' ORDER BY ', list(order.map((o) => sortKeys(o.x, o.dir, o.parts)))) : '', q.top ? cat(' LIMIT ', limit('?')) : '');
     }
     const keys = order.map((o, k) => `"bcx_s${k}" ${dirOf(o.dir)} ${nulls(o.dir)}, "bcx_o${k}" ${dirOf(o.dir)}`).join(', ');
     const out = [...(mode.rowid || mode.key !== undefined ? ['"bcx_rowid"'] : []), ...(mode.rows ?? []).flatMap(recordCols).map((_, k) => `"bcx_r${k}"`), ...sel.columns.map((_, k) => `"c${k}"`)].join(', ');
@@ -1281,7 +1360,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     return cat('SELECT * FROM (', rel, ') ORDER BY ', list(q.orderBy.map((o) => sortKeys(compileValue(o.e, c), o.dir))));
   }
 
-  return { select, body };
+  return { select, body, reversed: () => reversed };
 }
 
 /**

@@ -131,7 +131,9 @@ export interface BoundQuery {
   crosstab?: { headings: 'fixed' | 'data'; source: Query; expanded?: true /* C7 R15: bound with its headings for a server connector (remoteExpandCrosstab) */ };
 }
 export type QueryBindErrorCode = 'unknownSource' | 'ambiguousField' | 'circular' | 'tooDeep' | 'notGrouped' | 'aggregateInWhere'
-  | 'nestedAggregate' | 'unionArity' | 'updateTarget' | 'unknownTarget' | 'duplicateOutput'
+  | 'nestedAggregate'
+  | 'memoAggregate' // Sum, Avg, Min, Max, StDev, StDevP, Var or VarP of a Long Text or Hyperlink field (measured with DAO: error 3115, Count, First and Last are allowed); detail: the field as written
+  | 'unionArity' | 'updateTarget' | 'unknownTarget' | 'duplicateOutput'
   | 'insertArity' // INSERT: values (or the SELECT columns of a field list) and target columns differ in number
   | 'subqueryArity' // a scalar or In subquery that does not return exactly one column
   | 'memberNotAllowed' // [LocalVars]! or [MacroError]! in a query (only Forms, Reports and TempVars become parameters)
@@ -653,6 +655,8 @@ function checkGrouping(q: SelectQuery, items: Expr[], ctx: Ctx): boolean {
     if (n === 0 && keys.some((k) => sameBound(k, e, ctx.refs))) return;
     if (n === 0 && e.k === 'call' && AGGREGATES.has(e.name)) {
       if (e.args.some((a) => aggOf(a))) fail('nestedAggregate', show(e));
+      const m = MEMO_REFUSED.has(e.name) ? memoOperand(e.args[0], ctx.refs) : undefined;
+      if (m) fail('memoAggregate', m.table ? `${m.table}.${m.name}` : m.name);
       return;
     }
     if (e.k === 'id') {
@@ -665,6 +669,29 @@ function checkGrouping(q: SelectQuery, items: Expr[], ctx: Ctx): boolean {
   };
   exprs.forEach((e) => check(e, 0));
   return true;
+}
+
+/**
+ * Access (DAO, measured 2026-12-12, error 3115 or "incorrect data type") refuses these aggregates over a Memo, Hyperlink or OLE field, whether the field is read from a table, a saved query, a
+ * derived table or a UNION, and whether the aggregate has a GROUP BY or not; Count, First and Last accept them (and so does a function of the field: Left, Trim, Mid, Format, CStr, Replace, IIf, Switch, Len...).
+ * The refused argument is the field itself or any operator or predicate over it, a comparison, And/Or/Not, Like, In, Between or Is Null included (`Me & "x"`, `-Me`, `Me = "a"`, `Me Is Null`); the message names the field.
+ */
+const MEMO_REFUSED: ReadonlySet<string> = new Set(['Sum', 'Avg', 'Min', 'Max', 'StDev', 'StDevP', 'Var', 'VarP']);
+function memoOperand(e: Expr | undefined, refs: Map<Expr, ResolvedRef>): Extract<Expr, { k: 'id' }> | undefined {
+  if (!e) return undefined;
+  const any = (...xs: (Expr | undefined)[]): Extract<Expr, { k: 'id' }> | undefined => { for (const x of xs) { const m = memoOperand(x, refs); if (m) return m; } return undefined; };
+  switch (e.k) {
+    case 'id': {
+      const r = refs.get(e);
+      return r?.kind === 'column' && (r.type === 'longText' || r.type === 'hyperlink') && !r.multi ? e : undefined;
+    }
+    case 'un': case 'isnull': return any(e.e);
+    case 'bin': return any(e.l, e.r);
+    case 'like': return any(e.e, e.pattern);
+    case 'between': return any(e.e, e.lo, e.hi);
+    case 'in': return any(e.e, ...e.list);
+    default: return undefined; // a function call converts the field (and a subquery is its own SELECT)
+  }
 }
 
 /** Same expression, identifiers compared by what they resolve to (`Nom` and `[Clients].[Nom]` are the same column). */

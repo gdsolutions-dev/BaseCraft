@@ -32,6 +32,18 @@ describe('appReducer', () => {
     expect(s.activeId).toBe(s.tabs[0].id);
   });
 
+  it('a datasheet open in Add mode is only activated by a second open: its mode and records stay (Access)', () => {
+    const o = (kind: 'table' | 'query', mode: 'datasheet' | 'run', args?: { dataMode: 'add' | 'edit' | 'readOnly' }) => ({ type: 'open', kind, name: 'T', mode, ...(args ? { args } : {}) }) as const;
+    for (const [kind, mode] of [['table', 'datasheet'], ['query', 'run']] as const) {
+      const added = appReducer(init, o(kind, mode, { dataMode: 'add' }));
+      for (const again of [o(kind, mode, { dataMode: 'add' }), o(kind, mode, { dataMode: 'edit' }), o(kind, mode)]) {
+        const s = appReducer(added, again);
+        expect(s.tabs[0]).toMatchObject({ openArgs: { dataMode: 'add' }, reloadToken: 0 });
+      }
+      const plain = appReducer(init, o(kind, mode));
+      expect(appReducer(plain, o(kind, mode, { dataMode: 'add' })).tabs[0].openArgs).toBeUndefined();   // an open datasheet is activated, its mode does not change
+    }
+  });
   it('open with args on an open form re-applies (R8); without args it only activates; a new tab takes them', () => {
     const open = (args?: { where?: string; dataMode?: 'add' | 'edit' | 'readOnly' }) => ({ type: 'open', kind: 'form', name: 'F', mode: 'run', ...(args ? { args } : {}) }) as const;
     const s0 = appReducer(init, open());

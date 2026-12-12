@@ -10,7 +10,9 @@ import { sameName, type FieldDef, type FieldProps } from '../../shared/field-typ
 import { isServerKind, type RemoteTable, type ServerKind } from '../connectors/connector';
 import { inTransaction } from '../db/tx';
 import type { LinkMeta } from './meta';
-import type { ImportField, ImportSpec } from '../../shared/import-text';
+import { parseSheetLayout, type SheetLayout } from '../../shared/sheet-layout';
+import { MAX_TWIPS } from '../../shared/field-types';
+import { validColumns, validFields, validSpec, type ImportField, type ImportSpec } from '../../shared/import-text';
 
 export type SourceKind = 'basecraft' | 'sqlite' | 'access' | 'text' | 'excel';
 /** A text link's import spec, and the column names cached at the last read. */
@@ -28,6 +30,8 @@ export interface LinkRow { name: string; sourceId: string; remote: string; descr
   odbc?: { table: string; schema: string };
   /** A text or Excel link's props; absent when the stored ones are malformed (the link then cannot open). */
   file?: { text: TextLinkProps } | { excel: ExcelLinkProps };
+  /** The datasheet's look the user gave this link (column widths in twips, 0 hidden; the rest of the layout): kept in the front-end, never in the linked file. */
+  sheet?: { widths: Record<string, number>; /** absent: the user never saved the layout, the linked file's own shows */ layout?: SheetLayout };
   server?: { schema?: string; key: string[]; fields: FieldDef[]; skipped: string[]; version?: string; meta?: LinkMeta } }
 
 export function sourceRows(db: DatabaseSync): SourceRow[] {
@@ -63,13 +67,26 @@ function serverOf(p: Record<string, unknown>): LinkRow['server'] {
     ...(m ? { meta: m } : {}) };
 }
 
-const strings = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined);
 function fileOf(kind: string | null, p: Record<string, unknown>): LinkRow['file'] {
-  const columns = strings(p.columns);
-  const cols = columns ? { columns } : {};
-  if (kind === 'text' && isObject(p.spec) && Array.isArray(p.spec.fields)) return { text: { spec: p.spec as unknown as ImportSpec, ...cols } };
-  if (kind === 'excel' && typeof p.hasHeader === 'boolean' && Array.isArray(p.fields)) return { excel: { hasHeader: p.hasHeader, fields: p.fields as ImportField[], ...cols } };
+  // a base file is untrusted: the stored settings pass the validation of the ones the renderer sends
+  // `columns` follow the rule of the incoming route (one name per field); one that does not is an unreadable link
+  if (kind === 'text') {
+    const spec = validSpec(p.spec), columns = spec ? validColumns(p.columns ?? null, spec.fields) : undefined;
+    return spec && columns !== undefined ? { text: { spec, ...(columns ? { columns } : {}) } } : undefined;
+  }
+  if (kind === 'excel' && typeof p.hasHeader === 'boolean') {
+    const fields = validFields(p.fields), columns = fields ? validColumns(p.columns ?? null, fields) : undefined;
+    return fields && columns !== undefined ? { excel: { hasHeader: p.hasHeader, fields, ...(columns ? { columns } : {}) } } : undefined;
+  }
   return undefined;
+}
+
+/** `props.sheet` read tolerantly: widths that are whole numbers of twips (0: hidden), a layout through parseSheetLayout; none when empty. */
+function sheetOf(v: unknown): LinkRow['sheet'] {
+  if (!isObject(v)) return undefined;
+  const widths = isObject(v.widths) ? Object.fromEntries(Object.entries(v.widths).filter(([k, w]) => k.length > 0 && k.length <= 255 && typeof w === 'number' && Number.isInteger(w) && w >= 0 && w <= MAX_TWIPS).slice(0, 1024)) as Record<string, number> : {};
+  const layout = isObject(v.layout) ? parseSheetLayout(v.layout) : undefined;
+  return Object.keys(widths).length || layout ? { widths, ...(layout ? { layout } : {}) } : undefined;
 }
 
 /** typeof: a BLOB name written by an external tool is skipped, as objects.ts does. `server`: only a link of a server source. */
@@ -80,9 +97,10 @@ export function linkRows(db: DatabaseSync): LinkRow[] {
     const p = parseObject(r.props);
     const server = r.kind !== null && isServerKind(r.kind) ? serverOf(p) : undefined;
     const file = fileOf(r.kind, p);
+    const sheet = sheetOf(p.sheet);
     return { name: r.name, sourceId: r.source_id, remote: r.remote_name, ...(typeof p.description === 'string' ? { description: p.description } : {}),
       ...(r.kind === ODBC && typeof p.table === 'string' ? { odbc: { table: p.table, schema: typeof p.schema === 'string' ? p.schema : '' } } : {}),
-      ...(server ? { server } : {}), ...(file ? { file } : {}) };
+      ...(server ? { server } : {}), ...(file ? { file } : {}), ...(sheet ? { sheet } : {}) };
   });
 }
 
@@ -277,6 +295,24 @@ export function patchLinkMeta(db: DatabaseSync, name: string, fields: Record<str
   }
   if (table) { if (Object.keys(table).length) meta.table = table; else delete meta.table; }
   db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(JSON.stringify({ ...linkProps(db, l.name), meta }), l.name);
+}
+
+/** The datasheet's look of any link (text, Excel, BaseCraft, SQLite, Access, ODBC, server): `widths` merge into the stored ones, `layout`
+ *  replaces the stored layout. Written in `bc_links.props.sheet` of the front-end; the other props are kept. */
+export function setLinkSheet(db: DatabaseSync, name: string, patch: { widths?: Record<string, number>; layout?: SheetLayout }, known?: string[]): void {
+  inTransaction(db, () => {
+    const l = mustFind(db, name);
+    const widths: Record<string, number> = {};
+    // a width of a column the linked file no longer has is dropped (pruned at this save); names match as field names do
+    for (const [k, w] of [...Object.entries(l.sheet?.widths ?? {}), ...Object.entries(patch.widths ?? {})]) {
+      const at = known ? known.find((x) => sameName(x, k)) : k;
+      if (at !== undefined) widths[at] = w;
+    }
+    const layout = patch.layout ?? l.sheet?.layout;
+    const props = linkProps(db, l.name);
+    if (Object.keys(widths).length || layout) props.sheet = { widths, ...(layout ? { layout } : {}) }; else delete props.sheet;
+    db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(JSON.stringify(props), l.name);
+  });
 }
 
 /** '' or null removes the description; the link's other props are kept. */

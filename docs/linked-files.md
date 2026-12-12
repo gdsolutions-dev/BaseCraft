@@ -32,6 +32,12 @@ The settings you chose in the wizard are stored in the link: delimiter, qualifie
 - A missing column reads as Null.
 - For Excel, a sheet that is no longer in the workbook shows *Table missing from the source*.
 
+A base file can come from someone else, so the stored settings are checked every time they are read, as the ones the wizard sends are. A link whose stored settings are damaged (an unknown encoding, a delimiter that is not one character, a missing part) shows as *File cannot be read*; the base opens and the other links are not affected.
+
+## Column widths and layout
+
+For every kind of linked table (text, Excel, BaseCraft, SQLite, Access, ODBC, server), a column resized, hidden, reordered or frozen in the datasheet, and the rest of the datasheet layout, are kept in the front-end when you answer Yes to the question on closing (or press Ctrl+S) and are back when the base is opened again. They are never written into the linked file.
+
 ## Relink and Convert to Local Table
 
 - **Change Source…** (in the Linked Table Manager) moves the link to another file of the same kind. The link keeps its settings. An Excel target must be a workbook that holds every linked sheet. A text target is refused when it is a database (BaseCraft, SQLite or Access) or a workbook. Any other file is accepted and reads as Null where values do not fit.

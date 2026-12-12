@@ -143,6 +143,7 @@ async function buildMenu(page: Page) {
     await vis(page, 'ribbon-tab-formDesign').click();
     await vis(page, 'tool-commandButton').click();
     await detail.click({ position: { x: 20 + (i % 2) * 300, y: 15 + Math.floor(i / 2) * 70 } });
+    await vis(page, 'wiz-cancel').click();   // the Command Button Wizard starts after the drawing: Cancel keeps the plain button
     await vis(page, 'sheet-tab-all').click();
     await setProp(page, 'Name', b.name);
     await setProp(page, 'Caption', b.caption);

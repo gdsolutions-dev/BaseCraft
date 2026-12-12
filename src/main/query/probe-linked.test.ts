@@ -1,7 +1,7 @@
 // The same data in three bases, queried through Session.pageSource (the real path: the probe is wired there): all tables local; both tables in ONE linked BaseCraft back-end
 // (a split base); A local and B linked (a mixed base: a join of the two goes through mixedDb). A one-table query returns the same rows IN THE SAME ORDER on the three; a join the
-// same SET of rows (its order is not promised: the number of differences is counted and reported). The probe's keyed form is for the tables of the open file only: no statement
-// run on a linked connection holds it, nor one of a query over a linked table in a mixed base; A and B have the same designs and the same rows, so a query over B is the query over A.
+// same SET of rows (its order is not promised: the number of differences is counted and reported). The probe's keyed form is for the tables of the open file and of a linked BaseCraft / SQLite file (its own connection): a one-table query on a split base holds it, a join and a query
+// over a linked table in a mixed base do not; A and B have the same designs and the same rows, so a query over B is the query over A.
 // Long run: BASECRAFT_PROBE_ORDER_LONG=1 npx vitest run src/main/query/probe-linked.test.ts
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
 import fs from 'node:fs';
@@ -155,7 +155,7 @@ describe('three bases, the same data: local, one linked back-end, half and half'
   const long = process.env.BASECRAFT_PROBE_ORDER_LONG === '1';
   it.each(long ? [1, 2, 3, 4] : [1, 2])('seed %i', async (seed) => {
     const g = generator(seed), n = long ? 500 : 150;
-    const tot = { oneTable: 0, joins: 0, joinOrderDiff: { split: 0, mixed: 0 }, keyedLocal: 0, keyedMixedA: 0, keyedLinked: 0, preLinked: 0, preLocal: 0, rows: 0 };
+    const tot = { oneTable: 0, joins: 0, joinOrderDiff: { split: 0, mixed: 0 }, keyedLocal: 0, keyedMixedA: 0, keyedSplit: 0, keyedMixedB: 0, preLinked: 0, preLocal: 0, rows: 0 };
     for (let i = 0; i < n; i++) {
       const { sql, join, table } = g.query();
       const res = {} as Record<Layout, { rows: string[]; total: number; sql: string[] }>;
@@ -184,9 +184,11 @@ describe('three bases, the same data: local, one linked back-end, half and half'
       const has = (r: RegExp, l: Layout): boolean => res[l].sql.some((s) => r.test(s));
       if (has(KEYED, 'local')) tot.keyedLocal++;
       if (has(PREFILTER, 'local')) tot.preLocal++;
-      expect(has(KEYED, 'split'), `split keyed ${label}`).toBe(false);
-      if (join || table === 'B') expect(has(KEYED, 'mixed'), `mixed keyed ${label}`).toBe(false);
-      else if (has(KEYED, 'mixed')) tot.keyedMixedA++;
+      // a linked BaseCraft file's own table: the keyed form on the link's connection (one source)
+      if (has(KEYED, 'split')) tot.keyedSplit++;
+      // mixed: a join of the two sources never; a query over one of them on that source's own connection (A: the open file, B: the link)
+      if (join) expect(has(KEYED, 'mixed'), `mixed keyed join ${label}`).toBe(false);
+      else if (has(KEYED, 'mixed')) tot[table === 'B' ? 'keyedMixedB' : 'keyedMixedA']++;
       // the pre-filter is emitted on a linked file's own tables too (one source: no mixed run) but only where the order is free (a totals query of whole numbers), which is
       // where the local base emits it outside its keyed form (a subquery of its own has one in either base): never in a sorted, TOP, DISTINCT or text-grouped query of a linked file
       const freeLocal = res.local.sql.some((s) => PREFILTER.test(s) && !KEYED.test(s));
@@ -198,6 +200,8 @@ describe('three bases, the same data: local, one linked back-end, half and half'
     expect(tot.oneTable).toBeGreaterThan(n / 2);
     expect(tot.keyedLocal).toBeGreaterThan(5);
     expect(tot.keyedMixedA).toBeGreaterThan(0);
+    expect(tot.keyedSplit).toBeGreaterThan(5);
+    expect(tot.keyedMixedB).toBeGreaterThan(0);
   }, 900_000);
 });
 

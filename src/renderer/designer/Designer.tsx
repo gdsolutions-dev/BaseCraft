@@ -68,12 +68,13 @@ export function Designer(p: { state: DesignerState; dispatch: (a: DesignerAction
   restrict?: DesignerRestrict /* Mode Page : gestes restreints ; absent, le concepteur est entier */;
   background?: CSSProperties /* mode Page d'un formulaire : l'image d'arrière-plan, dessinée dans chaque section */;
   menu?: DesignMenuApi /* right-click menus (design-menu.ts): the view's own actions; absent, the surface has no shortcut menu */;
+  onPlaced?(c: ControlDef): void /* a control was drawn with a tool (a form's control wizards) */;
   canvas?: ReactNode | ((c: CanvasProps) => ReactNode) /* Mode Page d'un état : remplace la surface de création ; absent, DesignCanvas */ }) {
   return (
     <div className="dz" data-testid="designer">
       {!p.restrict?.toolbox && <Toolbox tools={p.host.tools} tool={p.tool} onTool={p.onTool} readOnly={p.readOnly} />}
       {p.canvas === undefined
-        ? <DesignCanvas state={p.state} dispatch={p.dispatch} host={p.host} readOnly={p.readOnly} tool={p.tool} onTool={p.onTool} restrict={p.restrict} background={p.background} menu={p.menu} />
+        ? <DesignCanvas state={p.state} dispatch={p.dispatch} host={p.host} readOnly={p.readOnly} tool={p.tool} onTool={p.onTool} restrict={p.restrict} background={p.background} menu={p.menu} onPlaced={p.onPlaced} />
         : typeof p.canvas === 'function' ? p.canvas({ state: p.state, dispatch: p.dispatch, readOnly: p.readOnly, host: p.host, tool: p.tool, onTool: p.onTool, menu: p.menu }) : p.canvas}
       {p.sheetVisible && <PropertySheet state={p.state} dispatch={p.dispatch} docKind={p.host.target} ctx={p.host.sheet} readOnly={p.readOnly}
         onClose={p.onSheetClose} sectionLabel={p.host.sectionLabel} restrict={p.restrict} />}

@@ -4,6 +4,7 @@ import type { QueryRef } from '../shared/api';
 import type { RecordSourceRef } from '../shared/record-source';
 import type { TableSummary } from '../shared/api';
 import { isActionDefinition } from '../shared/query/definition';
+import { WEB_AMONG } from '../shared/record-source';
 import { exportSource as desktopExportSource, exportSpec, MAX_PAGE_ROWS, autoLookupRequest as desktopAutoLookup, cells, chartDataRequest as desktopChartData, domainRequest, bad, expectedValues, updateItems, fieldFilters, lookupName, objectKind, objectKindOrAll, pageRequest, queryParams, queryRef as desktopQueryRef, relationsListOptions, resourceNamesArg, rowRef, rowRefs, sourcePageRequest, sourceRef as desktopSourceRef, sourceSaveRequest as desktopSaveRequest, uint } from '../main/ipc-validate';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { UpdateManyAnswer } from '../shared/api';
@@ -75,6 +76,7 @@ export const webQueryRef = (v: unknown): QueryRef => { const r = desktopQueryRef
 /** A browser's page request: the keys a multivalued column was read by are the desktop's (they are columns the query may not show): the browser gets the values only. */
 const webSourcePage = (v: unknown): ReturnType<typeof sourcePageRequest> => {
   const { multiKeys, ...r } = sourcePageRequest(v);
+  if (r.among && r.rowids!.length > WEB_AMONG) bad();   // ponytail: a browser's Add-mode list is at most one page of keys (the desktop's is MAX_AMONG)
   return multiKeys ? { ...r, multiJson: true } : r;
 };
 

@@ -227,6 +227,11 @@ export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResu
         {INDEXED.map((v) => <option key={v} value={v}>{t(`fieldProp.indexedValues.${v}`)}</option>)}
       </select>
     ));
+    if (p.type === 'dateTime' && !calc) control('showDatePicker', (
+      <select {...common('showDatePicker')} value={p.showDatePicker ?? 'forDates'} onChange={(e) => onProp('showDatePicker', e.target.value === 'never' ? 'never' : undefined)}>
+        {(['forDates', 'never'] as const).map((v) => <option key={v} value={v}>{t(`fieldProp.showDatePickerValues.${v}`)}</option>)}
+      </select>
+    ));
   }
 
   // Lookup tab, as in Access and in its order: Display Control, then for a combo box (a list box: without List Rows, List Width

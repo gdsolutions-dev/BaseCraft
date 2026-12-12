@@ -9,7 +9,7 @@ export const OTHER_NUMBER = 2004
 /** Codes with a number of their own here (the macro table covers the others it knows). */
 const OWN: Record<string, number> = {
   notFound: 2102, notFoundControl: 2465, badArgument: 5, badValue: 13, missingArgument: 2006, noSuchDocmd: 2001, refusedDocmd: 2001, contentDisabled: 2003,
-  noBase: 2046, tooManyTempVars: 2004, saveDuringEvent: 2115, readOnly: 3027, notUpdatable: 3027, propertyNotSupported: 2455,
+  noBase: 2046, tooManyTempVars: 2004, saveDuringEvent: 2115, readOnly: 3027, notUpdatable: 3027, addModeUnavailable: 3219, propertyNotSupported: 2455,
   noRecords: 3021, recordDeleted: 3167, updateWithoutEdit: 3020, badBookmark: 3159, recordsetClosed: 3420, readOnlyType: 3027, forwardOnly: 3219, tableNeedsTable: 3219, noSource: 3219,
   noIndex: 3015, seekNeedsIndex: 3251, seekArgs: 5, badParameters: 5, unsupportedStatement: 3219, transactionLost: 3218, cancelled: 2501, invalidFilter: 3075, invalidQuery: 3075, notSelectQuery: 3219,
   missingParameter: 3061, invalidParameter: 3061, timeout: 3146, linkUnavailable: 3051, unsupportedValue: 13, fieldTooLong: 3163,
@@ -18,7 +18,7 @@ const OWN: Record<string, number> = {
 export const PYTHON_CODES = [
   'notOpen', 'notFound', 'badArgument', 'badValue', 'missingArgument', 'noSuchDocmd', 'refusedDocmd', 'contentDisabled', 'noBase', 'tooManyTempVars',
   'cantGoToRecord', 'cantFocus', 'actionCancelled', 'actionNotRun', 'commandUnavailable', 'noActiveForm', 'propertyNotSupported', 'repeatCount',
-  'runSqlSelect', 'unknownFilterField', 'fileNotFound', 'saveRefused', 'saveDuringEvent', 'readOnly', 'notUpdatable', 'invalidQuery', 'queryBind',
+  'runSqlSelect', 'unknownFilterField', 'fileNotFound', 'saveRefused', 'saveDuringEvent', 'readOnly', 'notUpdatable', 'addModeUnavailable', 'invalidQuery', 'queryBind',
   'notSelectQuery', 'missingParameter', 'invalidParameter', 'invalidFilter', 'cancelled', 'pythonRestarted', 'noRecords',
   'busy', 'timeout', 'unknownFunction', 'tooManyRows', 'multiNoKey', 'unsupportedValue', 'fieldTooLong', 'serverError', 'serverFunction',
   'unsupportedTable', 'folderMissing', 'objectNotOpen', 'noTransaction', 'transactionTooLong', 'transactionDepth', 'recordDeleted', 'updateWithoutEdit', 'editOpen', 'badBookmark', 'recordsetClosed', 'readOnlyType', 'forwardOnly',

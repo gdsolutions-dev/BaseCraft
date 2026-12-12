@@ -35,6 +35,9 @@ describe('design channels', () => {
     for (const ch of [CH.baseCreate, CH.baseCreateFromTemplate, CH.baseSaveAs, CH.baseSaveRuntime, CH.baseBackup, CH.baseExportAccdb, CH.objectsExportAccdb, CH.baseCompact, CH.baseSaveStartup, CH.webAppGet, CH.webAppPublish, CH.baseSetSortOrder, CH.baseSaveTheme, CH.baseApplyTheme, CH.tablesSave, CH.relationsSave, CH.importRun, CH.objectsSave, CH.objectsSetDescription])
       expect(isDesignChannel(ch)).toBe(true);
   });
+  it('linking a text file or a sheet, and saving the datasheet look of a link, are design channels and writes', () => {
+    for (const ch of [CH.linkText, CH.linkExcel, CH.tablesSaveColumnWidths, CH.tablesSaveSheetLayout]) expect(isDesignChannel(ch), ch).toBe(true);
+  });
   it('writing the gallery is design, reading it is data', () => {
   for (const ch of [CH.resourcesAdd, CH.resourcesReplace, CH.resourcesRemove, CH.resourcesPickFile]) expect(isDesignChannel(ch)).toBe(true);
   for (const ch of [CH.resourcesList, CH.resourcesGet, CH.resourcesChanged]) expect(isDesignChannel(ch)).toBe(false);

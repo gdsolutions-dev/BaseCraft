@@ -139,6 +139,7 @@
       "cut": "Cut",
       "copy": "Copy",
       "formatPainter": "Format Painter",
+      "useControlWizards": "Use Control Wizards",
       "showClipboard": "Clipboard",
       "filter": "Filter",
       "filterSelection": "Selection",
@@ -857,6 +858,7 @@
       "pythonFunctionAmbiguous": "Several modules have a function {{name}}: {{detail}}.",
       "badArgument": "Invalid argument: {{name}}",
       "notUpdatable": "This source is not updatable: its records cannot be added, changed or deleted.",
+      "addModeUnavailable": "Add mode is not available for this source.",
       "runSqlSelect": "RunSQL expects an action query (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1264,6 +1266,8 @@
     "allowZeroLength": "Allow Zero Length",
     "textFormat": "Text Format",
     "textFormats": { "plain": "Plain Text", "rich": "Rich Text" },
+    "showDatePicker": "Show Date Picker",
+    "showDatePickerValues": { "forDates": "For dates", "never": "Never" },
     "indexed": "Indexed",
     "auto": "Auto",
     "numberSizes": {
@@ -1420,6 +1424,7 @@
       "changed": "The record was changed by another user.",
       "progress": "Pasting… {{done}} of {{total}}",
       "webLimit": "A paste in the browser is limited to {{count}} records at a time: the server is asked for each record. Nothing was pasted.",
+      "addCeiling": "Only the first {{count}} records added since this window opened are listed. The others are saved: reopen the table to see them all.",
       "undoTitle": "Undo Paste",
       "undoSummary": "Records put back: {{count}}. Records left as they are: {{failed}}. They were changed or deleted since the paste (record reference in the first column):",
       "undoRefused": "The record refuses the old values.",
@@ -1521,6 +1526,11 @@
       "cancel": "Cancel"
     },
     "cellMenu": {
+      "hyperlink": "Hyperlink",
+      "hyperlinkEdit": "Edit Hyperlink",
+      "hyperlinkOpen": "Open Hyperlink",
+      "hyperlinkCopy": "Copy Hyperlink",
+      "hyperlinkRemove": "Remove Hyperlink",
       "cut": "Cu&t",
       "copy": "Cop&y",
       "paste": "&Paste",
@@ -3627,6 +3637,7 @@
     "warnUnmappable_other": "{{count}} characters missing from the chosen encoding were replaced by “?”.",
     "warnRemoved_one": "{{count}} control character that XML cannot hold was left out.",
     "warnRemoved_other": "{{count}} control characters that XML cannot hold were left out.",
+    "warnLinksDropped": "Excel keeps at most {{limit}} links per sheet: {{dropped}} further links were written as plain text.",
     "warnRenamed": "Field names changed to fit the format: {{count}}.",
     "warnTimes": "Times of day dropped (dBASE dates have none): {{count}}.",
     "warnRounded": "Numbers rounded or left empty (too long for the field): {{count}}.",
@@ -3845,7 +3856,7 @@
   },
   "clipboard": { "empty": "The system clipboard holds no text.", "content": "{{text}}" },
   "attachments": {"title": "Attachments", "add": "Add…", "remove": "Remove", "open": "Open", "saveAs": "Save As…", "saveAll": "Save All…", "none": "No attachments.", "previous": "Previous attachment", "next": "Next attachment", "manage": "Double-click to manage the attachments", "openConfirm": "Open “{{name}}”? A file from a database can contain harmful code: open it only if you trust this database.", "openConfirmRunnable": "“{{name}}” is a program or script: opening it runs it on this computer. Open it only if you trust this database and its author."},
-  "hyperlink": { "address": "Address (https://, http:// or mailto:)", "text": "Text to display", "invalid": "The address must start with https://, http:// or mailto:.", "open": "Open {{url}}?" },
+  "hyperlink": { "text": "Text to display", "invalid": "The address must start with https://, http:// or mailto:.", "open": "Open {{url}}?", "editTitle": "Edit Hyperlink", "addr": "Address", "tip": "ScreenTip", "sub": "Sub-address", "removeLink": "Remove Link" },
   "migrate": {
     "title": "Move to Server Wizard",
     "intro": "This wizard moves every local table of the current database to a PostgreSQL or SQL Server database, with its data, keys, indexes and relationships, then replaces them by linked tables of the same names. A backup copy of the database is made first. Validation rules and calculated default values stay in the application, which becomes a front-end application.",
@@ -4238,6 +4249,7 @@
       "findWhatTooLong": "The text to find is longer than 255 characters.",
       "saveDuringEvent": "The record cannot be saved or changed while this event (Before Update, Before Insert) is running.",
       "commandUnavailable": "The command or action is not available now.",
+      "printTooMany": "The datasheet has more than {{name}} records and cannot be printed at once. Filter it to fewer records, or print a report.",
       "folderMissing": "The folder of the output file does not exist.",
       "writeFailed": "The output file could not be written. It may be open in another program.",
       "mailUnavailable": "No mail program could be opened. The PDF is in the folder shown.",
@@ -4677,9 +4689,14 @@
       "queriesNote": "A query BaseCraft's SQL does not read is kept as text and listed in the report.",
       "designs": "Forms and reports",
       "designsNote": "Positions, sizes, data sources, pictures, layouts and events are carried over. With “Macros and modules”, the code of each form and report is converted to Python. What cannot be carried over (a control with no equivalent, an expression that is not understood) is listed in the report.",
+      "navGroupsNote": "This file has custom Navigation Pane groups. They come only when queries, forms and reports, and macros and modules are all imported.",
       "macros": "Macros and modules",
       "relink": "Relink the linked tables ({{n}})",
       "relinkNote": "They stay in their Access file and are read-only here.",
+      "odbcNote": "{{n}} of them are linked by ODBC (a server or a data source). Nothing is contacted now.",
+      "odbcNoteLogin": "A link with a user asks for the login at first use. A link with no user connects without asking once the base's content is enabled; outside a trusted folder, the content is disabled after the import until you enable it.",
+      "odbcNoteMigrate": "{{n}} of them are linked by ODBC and stay linked: their data is not copied (that would contact the server). Nothing is contacted now.",
+      "odbcNoteNone": "{{n}} of them are linked by ODBC: they are left out.",
       "backEnd": "Linked tables ({{n}})",
       "backEndMigrate": "Bring the back-end data into this base",
       "backEndMigrateNote": "Tables, rows, keys, indexes and relationships are copied: the forms and queries keep working, on tables you can edit. This is a copy: what is entered later in the Access application will not appear here. Choose \"Relink the linked tables\" if others keep using it.",
@@ -4742,6 +4759,11 @@
       "line": {
         "tableImported": "Table “{{object}}”: rows imported: {{n}}.",
         "relationCreated": "Relation “{{object}}” created.",
+        "navGroupsImported": "Navigation Pane: {{object}} custom category(ies) with {{part}} group(s) and {{n}} shortcut(s) carried; {{todo}} shortcut(s) dropped because their object was not imported.",
+        "navGroupsShown": "Navigation Pane: {{n}} group(s) or shortcut(s) may have been hidden in Access and are shown here. Hide them again in the Navigation Pane if you want.",
+        "navGroupsLeftOut": "Navigation Pane: {{n}} categories, groups or shortcuts were left out because a limit was reached.",
+        "navGroupsNotSaved": "Navigation Pane: its custom groups could not be saved, the pane stays as it was.",
+        "navGroupsUnread": "The file is damaged: the tables of its Navigation Pane could not be read in full, so its custom groups may be missing from the copy.",
         "keyAssumed": "Table “{{object}}”: the AutoNumber field “{{part}}” is taken as the primary key.",
         "keyNotRead": "Table “{{object}}”: no AutoNumber field, imported without a primary key.",
         "relationNotEnforced": "Relation “{{object}}” created without referential integrity. {{reason}}",
@@ -4772,6 +4794,9 @@
         "tableUnsupported": "Table “{{object}}” not imported. {{reason}}",
         "tableLinked": "Table “{{object}}” is a linked table of the Access file: it is not imported.",
         "tableRelinked": "Table “{{object}}” linked to {{part}}.",
+        "tableOdbcLinked": "Table “{{object}}” linked to the ODBC source {{part}}. It asks for the login at first use.",
+        "tableOdbcLinked_password": "Table “{{object}}” linked to the ODBC source {{part}}. The file held a password: it was left out, and you are asked for it at first use.",
+        "odbcLinksNote": "ODBC links were created. Nothing was contacted during the import: BaseCraft asks you to connect the first time you open one.",
         "backEndMigrated_one": "Back-end “{{object}}” migrated: {{n}} table copied into this base.",
         "backEndMigrated_other": "Back-end “{{object}}” migrated: {{n}} tables copied into this base.",
         "dataFileSplit": "The data moved to the BaseCraft data file “{{object}}”.",
@@ -4783,6 +4808,8 @@
         "tableLinked_notInFile": "Linked table “{{object}}” not relinked: its Access file no longer holds that table.",
         "tableLinked_cannotOpen": "Linked table “{{object}}” not relinked: its Access file could not be read.",
         "tableLinked_sameFile": "Linked table “{{object}}” not relinked: it points to the file being imported.",
+        "tableLinked_odbcInvalid": "Linked table “{{object}}” not linked: its ODBC connection could not be read.",
+        "tableLinked_odbcUnsafe": "Linked table “{{object}}” not linked: its ODBC connection holds a setting BaseCraft does not take from a file (a file path, a driver library or a repeated setting).",
         "relationIgnored": "Relation “{{object}}” of the Access file not imported. {{reason}}",
         "tablesOnly": "Queries, forms, reports, macros and modules are not imported.",
         "queryImported": "Query “{{object}}” imported.",
@@ -4880,7 +4907,6 @@
         "dataMacroActionLeft": "Table “{{object}}”: the action {{part}} does not exist here; it was kept as a comment.",
         "propertyRelaxed": "Table “{{object}}”, field “{{part}}”: record {{n}} of the file contradicts the field’s property. {{reason}} The property was relaxed so that the table keeps its key, indexes, rules and captions; correct the record, then set the property again.",
         "currencyRounded": "Table “{{object}}”, field “{{part}}”: {{n}} value(s) lost their last decimals. A Currency field is stored as a number that keeps about 15 significant digits.",
-        "hyperlinkKept": "Table “{{object}}”, field “{{part}}”: a Hyperlink field imported as Long Text, with its address kept (text#address#subaddress#tip). Links will come in a later version.",
         "relationsUnread": "The relationships of the file could not be read, so none was created. The file looks damaged.",
         "fieldUnread": "Table “{{object}}”: the values of the field “{{part}}” could not be read. The file looks damaged.",
         "rowsUnread": "Table “{{object}}”: part of its records could not be read ({{n}} were read). The file looks damaged and the other records are not in the copy. Restore a backup, or repair the file with Access (Compact and Repair), then import it again.",
@@ -5648,5 +5674,112 @@
       "contentDisabled": "This base has active content (macros, code) that is not enabled here. Enable Content in the message bar first: browsers would run it.",
       "failed": "The server could not start:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Combo Box Wizard",
+      "listBox": "List Box Wizard",
+      "commandButton": "Command Button Wizard",
+      "optionGroup": "Option Group Wizard"
+    },
+    "list": {
+      "mode": {
+        "question": "How do you want the list to get its values?",
+        "source": "I want the list to get the values from another table or query.",
+        "values": "I will type in the values that I want.",
+        "find": "Find a record on my form based on the value I selected in the list."
+      },
+      "sourceQuestion": "Which table or query should provide the values for the list?",
+      "kind": {
+        "table": "Tables",
+        "query": "Queries",
+        "both": "Both"
+      },
+      "fieldsQuestion": "Which fields contain the values you want included in the list? The fields you select become columns in the list.",
+      "sortQuestion": "What sort order do you want for the items in your list? You can sort on up to four fields, in ascending or descending order.",
+      "sortField": "Sort field {{n}}",
+      "descending": "Descending",
+      "widthsQuestion": "How wide do you want the columns in your list?",
+      "width": "Width of {{field}} (cm)",
+      "hideKey": "Hide key column (recommended)",
+      "valuesQuestion": "How many columns do you want in the list? Type the values you want in each cell.",
+      "columns": "Number of columns",
+      "cell": "Row {{row}}, column {{column}}",
+      "addRow": "Add a row",
+      "rememberQuestion": "What do you want to do with the value you choose in the list?",
+      "rememberLater": "Remember the value for later use.",
+      "rememberStore": "Store that value in this field:",
+      "findQuestion": "Which field of the form should the value of column {{column}} be matched with?",
+      "labelQuestion": "What label would you like for the list?",
+      "groupLabel": "Choices"
+    },
+    "button": {
+      "question": "What action do you want to happen when the button is clicked?",
+      "categories": "Categories",
+      "actions": "Actions",
+      "category": {
+        "recordNavigation": "Record Navigation",
+        "recordOperations": "Record Operations",
+        "formOperations": "Form Operations",
+        "reportOperations": "Report Operations",
+        "application": "Application",
+        "miscellaneous": "Miscellaneous"
+      },
+      "action": {
+        "firstRecord": "Go To First Record",
+        "lastRecord": "Go To Last Record",
+        "nextRecord": "Go To Next Record",
+        "previousRecord": "Go To Previous Record",
+        "addRecord": "Add New Record",
+        "deleteRecord": "Delete Record",
+        "duplicateRecord": "Duplicate Record",
+        "saveRecord": "Save Record",
+        "undoRecord": "Undo Record",
+        "printRecord": "Print Record",
+        "closeForm": "Close Form",
+        "openForm": "Open Form",
+        "previewReport": "Preview Report",
+        "printReport": "Print Report",
+        "quit": "Quit Application",
+        "runMacro": "Run Macro",
+        "runQuery": "Run Query",
+        "findNext": "Find Next Record",
+        "printForm": "Print Current Form",
+        "refreshForm": "Refresh Form Data",
+        "removeFilter": "Remove Filter"
+      },
+      "object": {
+        "form": "Which form do you want the button to open?",
+        "report": "Which report do you want the button to use?",
+        "macro": "Which macro do you want the button to run?",
+        "query": "Which query do you want the button to run?"
+      },
+      "textQuestion": "Text to show on the button:",
+      "nameQuestion": "Name of the button:",
+      "link": {
+        "question": "Does the form that the button opens show specific data?",
+        "all": "Open the form and show all the records.",
+        "specific": "Open the form and find specific data to display.",
+        "thisField": "Field of this form:",
+        "thatField": "Field of the form to open:",
+        "none": "The form to open has no fields to link on, so it opens with all the records."
+      },
+      "none": "There is nothing of this kind in the database."
+    },
+    "option": {
+      "labelsQuestion": "What label do you want for each option?",
+      "labelRow": "Label name {{n}}",
+      "defaultQuestion": "Do you want one option to be the default choice?",
+      "defaultNone": "No, I do not want a default.",
+      "valuesQuestion": "What value do you want to assign to each option?",
+      "typeQuestion": "What type of control do you want in the option group?",
+      "type": {
+        "optionButton": "Option buttons",
+        "checkBox": "Check boxes",
+        "toggleButton": "Toggle buttons"
+      },
+      "captionQuestion": "Caption for the option group:"
+    },
+    "fieldsUnknown": "The fields of the form could not be read, so the choices that need them are not offered."
   }
 }

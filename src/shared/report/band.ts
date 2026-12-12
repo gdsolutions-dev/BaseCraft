@@ -11,6 +11,7 @@ import { bool, fail, infoOf, num, str, truthy } from '../expr/library';
 import { memberRoot } from '../expr/members';
 import { resolveColor } from '../design/colors';
 import { barFraction, firstMatch } from '../design/format-conditions';
+import { linkText } from '../hyperlink';
 import { sameName } from '../field-types';
 import type { ControlSource, ControlSpec, ReportIssue, SectionSpec } from './model';
 import { richToPlain, showsRich } from '../rich-text';
@@ -214,6 +215,7 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
         // a text without a Format is shown through the Input Mask (the box's, else its field's), as in a form
         const mask = c.inputMask ?? (bound !== null ? data.fields.find((f) => f.type === 'shortText' && sameName(f.name, bound))?.props.inputMask : undefined);
         if (c.kind === 'textBox' && v?.t === 'str' && !format && mask) text = maskedDisplay(mask, v.v);
+        if (c.kind === 'textBox' && v?.t === 'str' && !format && bound !== null && data.fields.some((f) => f.type === 'hyperlink' && sameName(f.name, bound))) text = linkText(v.v);   // a Hyperlink field prints its display text
         // conditional formatting: the first rule that holds for this row (the control's value is the subject; fields of the row only)
         const fmt = c.conditions && c.kind !== 'label' ? await firstMatch(c.conditions, v, { field: event.field, now: () => env.now(), locale: env.locale, lang: env.lang,
           ...(env.member ? { member: env.member } : {}), ...(env.callUser ? { callUser: env.callUser } : {}) }) : null;

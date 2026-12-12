@@ -50,6 +50,9 @@ export function loadSnapshot(design: TableDesign, rows: SqlValue[][]): DatabaseS
 
 /** R4, R5, R12, R13: `sql` sent as is through remote.once (`trusted` false: no stored credential, C6 Task 8); capabilities.passThrough false or no native(): bc:serverNotSupported|passThrough|<kind>;
  *  Returns Records Yes without columns: bc:passThroughNoRecords; bc:timeout|<s> → bc:passThroughTimeout|<s>; lost → bc:passThroughLost||<message>. */
+/** A served call's statement timeout, in seconds: the smaller of the sheet's (0: none) and what is left of the call, never 0. */
+export const cappedTimeout = (own: number, leftMs: number): number => (own > 0 ? Math.min(own, Math.ceil(leftMs / 1000)) : Math.ceil(leftMs / 1000));
+
 export async function runNative(remote: RemoteSources, pt: PassThroughProps, sql: string, trusted: boolean): Promise<NativeResult> {
   try {
     return await remote.once(pt.kind, pt.params, trusted, async (c, caps) => {

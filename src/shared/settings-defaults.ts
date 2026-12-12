@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   gridlinesHorizontal: true, gridlinesVertical: true, columnWidth: 1417,
   datasheetFontSize: 11, datasheetFontWeight: 400, datasheetFontUnderline: false, datasheetFontItalic: false, datasheetCellEffect: 'flat',
   datasheetFontName: '', datasheetFontColor: '', datasheetBackColor: '', datasheetAltBackColor: '', datasheetGridColor: '',
-  propertySheetFontSize: 8, defaultFieldType: 'shortText', defaultTextSize: 255, defaultNumberSize: 'longInteger', autoIndex: null, propertyUpdateOptions: true,
+  propertySheetFontSize: 8, defaultFieldType: 'shortText', defaultTextSize: 255, defaultNumberSize: 'longInteger', autoIndex: null, propertyUpdateOptions: true, controlWizards: true,
   showTableNames: true, outputAllFields: false, autoJoin: true, queryFontName: 'Segoe UI', queryFontSize: 8, selectionBehavior: 'partial',
   printMarginLeft: 360, printMarginRight: 360, printMarginTop: 360, printMarginBottom: 360,
   screenTips: true, screenTipShortcuts: true, quickAccess: ['save', 'undo', 'redo'],

@@ -319,6 +319,15 @@ describe('readVbaStorage', () => {
       const noDir = files({ S1: container(text('x')) }, false);
       expect(noDir.refused).toBe('fileNotRead');
     });
+    it('a compiled file without any code (a real ACCDE made from a macro-only base: no dir, no module named) has nothing to say', () => {
+      const v = readVbaStorage(reader([
+        { Id: 1, ParentId: 1, Name: 'MSysAccessStorage_ROOT', Lv: null },
+        { Id: 2, ParentId: 1, Name: 'VBA', Lv: null }, { Id: 3, ParentId: 2, Name: 'VBAProject', Lv: null }, { Id: 4, ParentId: 3, Name: 'VBA', Lv: null },
+        { Id: 5, ParentId: 3, Name: 'PROJECT', Lv: Buffer.from('ID="{X}"\r\nName="Database22"\r\nCMG="5D5F407F408644864482488248"\r\n', 'latin1') },
+        { Id: 6, ParentId: 4, Name: '_VBA_PROJECT', Lv: Buffer.from([1, 2, 3]) },
+      ]));
+      expect(v).toMatchObject({ modules: [], locked: false, refused: null });
+    });
   });
   it('gives nothing for a file without VBA storage', () => {
     expect(readVbaStorage(reader([]))).toMatchObject({ modules: [], locked: false, refused: null });

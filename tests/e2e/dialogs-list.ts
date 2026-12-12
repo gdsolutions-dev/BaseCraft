@@ -29,6 +29,13 @@ async function walk(c: Ctx, next: string, enough = 8) {
   }
 }
 
+/** Draws a control of the toolbox on the open form design (Use Control Wizards is on): its wizard opens. */
+const draw = async (p: Page, tool: string, y: number) => {
+  const bd = (await p.locator('.doc:not([hidden]) [data-section-body="1"]').boundingBox())!;
+  await p.locator('.doc:not([hidden])').getByTestId(`tool-${tool}`).click();
+  await p.mouse.click(bd.x + 30, bd.y + y);
+};
+
 /** Closes the open document tabs (a design left open by an earlier step). */
 const closeDesign = async (p: Page) => { await p.keyboard.press('Control+F4'); await p.waitForTimeout(300); if (await modal(p).count()) await p.keyboard.press('Escape'); };
 /** Clicks the header of a datasheet column (colLeft of helpers: 1417/15 px a column by default). */
@@ -117,6 +124,10 @@ export const GROUPS: Group[] = [
         await closeDesign(page); await tid(page, 'nav-item-Clients').dblclick(); await tab(page, 'home'); await cmd(page, 'filterAdvanced'); await tid(page, 'filter-menu-saveAsQuery').click(); } },
       { id: 'form-tab-order', files: ['form/TabOrderDialog.tsx', 'form/FormDesignView.tsx'], run: async ({ page }) => {
         await ribbon(page, 'create', 'createBlankForm'); await tab(page, 'formDesign'); await cmd(page, 'tabOrder'); } },
+      // the control wizards, on the blank form left open by the step above (Escape cancels a wizard and keeps the control drawn)
+      { id: 'list-wizard', files: ['wizards/control/ListWizard.tsx'], run: async (c) => { await draw(c.page, 'comboBox', 10); await walk(c, 'wiz-next'); } },
+      { id: 'button-wizard', files: ['wizards/control/ButtonWizard.tsx'], run: async (c) => { await draw(c.page, 'commandButton', 60); await walk(c, 'wiz-next'); } },
+      { id: 'option-wizard', files: ['wizards/control/OptionWizard.tsx'], run: async (c) => { await draw(c.page, 'optionGroup', 110); await tid(c.page, 'wiz-opt-label-0').fill('Gold'); await walk(c, 'wiz-next'); } },
     ],
   },
   {
@@ -184,6 +195,7 @@ export const OTHER_FILES: Record<string, string> = {
   'datasheet/SizeBox.tsx': 'NOT REACHED: Row height / Column width (datasheet specs)',
   'datasheet/SpellingDialog.tsx': 'NOT REACHED: needs BASECRAFT_E2E_MISSPELLED and a misspelled cell (autocorrect spec)',
   'datasheet/use-clipboard.tsx': 'opens PasteErrors',
+  'shell/EditHyperlinkDialog.tsx': 'NOT REACHED: Ctrl+K on a Hyperlink cell, or Insert Hyperlink in a designer (hyperlink-field and ribbon-d-controls specs)',
   'datasheet/ZoomBox.tsx': 'NOT REACHED: cell context menu Zoom (qd-menus spec)',
   'designer/ChooseBuilder.tsx': 'NOT REACHED: the property sheet builder button (night/14-props owns the sheet)',
   'designer/PropertySheet.tsx': 'night/14-props owns it',

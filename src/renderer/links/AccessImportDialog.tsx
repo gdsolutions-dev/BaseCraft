@@ -44,6 +44,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
   const [designs, setDesigns] = useState(true); // E4: so do the forms and reports (from the file itself: read from their blobs)
   const [macros, setMacros] = useState(true); // E5: so do the macros and modules (from the file itself: its macro blobs and VBA project)
   // The front-end's linked tables: their back-ends' data comes into this base (default, when the back-ends are listed), or they become read-only links, or are left out
+  const odbcN = info.odbcLinked ?? 0, linkedN = info.relinkable + odbcN; // the linked tables a plan acts on: Access files and ODBC sources
   const canMigrate = (info.backEnds?.length ?? 0) > 0;
   const [mode, setMode] = useState<BackEndPlan['mode']>(canMigrate ? 'migrate' : 'link');
   const [located, setLocated] = useState<Record<string, string>>({}); // a back-end the user located, by its stored path
@@ -123,7 +124,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
       const splitSkipped = splitTo !== null && closeDocuments !== undefined && !(await closeDocuments());
       if (splitSkipped) splitTo = null;
       const plan: BackEndPlan = { mode, ...(Object.keys(located).length ? { located } : {}), ...(splitTo !== null ? { split: splitTo } : {}) };
-      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, queries, designs, info.relinkable > 0 ? plan : undefined, macros);
+      const r = await api.accessImport.run(path, names.map((n) => info.tables.find((x) => x.name === n)!.remote), structure, kind === 'access' && keep && keepDir !== null ? keepDir : undefined, queries, designs, linkedN > 0 ? plan : undefined, macros);
       if (r.ok) { if (splitSkipped) r.report.lines.push({ code: 'splitSkipped' }); onImported(); setDone(r); }
       if (!r.ok && r.reason === 'export') { setFailure(r.failure); return { ok: false as const, reason: 'cancelled' as const }; } // stays on the list: another choice can be picked
       return r;
@@ -132,9 +133,9 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
   const header = (
     <>
       <SourceHeader path={path} kind="access" />
-      {info.relinkable > 0 && ( // read with mdb-reader: needs no Access export, whatever the structure source
+      {linkedN > 0 && ( // read with mdb-reader: needs no Access export, whatever the structure source
         <fieldset className="modal-field" data-testid="import-backend">
-          <legend>{t('import.access.backEnd', { n: info.relinkable })}</legend>
+          <legend>{t('import.access.backEnd', { n: linkedN })}</legend>
           {canMigrate && (
             <div>
               <label><input type="radio" name="import-backend" data-testid="import-backend-migrate" checked={mode === 'migrate'} onChange={() => setMode('migrate')} /> {t('import.access.backEndMigrate')}</label>
@@ -144,10 +145,11 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
             </div>
           )}
           <div>
-            <label><input type="radio" name="import-backend" data-testid="import-backend-link" checked={mode === 'link'} onChange={() => setMode('link')} /> {t('import.access.relink', { n: info.relinkable })}</label>
+            <label><input type="radio" name="import-backend" data-testid="import-backend-link" checked={mode === 'link'} onChange={() => setMode('link')} /> {t('import.access.relink', { n: linkedN })}</label>
             <p className="muted" data-testid="import-relink-note">{t('import.access.relinkNote')}</p>
           </div>
           <label><input type="radio" name="import-backend" data-testid="import-backend-none" checked={mode === 'none'} onChange={() => setMode('none')} /> {t('import.access.backEndNone')}</label>
+          {odbcN > 0 && <p className="muted" data-testid="import-odbc-note">{t(mode === 'migrate' ? 'import.access.odbcNoteMigrate' : mode === 'none' ? 'import.access.odbcNoteNone' : 'import.access.odbcNote', { n: odbcN })}{mode !== 'none' && ` ${t('import.access.odbcNoteLogin')}`}</p>}
           {mode !== 'none' && info.backEnds?.map((b, i) => {
             const where = located[b.stored] ?? b.path;
             return (
@@ -186,6 +188,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
           <label><input type="checkbox" data-testid="import-designs" checked={designs} onChange={(e) => setDesigns(e.target.checked)} /> {t('import.access.designs')}</label>
           <p className="muted" data-testid="import-designs-note">{t('import.access.designsNote')}</p>
           <label><input type="checkbox" data-testid="import-macros" checked={macros} onChange={(e) => setMacros(e.target.checked)} /> {t('import.access.macros')}</label>
+          {info.navGroups && !(queries && designs && macros) && <p className="muted" data-testid="import-nav-groups-note">{t('import.access.navGroupsNote')}</p>}
         </div>
         <label><input type="radio" name="import-structure" data-testid="import-structure-file" checked={kind === 'file'} onChange={() => { setKind('file'); setFailure(null); }} /> {t('import.access.structureFile')}</label>
       </fieldset>
@@ -197,7 +200,7 @@ function AccessImportDialog({ path, info, allPicked, closeDocuments, onClose, on
   );
   // Nothing picked is an import when something else comes with it: the front-end's links, or the file's queries, forms, macros
   // (a file with no table of its own and no linked table has no query, form or macro worth importing: nothing to import then; a front-end of linked tables only still has its forms and queries)
-  const extras = (info.relinkable > 0 && mode !== 'none') || ((info.tables.length > 0 || info.linked.length > 0) && (queries || designs || macros));
+  const extras = (linkedN > 0 && mode !== 'none') || ((info.tables.length > 0 || info.linked.length > 0) && (queries || designs || macros));
   return <LinkForm server header={header} allPicked={allPicked} canSubmitEmpty={extras} tables={info.tables} create={create} okKey="import.server.ok" skippedKey="import.server.skippedInline" missingKey="import.access.missingTables" noTablesKey="import.access.noTables"
     busyNote={<ImportBusy progress={progress} />} onClose={(v) => { if (v === null) onClose(null); }} />;
 }

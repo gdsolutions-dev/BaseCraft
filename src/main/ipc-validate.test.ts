@@ -4,9 +4,10 @@ import { BaseFileError } from './db/file-format';
 import {
   basePath, excelOutputPath, textOutputPath, importReadPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
-  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
+  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, navSaveArgs, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
 } from './ipc-validate';
 import { defaultSpec } from '../shared/import-text';
+import { MAX_AMONG } from '../shared/record-source';
 import { BUILTIN_THEMES } from '../shared/design/theme';
 import { DEFAULT_STARTUP } from '../shared/startup';
 import { localeInfo } from '../shared/locale-format';
@@ -216,6 +217,22 @@ describe('ipc argument checks', () => {
     for (const v of [null, 'x', 3, [], undefined]) expect(() => navOptionsArg(v)).toThrow('bc:invalidArgument');
   });
 
+  it('saveNavOptions arguments: base optional, a non-object refused, hostile content sanitised', () => {
+    expect(navSaveArgs({ category: 'type' }, undefined)[1]).toBeUndefined();
+    for (const v of [null, 'x', 3, []]) expect(() => navSaveArgs({}, v)).toThrow('bc:invalidArgument');
+    const [o, base] = navSaveArgs({}, { category: 7, categories: 'x', hidden: [1, 2], hiddenIn: { a: 1 }, sort: 'z', extra: { deep: true } });
+    expect(o.categories.length).toBe(1);
+    expect(base).toMatchObject({ category: 'type', hidden: [], hiddenIn: [] });
+    const keys = (n: number) => Array.from({ length: n }, (_, i) => `table:T${i}`);
+    expect(navSaveArgs({}, { hidden: keys(40000) })[1]!.hidden.length).toBe(40000);   // at the limit
+    expect(() => navSaveArgs({}, { hidden: keys(40001) })).toThrow('bc:invalidArgument');
+    expect(() => navSaveArgs({ hiddenIn: ['x'.repeat(3001)] }, undefined)).toThrow('bc:invalidArgument');
+    expect(() => navSaveArgs({ hiddenGroups: { ['k'.repeat(1001)]: [] } }, undefined)).toThrow('bc:invalidArgument');
+    const cat = (i: number) => ({ id: `c${i}`, name: 'n', groups: [] });
+    expect(navSaveArgs({ categories: Array.from({ length: 100 }, (_, i) => cat(i)) }, undefined)[0].categories.length).toBe(100);
+    expect(() => navSaveArgs({ categories: Array.from({ length: 101 }, (_, i) => cat(i)) }, undefined)).toThrow('bc:invalidArgument');
+    expect(() => navSaveArgs({ categories: [{ id: 'c', name: 'n'.repeat(1001), groups: [] }] }, undefined)).toThrow('bc:invalidArgument');
+  });
   it('settingValue takes the O2 keys with their exact type', () => {
     expect(settingValue('moveAfterEnter', 'nextRecord')).toEqual(['moveAfterEnter', 'nextRecord']);
     for (const [k, v] of [['moveAfterEnter', 'next'], ['datasheetFontSize', 0], ['findReplaceDefault', 'quick'], ['cursorStopsAtEnds', 1], ['datasheetFontWeight', 450], ['columnWidth', 299]])
@@ -423,7 +440,7 @@ describe('import arguments', () => {
     expect(odbcRequest(ok)).toEqual(ok);
     expect(odbcRequest({ ...ok, dsn: '', connection: 'Driver={X};Database=d' }).connection).toBe('Driver={X};Database=d');
     for (const v of [null, [], 'x', { ...ok, dsn: '' }, { ...ok, connection: 'x' }, { ...ok, dsn: '', connection: '  ' }, { ...ok, user: 1 }, { ...ok, extra: 1 },
-      { ...ok, dsn: 'a b' }, { ...ok, password: 'x'.repeat(1025) }, { dsn: 'Sales', connection: '', user: 'u' }])
+      { ...ok, dsn: 'a\x00b' }, { ...ok, password: 'x'.repeat(1025) }, { dsn: 'Sales', connection: '', user: 'u' }])
       expect(() => odbcRequest(v)).toThrow(INVALID);
   });
   it('serverKind: a kind with a connector; serverParams: the connector reads them, a password dropped (C4 Task 12)', () => {
@@ -467,6 +484,7 @@ describe('action queries (A3)', () => {
     expect(queryParams({ V: 'x' })).toEqual({ V: 'x' });
     expect(() => queryParams(Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`p${i}`, 1])))).toThrow(INVALID);
     expect(runActionOptions({ skipFailures: true, replaceTable: false, x: 1 })).toEqual({ skipFailures: true, replaceTable: false });
+    for (const limitMs of [0, -5, 1e12, Infinity]) expect(runActionOptions({ skipFailures: false, replaceTable: false, limitMs })).toEqual({ skipFailures: false, replaceTable: false });   // the limit is the server's, never a caller's
     expect(() => runActionOptions({ skipFailures: 1, replaceTable: false })).toThrow(INVALID);
   });
 });
@@ -677,7 +695,7 @@ describe('Access import report (E1)', () => {
     const dir = process.platform === 'win32' ? 'C:/out/' : '/out/';
     expect(excelOutputPath(`${dir}a.XLSX`)).toBe(`${dir}a.XLSX`);
     expect(excelOutputPath(`${dir}Ventes 2026.xlsx`)).toBeTruthy();
-    for (const v of ['a.xlsx', 'out/a.xlsx', `${dir}a.txt`, `${dir}a.xlsx.txt`, `${dir}.xlsx`, dir, '', `${dir}a .xlsx`, `${dir}${'x'.repeat(1100)}.xlsx`, undefined, 3, ['x.xlsx']]) {
+    for (const v of ['a.xlsx', 'out/a.xlsx', `${dir}a.txt`, `${dir}a.xlsx.txt`, `${dir}.xlsx`, dir, '', `${dir}a\x00.xlsx`, `${dir}${'x'.repeat(1100)}.xlsx`, undefined, 3, ['x.xlsx']]) {
       expect(() => excelOutputPath(v), String(v)).toThrow('bc:invalidArgument');
     }
   });
@@ -685,9 +703,9 @@ describe('Access import report (E1)', () => {
     const dir = process.platform === 'win32' ? 'C:/out/' : '/out/';
     expect(textOutputPath(`${dir}a.CSV`)).toBe(`${dir}a.CSV`);
     for (const v of ['tsv', 'tab', 'txt']) expect(textOutputPath(`${dir}a.${v}`)).toBeTruthy();
-    for (const v of ['a.csv', `${dir}a.xlsx`, `${dir}a.csv.exe`, `${dir}.csv`, dir, '', `${dir}a .csv`, `${dir}${'x'.repeat(1100)}.csv`, undefined, 3]) expect(() => textOutputPath(v), String(v)).toThrow('bc:invalidArgument');
+    for (const v of ['a.csv', `${dir}a.xlsx`, `${dir}a.csv.exe`, `${dir}.csv`, dir, '', `${dir}a\x00.csv`, `${dir}${'x'.repeat(1100)}.csv`, undefined, 3]) expect(() => textOutputPath(v), String(v)).toThrow('bc:invalidArgument');
     for (const v of ['csv', 'txt', 'tsv', 'tab', 'xlsx', 'XLSM']) expect(importReadPath(`${dir}a.${v}`)).toBeTruthy();
-    for (const v of ['a.csv', `${dir}a.exe`, `${dir}a.accdb`, `${dir}.csv`, `${dir}a .csv`, undefined, ['x.csv']]) expect(() => importReadPath(v), String(v)).toThrow('bc:invalidArgument');
+    for (const v of ['a.csv', `${dir}a.exe`, `${dir}a.accdb`, `${dir}.csv`, `${dir}a\x00.csv`, undefined, ['x.csv']]) expect(() => importReadPath(v), String(v)).toThrow('bc:invalidArgument');
   });
   it('bareFileName: no folder', () => {
     expect(bareFileName('Ventes - rapport.txt')).toBe('Ventes - rapport.txt');
@@ -736,5 +754,52 @@ describe('the datasheet of a query with multivalued columns asks for their keys'
     expect(sourcePageRequest({ offset: 0, limit: 10, multiKeys: true }).multiKeys).toBe(true);
     expect(sourcePageRequest({ offset: 0, limit: 10 }).multiKeys).toBeUndefined();
     for (const x of [false, 1, 'yes', null]) expect(() => sourcePageRequest({ offset: 0, limit: 10, multiKeys: x })).toThrow(INVALID);
+  });
+});
+
+describe('what links a text file or a sheet (stored settings follow the same rules)', () => {
+  const fld = (name: string) => ({ name, type: 'shortText', indexed: 'no', skip: false });
+  const fields = [fld('a'), fld('b')] as never;
+  it('linkColumns: null, or one name per field, at most 255 entries of 255 characters', async () => {
+    const { linkColumns } = await import('./ipc-validate');
+    expect(linkColumns(null, fields)).toBeNull();
+    expect(linkColumns(['a', 'b'], fields)).toEqual(['a', 'b']);
+    for (const bad of [['a'], ['a', 'b', 'c'], ['a', 3], 'a', [], ['a', 'x'.repeat(256)]]) expect(() => linkColumns(bad, fields), JSON.stringify(bad)).toThrow();
+  });
+  it('linkPath: only a path the dialog returned, absolute, an existing regular file', async () => {
+    const { linkPath } = await import('./ipc-validate');
+    const os = await import('node:os'), fs = await import('node:fs'), path = await import('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bclp-'));
+    const file = path.join(dir, 'a.csv');
+    fs.writeFileSync(file, 'a');
+    try {
+      expect(linkPath(file, new Set([file]))).toBe(file);
+      expect(() => linkPath(file, new Set())).toThrow();
+      expect(() => linkPath(dir, new Set([dir]))).toThrow();
+      expect(() => linkPath('a.csv', new Set(['a.csv']))).toThrow();
+      expect(() => linkPath(path.join(dir, 'gone.csv'), new Set([path.join(dir, 'gone.csv')]))).toThrow();
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('sourcePageRequest: an Add-mode datasheet reads its own records (among)', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  it('takes up to MAX_AMONG records, a form only 500; among without rowids is refused', () => {
+    expect(sourcePageRequest({ offset: 0, limit: 10, rowids: ids(600), among: true }).rowids).toHaveLength(600);
+    expect(sourcePageRequest({ offset: 0, limit: 10, rowids: ids(MAX_AMONG), among: true }).rowids).toHaveLength(MAX_AMONG);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: ids(MAX_AMONG + 1), among: true })).toThrow(INVALID);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: ids(501) })).toThrow(INVALID);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, among: true })).toThrow(INVALID);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: [1], among: false })).toThrow(INVALID);
+  });
+  it('the list of keys of an Add-mode read is bounded in size too (the web message cap), whatever the keys', () => {
+    const long = Array.from({ length: 20_000 }, (_, i) => `~1:${String(i).padStart(30, '0')}`);   // 20 000 keys of 35 characters: about 760 KB
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: long, among: true })).toThrow(INVALID);
+    expect(sourcePageRequest({ offset: 0, limit: 10, rowids: long.slice(0, 10_000), among: true }).rowids).toHaveLength(10_000);
+  });
+  it('an outer-join row key (a short text) is taken in an Add-mode read only', () => {
+    expect(sourcePageRequest({ offset: 0, limit: 10, rowids: [1, '~1:5'], among: true }).rowids).toEqual([1, '~1:5']);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: [1, '~1:5'] })).toThrow(INVALID);
+    expect(() => sourcePageRequest({ offset: 0, limit: 10, rowids: ['x'.repeat(41)], among: true })).toThrow(INVALID);
   });
 });

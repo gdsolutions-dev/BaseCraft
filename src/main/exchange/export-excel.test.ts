@@ -65,6 +65,34 @@ it('typed cells', async () => {
   expect(ws.cell('C3')).toBeUndefined();
 });
 
+it('a Hyperlink field is its display text, a link cell for a web or mail address', async () => {
+  createTable(db, t('L', [f('Site', 'hyperlink')]));
+  const ins = db.prepare('INSERT INTO "L" ("Site") VALUES (?)');
+  for (const v of ['Home#https://a.org/p?x=1&y=2#', 'Mail#mailto:ana@x.org#', 'Doc#C:\docs\a.pdf#', '##Form X']) ins.run(v);
+  expect(await exportT('L')).toMatchObject({ ok: true, rows: 4 });
+  const ws = await readBack();
+  expect([2, 3, 4, 5].map((r) => ws.cell(`A${r}`))).toEqual(['Home', 'Mail', 'Doc', 'Form X']);
+  expect(ws.sheetXml).toContain('<hyperlink ref="A2" r:id="rId1"/><hyperlink ref="A3" r:id="rId2"/></hyperlinks>');
+  expect(ws.sheetXml).not.toContain('ref="A4"');   // a file address is no link
+  const zip = await (await import('jszip')).default.loadAsync(fs.readFileSync(out()));
+  const rels = await zip.file('xl/worksheets/_rels/sheet1.xml.rels')!.async('string');
+  expect(rels).toContain('Target="https://a.org/p?x=1&amp;y=2" TargetMode="External"');
+  expect(rels).toContain('Target="mailto:ana@x.org"');
+});
+
+it('past the 65,530 hyperlinks of a sheet the cells are written as text and the result says how many', async () => {
+  createTable(db, t('M', [f('Site', 'hyperlink')]));
+  const ins = db.prepare('INSERT INTO "M" ("Site") VALUES (?)');
+  db.exec('BEGIN');
+  for (let i = 0; i < 65532; i++) ins.run(`P${i}#https://a.org/${i}#`);
+  db.exec('COMMIT');
+  const r = await exportT('M');
+  expect(r).toMatchObject({ ok: true, rows: 65532, warnings: { linksDropped: 2 } });
+  const ws = await readBack();
+  expect((ws.sheetXml.match(/<hyperlink /g) ?? []).length).toBe(65530);
+  expect(ws.cell('A65533')).toBe('P65531');
+}, 120000);
+
 it('dates before 1900-03-01 (the 1900 leap-year bug) are written as ISO text, the same in every region', async () => {
   createTable(db, t('D', [f('Quand', 'dateTime')]));
   const ins = db.prepare('INSERT INTO "D" ("Quand") VALUES (?)');

@@ -11,9 +11,13 @@ import { currentBaseOptions } from './shell/startup';
 let current: AppSettings & { uiLanguage?: string } = DEFAULT_SETTINGS;
 /** DEFAULT_SETTINGS until App publishes. */
 export function currentSettings(): AppSettings & { uiLanguage?: string } { return current; }
+const listeners = new Set<() => void>();
+/** For useSyncExternalStore: called after every publishSettings. */
+export function subscribeSettings(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
 /** App calls it wherever it sets its own settings state. Also sets the designer font variables (O3 R7: they apply at once). */
 export function publishSettings(s: AppSettings & { uiLanguage?: string }): void {
   current = s;
+  listeners.forEach((fn) => fn());
   setRibbonCustom(s.ribbonCustom);
   if (typeof document === 'undefined') return;
   const st = document.documentElement.style;

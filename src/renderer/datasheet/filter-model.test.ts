@@ -5,6 +5,7 @@ import { compareText } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
 import type { FieldDef } from '../../shared/field-types';
 import { f } from '../../shared/test-fixtures';
+import { linkText } from '../../shared/hyperlink';
 import { activeFilter, filterValues, listCriteria, selectionCriteria, valueKey, valuesCriteria, withCriteria, type FilterState } from './filter-model';
 
 describe('selectionCriteria (brief)', () => {
@@ -87,6 +88,10 @@ describe('filter lists (brief)', () => {
     const read = vi.fn(reader([['a'], ['b'], ['c']]));
     expect(await filterValues(read, 0, { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 2 })).toBeNull();
     expect(read).toHaveBeenCalledWith(0, 0);
+  });
+  it('a Hyperlink field lists one entry per display text, the text the filter compares', async () => {
+    const rule = { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 10 };
+    expect(await filterValues(reader([['Home#https://a.org#'], ['home#https://b.org#'], ['https://c.org'], [null]]), 0, rule, linkText)).toEqual(['Home', 'https://c.org', null]);
   });
   it('indexed: distinct values up to the limit, case folded, blanks kept', async () => {
     expect(await filterValues(reader([[null], ['Lyon'], ['lyon'], ['Paris'], ['Paris']]), 0, { indexed: true, local: true, listIndexed: true, listNonIndexed: false, max: 3 }))

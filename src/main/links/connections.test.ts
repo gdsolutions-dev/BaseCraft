@@ -417,5 +417,15 @@ describe('file sources', () => {
       bump(xlsx);
       expect(l.staleExcel()).toHaveLength(1);
     });
+
+    it('a failed build is forgotten once its source is gone', () => {
+      const { l, id } = stamped();
+      l.failFileCache(id, l.staleExcel()[0].stamp);
+      const failed = (l as unknown as { failedFile: Map<string, string> }).failedFile;
+      expect(failed.size).toBe(1);
+      front.exec('DELETE FROM bc_links; DELETE FROM bc_sources');
+      l.staleExcel();
+      expect(failed.size).toBe(0);
+    });
   });
 });

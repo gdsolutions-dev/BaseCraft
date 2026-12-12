@@ -1,19 +1,25 @@
 // Navigation Pane options of the base (bc_meta, options.navigation): read tolerantly, saved without losing what BaseCraft does not know.
 import type { DatabaseSync } from 'node:sqlite';
 import { sameName } from '../../shared/field-types';
-import { readNavOptions, type NavKind, type NavOptions } from '../../shared/nav-view';
+import { mergeNavOptions, readNavOptions, type NavKind, type NavOptions } from '../../shared/nav-view';
 import { readOptions, updateOptions } from './file-format';
 
 export function navOptions(db: DatabaseSync): NavOptions {
   return readNavOptions(readOptions(db).navigation);
 }
 
-/** The other options keys, and the navigation keys of a newer BaseCraft, are kept; an unusable section is replaced. */
-export function saveNavOptions(db: DatabaseSync, o: NavOptions): void {
+/** The other options keys, and the navigation keys of a newer BaseCraft, are kept; an unusable section is replaced.
+ *  With `base` (what the caller loaded), the save is a merge against what the file holds now, in the one transaction; the result is returned.
+ *  Without it (the base's own edits: copy, rename), `o` replaces the section's known keys. */
+export function saveNavOptions(db: DatabaseSync, o: NavOptions, base?: NavOptions): NavOptions {
+  let saved = o;
   updateOptions(db, (opts) => {
     const prev = opts.navigation;
-    opts.navigation = { ...(prev !== null && typeof prev === 'object' && !Array.isArray(prev) ? prev : {}), ...o };
+    const old = prev !== null && typeof prev === 'object' && !Array.isArray(prev) ? prev : {};
+    if (base) saved = mergeNavOptions(base, o, readNavOptions(prev));
+    opts.navigation = { ...old, ...saved };
   });
+  return saved;
 }
 
 /** Rewrites every refKey of the base's groups, `hidden` and `hiddenIn` (`to` undefined: drops it). Nothing is written when no key matches. */

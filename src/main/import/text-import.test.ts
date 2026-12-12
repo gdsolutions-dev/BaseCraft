@@ -242,6 +242,14 @@ describe('text sizes', () => {
     expect(r).toMatchObject({ imported: 2, errors: 1, errorTable: 'Petit_ErreursImportation' });
     expect(all('Petit')).toEqual([{ Desc: '012' }, { Desc: 'ok' }]);
   });
+
+  it('a file imported into a Hyperlink field keeps its values as given (no http:// or mailto: added)', async () => {
+    createTable(db, { name: 'Liens', fields: [{ name: 'Site', props: defaultProps('hyperlink') }] });
+    const p = file('l.csv', ['Site', 'www.x.org', 'ana@x.org', 'Home#intranet#', ''].join('\n'));
+    const plan = planFor(p, 'tmp');
+    await runImport(db, p, { spec: plan.spec, target: { kind: 'append', table: 'Liens', mapping: ['Site'] } }, fr, texts);
+    expect(all('Liens').map((x) => (x as Record<string, unknown>).Site)).toEqual(['www.x.org', 'ana@x.org', 'Home#intranet#']);
+  });
 });
 
 describe('field rules (A2)', () => {

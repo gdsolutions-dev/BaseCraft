@@ -39,7 +39,7 @@ test('Form ribbon: Controls gallery, Header/Footer, Format tab, Blank Form', asy
     await expect.poll(() => groups(page)).toEqual(['view', 'themes', 'controls', 'headerFooter', 'tools'].map((g) => `ribbon-group-${g}`));
     expect(await cmds(page, 'controls')).toEqual(['select', 'textBox', 'label', 'button', 'tabControl', 'hyperlink', 'navigationControl', 'optionGroup',
       'insertPageBreak', 'comboBox', 'line', 'toggleButton', 'listBox', 'rectangle', 'checkBox', 'unboundObjectFrame', 'attachment', 'optionButton', 'subform',
-      'boundObjectFrame', 'image', 'webBrowser', 'chart', 'insertImage', 'insertModernChart'].map((c) => `cmd-${c}`));
+      'boundObjectFrame', 'image', 'webBrowser', 'chart', 'insertImage', 'insertModernChart', 'useControlWizards'].map((c) => `cmd-${c}`));
     expect(await cmds(page, 'headerFooter')).toEqual(['cmd-logo', 'cmd-title', 'cmd-dateTime']);
     await expect(page.getByTestId('cmd-webBrowser')).toHaveAttribute('data-planned', 'later');
     await expect(page.getByTestId('cmd-subformInNewWindow')).toBeDisabled();   // no subform selected
@@ -59,6 +59,7 @@ test('Form ribbon: Controls gallery, Header/Footer, Format tab, Blank Form', asy
     await page.getByTestId('cmd-label').click();
     await page.getByTestId('cmd-select').click();
     await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('cmd-useControlWizards').click();   // off: this test is about the gallery, a wizard would cover it
     for (const [i, [cmd, name]] of TOOLS.entries()) {
       await page.getByTestId(`cmd-${cmd}`).click();
       await detail.click({ position: { x: 110 + 150 * ((i + 1) % 3), y: 45 + 40 * Math.floor((i + 1) / 3) } });

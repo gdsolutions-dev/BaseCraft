@@ -12,13 +12,12 @@ import { checkView, inFile, launchApp, pickView, seedBase, seedForm, seedReports
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const cur = (page: Page) => page.locator('.doc:not([hidden])');
 const body = (page: Page, kind: string) => cur(page).locator('.dz-block', { has: page.getByTestId(`section-${kind}`) }).locator('.dz-body');
-/** The Insert Hyperlink dialog: the address, then the text to display. */
+/** The Insert Hyperlink dialog (Edit Hyperlink): the address and the text to display. */
 async function typeLink(page: Page, address: string, text: string) {
   await page.getByTestId('cmd-hyperlink').click();
-  await page.getByTestId('modal-input').fill(address);
-  await page.getByTestId('modal-btn-ok').click();
-  await page.getByTestId('modal-input').fill(text);
-  await page.getByTestId('modal-btn-ok').click();
+  await page.getByTestId('hyperlink-address').fill(address);
+  await page.getByTestId('hyperlink-text').fill(text);
+  await page.getByTestId('hyperlink-ok').click();
 }
 const shot = (name: string) => join(process.env.E2E_SHOTS ?? tmpdir(), `ribbon-d-${name}.png`);
 
@@ -42,10 +41,10 @@ test('Report: Button, Tab Control, Option Group, List Box and Toggle Button are 
     }
     await expect(page.getByTestId('cmd-hyperlink')).not.toHaveAttribute('data-planned', /.+/);
     await page.getByTestId('cmd-hyperlink').click();   // an address that is not http, https or mailto is refused
-    await page.getByTestId('modal-input').fill('file:///C:/Windows/notepad.exe');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('hyperlink-address').fill('file:///C:/Windows/notepad.exe');
     await expect(page.getByTestId('modal-error')).toBeVisible();
-    await page.getByTestId('modal-btn-cancel').click();
+    await expect(page.getByTestId('hyperlink-ok')).toBeDisabled();
+    await page.getByTestId('hyperlink-cancel').click();
     await typeLink(page, 'https://example.com/', 'Notre site');
     await expect(page.getByTestId('ctl-Étiquette1')).toContainText('Notre site');
     for (const kind of ['commandButton', 'optionGroup', 'listBox', 'tabControl', 'toggleButton']) expect(await page.getByTestId(`tool-${kind}`).count(), kind).toBe(1);   // the Toolbox lists them
@@ -126,10 +125,10 @@ test('Form: a hyperlink label is drawn as a link and its click asks before openi
     await page.getByTestId('nav-menu-design').click();
     await expect(page.getByTestId('ctl-Nom')).toBeVisible();
     await page.getByTestId('cmd-hyperlink').click();   // a file: address is refused, never stored
-    await page.getByTestId('modal-input').fill('file:///C:/Windows/notepad.exe');
-    await page.getByTestId('modal-btn-ok').click();
+    await page.getByTestId('hyperlink-address').fill('file:///C:/Windows/notepad.exe');
     await expect(page.getByTestId('modal-error')).toBeVisible();
-    await page.getByTestId('modal-btn-cancel').click();
+    await expect(page.getByTestId('hyperlink-ok')).toBeDisabled();
+    await page.getByTestId('hyperlink-cancel').click();
     await expect(page.getByTestId('ctl-Étiquette1')).toHaveCount(0);
     await typeLink(page, 'https://example.com/docs', 'Documentation');
     await expect(page.getByTestId('ctl-Étiquette1')).toContainText('Documentation');

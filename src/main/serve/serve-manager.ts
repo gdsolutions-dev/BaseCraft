@@ -104,7 +104,7 @@ export class ServeManager {
       const hosts: string[] = o.port > 0 ? hostsFor(o.port) : ['pending.invalid'];
       const server = createWebServer({
         mode: 'app', app, resources: check.resources, bound: check.bound, exports: check.exports, limits: DEFAULT_LIMITS, accounts: this.accounts, audit, tls: { key: cert.key, cert: cert.cert },
-        shared: { state: () => link.state() }, factory: sharedHost((m, a) => link.call(m, a)), clientDir: this.d.clientDir, pythonDir: this.d.pythonDir, languages: this.d.languages,
+        shared: { state: () => link.state() }, factory: sharedHost((m, a) => link.call(m, a), { callTimeoutMs: 60_000 /* the same as the standalone server's callTimeout default (src/server/config.ts) */ }), clientDir: this.d.clientDir, pythonDir: this.d.pythonDir, languages: this.d.languages,
         host: o.bind === 'all' ? '0.0.0.0' : '127.0.0.1', port: o.port, base: link.path, appVersion: this.d.appVersion, region: this.d.region, refreshSeconds: 30, idleSeconds: 300,
         publicHost: hosts, onWrite: () => this.d.onRemoteWrite(),
       });

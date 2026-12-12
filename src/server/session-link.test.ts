@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { hostOver } from './session-link';
+import { hostOver, sharedHost } from './session-link';
 
 describe('the data process link', () => {
   it('ends a call that never answers: the watchdog rejects it, stops the process, and every later call fails', async () => {
@@ -18,5 +18,15 @@ describe('the data process link', () => {
     h.fail(new Error('bc:serverError|connection|The session ended'));
     await expect(b).rejects.toThrow('The session ended');
     await expect(h.host.call('count', [])).rejects.toThrow('The session ended');
+  });
+});
+
+describe('the shared data process of the desktop', () => {
+  it('gives an action query the call limit (its own options kept) and leaves other calls as they are', async () => {
+    const call = vi.fn(async () => null);
+    const h = sharedHost(call, { callTimeoutMs: 60_000 })(() => undefined, () => undefined);
+    await h.call('runAction', ['ref', {}, { skipFailures: false, replaceTable: false }]);
+    await h.call('page', ['t', 1]);
+    expect(call.mock.calls).toEqual([['runAction', ['ref', {}, { skipFailures: false, replaceTable: false, limitMs: 60_000 }]], ['page', ['t', 1]]]);
   });
 });

@@ -168,17 +168,23 @@ export function paramValues(b: BoundQuery, input: Record<string, CellInput>, inf
 
 /** The compiler's probe on `db` (compile.ts, cond): the rows a one-table SELECT returns, at most `limit`, only if SQLite answers it through an index (a scan would read the table
  *  for nothing); undefined for anything else (a busy or read-only file, an error): the compiler then keeps its plain form. Its own statement: no transaction; prepared under the authorizer like every statement. */
-const probeOf = (db: DatabaseSync) => (select: SqlFragment, limit: number): number | undefined => {
+export const probeOf = (db: DatabaseSync) => (select: SqlFragment, limit: number): number | undefined => {
+  // never wait: a linked file another workstation is writing answers « busy » at once (its connection waits 5 s by default), and the compiler keeps its plain form
+  let wait: number | undefined;
   try {
+    wait = Number((db.prepare('PRAGMA busy_timeout').get() as { timeout: number }).timeout);
+    db.exec('PRAGMA busy_timeout=0');
     if ((authorizedPrepare(db, `EXPLAIN QUERY PLAN ${select.sql}`).all(...select.params) as { detail: string }[]).some((r) => r.detail.startsWith('SCAN'))) return undefined;
     return Number((authorizedPrepare(db, `SELECT count(*) AS n FROM (${select.sql} LIMIT ${limit})`).get(...select.params) as { n: number }).n);
-  } catch { return undefined; }
+  } catch { return undefined; } finally {
+    if (wait !== undefined) try { db.exec(`PRAGMA busy_timeout=${wait}`); } catch { /* the connection is gone */ }
+  }
 };
 
-/** `db`: the open file the query runs on, given only by a page of a local source (the compiler's probe: no other caller has it). `answerIgnoresOrder`: the count of a page (see compile.ts). */
-export function compile(b: BoundQuery, values: Record<string, SqlValue>, info: LocaleInfo, db?: DatabaseSync, answerIgnoresOrder = false): CompiledSelect {
+/** `db`: the connection the query runs on, given only by a page of a local source or of a linked BaseCraft / SQLite file with its own connection (never an in-memory copy, nor a mixed query) (the compiler's probe: no other caller has it). `answerIgnoresOrder`: the count of a page (see compile.ts). */
+export function compile(b: BoundQuery, values: Record<string, SqlValue>, info: LocaleInfo, db?: DatabaseSync, answerIgnoresOrder = false, tick: boolean | 'each' = false): CompiledSelect {
   try {
-    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(answerIgnoresOrder && { answerIgnoresOrder }) });
+    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(answerIgnoresOrder && { answerIgnoresOrder }), ...(tick && { tick }) });
   } catch (e) {
     throw invalidQueryError(e, false) ?? e; // tooComplex
   }
@@ -295,6 +301,11 @@ function askedSortedPage(db: DatabaseSync, seq: number, key: string, offset: num
   return offsets.size;
 }
 let snapshotNo = 0;
+/** The rows written to temporary copies (a snapshot, the keys or rows of an export) by connection: row changes of this connection that are not a change of the data (an export's « data changed » stamp takes them out). */
+const tempRows = new WeakMap<DatabaseSync, number>();
+export const tempWrites = (db: DatabaseSync): number => tempRows.get(db) ?? 0;
+const totalChanges = (db: DatabaseSync): number => (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+const noteTempWrites = (db: DatabaseSync, before: number): void => { tempRows.set(db, tempWrites(db) + totalChanges(db) - before); };
 
 /**
  * The rows of `c`, a UNION that dedups, computed once per write as Access's snapshot: a page, the count, a sort or a filter
@@ -357,6 +368,7 @@ function keepTemp(db: DatabaseSync, c: SqlFragment, columns: number, seq: number
     const queryOnly = (db.prepare('PRAGMA query_only').get() as { query_only: number }).query_only === 1;
     if (queryOnly) db.exec('PRAGMA query_only=OFF');
     const end = pass?.();
+    const before = totalChanges(db);
     try {
       db.exec(`CREATE TEMP TABLE "${temp}" (${Array.from({ length: columns }, (_, k) => `"c${k}"`).join(', ')})`);
       // `forced`: the page statement's output columns, `c` being that statement. The keys are its first column, taken by an outer SELECT that also tests every
@@ -372,6 +384,7 @@ function keepTemp(db: DatabaseSync, c: SqlFragment, columns: number, seq: number
       s.bad.add(key);
       return undefined;
     } finally {
+      noteTempWrites(db, before);
       if (queryOnly) db.exec('PRAGMA query_only=ON');
       if (typeof end === 'function') end();
     }
@@ -381,13 +394,23 @@ function keepTemp(db: DatabaseSync, c: SqlFragment, columns: number, seq: number
   return temp;
 }
 
+/** What an export (pageQuerySource, `hold`) keeps of a query between two pages, with no statement open: `read` gives the page after the one read last (undefined: this export
+ *  reads the next pages by offset, as the datasheet does); `close` drops what it holds (a stopped or failed export, the last page). `read` stays empty when the query is not read that way. */
+export interface RowCursor { read?: (limit: number) => SourcePage | undefined; close: () => void }
+
+/** The most a copy of the rows of a result may weigh (an estimate from its first page): above it the export reads by offset, as the datasheet does, rather than write more than this to the temporary folder. */
+export const EXPORT_COPY = { limit: 256 * 1024 * 1024 };
+const cellBytes = (v: SqlValue): number => (v === null ? 1 : typeof v === 'string' ? v.length : typeof v === 'number' || typeof v === 'bigint' ? 8 : (v as Uint8Array).byteLength);
+/** A copy that cannot be made for lack of room (by SQLite's result code: FULL, IOERR, CANTOPEN, NOMEM, TOOBIG); everything else, busy included, is rethrown. */
+export const noRoom = (e: unknown): boolean => [13, 10, 14, 7, 18].includes((e as { errcode?: number } | null)?.errcode === undefined ? -1 : (e as { errcode: number }).errcode % 256);
+
 /**
  * A page of a query or SQL source: the compiled query as a derived table, filtered by `req.filter` and `req.where` (see `filtered`), sorted
  * by `req.sort` (unknown field: bc:notFound), ties kept in the query's own order (its row position); `rowids` of the key
  * table when the query is updatable. `total` counts the filtered rows, cached until the next write (never for a query or
  * filter calling Date(), Now() or Time()).
  */
-export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageRequest, ctx: QueryCtx, resolved = resolve(x, ref)): SourcePage {
+export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageRequest, ctx: QueryCtx, resolved = resolve(x, ref), hold?: RowCursor): SourcePage {
   const db = queryConn(x).dbOf(resolved.source, false);
   const values = paramValues(resolved, req.params ?? {}, ctx.info);
   const b = expandCrosstab(x, resolved, values, ctx.info); // a crosstab: its headings from these values (R11)
@@ -406,7 +429,7 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   // they change with no write here, or are read for this run.
   const linked = resolved.source !== LOCAL_SOURCE && queryConn(x).linkedFile?.(resolved.source) === true;
   const keepable = resolved.source === LOCAL_SOURCE || linked;
-  let compiled: CompiledSelect & { temp?: string } = compile(b, values, ctx.info, resolved.source === LOCAL_SOURCE ? db : undefined);
+  let compiled: CompiledSelect & { temp?: string } = compile(b, values, ctx.info, keepable ? db : undefined);
   const body = b.query.body;
   // a union that dedups, a totals query (with or without GROUP BY: `b.aggregate` also holds for an aggregate or a HAVING alone), a DISTINCT, a DISTINCTROW that is not updatable, a crosstab (never updatable: no rowid to keep): computed once per write, tables of this file and of a linked BaseCraft / SQLite file (`keepable`)
   const grouped = body.k === 'select' && !compiled.hasRowid && (body.groupBy.length > 0 || b.aggregate || body.distinct || body.distinctRow === true || b.crosstab !== undefined) && keepable;
@@ -414,9 +437,9 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   let c = { ...filtered(db, b, compiled, filter, req.where, ctx.info.locale), hasRowid: compiled.hasRowid };
   if (req.rowids) {   // only these rows of the key table (a Data Entry form reads again its own records)
     if (!c.hasRowid) throw new Error('bc:invalidArgument');
-    c = { ...c, sql: `SELECT * FROM (${c.sql}) WHERE "bcx_rowid" IN (${req.rowids.map(() => '?').join(', ')})`, params: [...c.params, ...req.rowids] };
-    // a join that fans out (several rows per key record) cannot be read by key: the caller scans
-    if (Number(run(db, `SELECT count(*) FROM (${c.sql})`, c.params, compiled.temp)[0][0]) > new Set(req.rowids).size) throw new Error('bc:invalidArgument');
+    c = { ...c, sql: `SELECT * FROM (${c.sql}) WHERE "bcx_rowid" IN (${req.rowids.map(() => '?').join(', ')})`, params: [...c.params, ...req.rowids] };   // MAX_AMONG keeps the list within SQLite's bound variables
+    // a join that fans out (several rows per key record) cannot be read by key: the caller scans. An Add-mode datasheet shows every row of its records, fanned out or not.
+    if (!req.among && Number(run(db, `SELECT count(*) FROM (${c.sql})`, c.params, compiled.temp)[0][0]) > new Set(req.rowids).size) throw new Error('bc:invalidArgument');
   }
 
   const cache = totals.get(db) ?? new Map<string, { seq: number; total: number }>();
@@ -446,7 +469,10 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   // Only when a pass is expensive: a sort, or a condition run through JavaScript (bc_cmp, bc_truth or bc_fxt (a fused tree) wrap every compiled condition; a native one
   // such as `[N°] = 5`, or none, emits neither and SQLite pages it fast). bc_gkey (a text join on keys, index served) and bc_out (a calculated
   // column, only the page's rows) do not count.
-  let keyed = c.hasRowid && !req.rowids && !volatile && keepable && (keys.length > 0 || /bc_(cmp|truth|fxn?t)\(/.test(c.sql));
+  // An export reads the query once: its first page opens the statement, the pages after it come from it (no key kept, no offset). Queries over the tables of this file only.
+  const stream = hold !== undefined && req.offset === 0 && req.limit > 0 && !req.rowids && !volatile && resolved.source === LOCAL_SOURCE
+    && !/bc_(cmp|truth|fxn?t)\(/.test(c.sql);   // a filter judged in JavaScript: main's keys are kept (measured: the stream was 1.5 to 2 times slower on 200,000 rows)
+  let keyed = !stream && c.hasRowid && !req.rowids && !volatile && keepable && (keys.length > 0 || /bc_(cmp|truth|fxn?t)\(/.test(c.sql));
   let table: string | undefined, built = false;
   // A calculated output column (bc_out, bc_outs, or a fused tree's bc_fxo / bc_fxno: compile.ts, outSql) is computed for every row by the key
   // statement, which forces every output column (the rule above), where the plain count (select list dropped) computes none: ten times slower to open a
@@ -469,7 +495,7 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   // Not for a kept snapshot (nothing to guard), the rows of a key table (`req.rowids`) nor a statement the option leaves as it is.
   const countStatement = (): SqlFragment => {
     if (compiled.temp !== undefined || req.rowids) return c;
-    const free = compile(b, values, ctx.info, resolved.source === LOCAL_SOURCE ? db : undefined, true);   // the same probe as the page's statement
+    const free = compile(b, values, ctx.info, keepable ? db : undefined, true);   // the same probe as the page's statement
     return free.sql === compiled.sql ? c : filtered(db, b, free, filter, req.where, ctx.info.locale);
   };
   const counted = (): number => {   // the count over the query itself: a full pass
@@ -501,29 +527,116 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   // are a full sort of every row with every output column kept (KEY_LIMITS.sortedKeysOffset, sortedKeysPages). Once the keys exist every sorted page reads them.
   // Both come from one order, the same statement text: bcx_pos makes the sort total, with no tie for the bounded and the full sort to break apart.
   const sortedKeys = keys.length > 0 && keyed && (built || kept() || req.offset > KEY_LIMITS.sortedKeysOffset || askedSortedPage(db, seq, snapshotKey(keysSel), req.offset) >= KEY_LIMITS.sortedKeysPages);
-  let rows = ((keys.length === 0 && req.offset > 0 && small) || sortedKeys) ? viaKeys((t) => {
+  // An export (hold): the pages after the first are read with no statement open between two of them, so a colleague's save never waits for the export.
+  //  A. one table with a key, no sort of its own, no TOP / DISTINCT / totals (a filter and calculated columns allowed): each page is the rows after the last key of the page before it, in the order the
+  //     pages have (the table's, for the page statement keeps the covering guard and every criterion but a lone one carries a unary plus): the table export's rule, no copy.
+  //  B. any other shape of this base's tables (its own sort, a join, totals, a union, a crosstab…), when the result is more than a page and a copy is not too big: the result is
+  //     copied once into temporary storage (not the base file), on the page after the first (a Stop at the first page pays nothing): the keys of its rows when it has them and no calculated
+  //     column, else its rows. A row deleted meanwhile is skipped, one changed is read as it is then, one added is not exported; the multivalued and attachment columns are filled at read time
+  //     (as every page of the datasheet). The copy is dropped by `close`, whatever ends the export.
+  //  Anything else, and a copy that cannot be made for lack of room, is read by offset (undefined).
+  const arm = (first: SqlValue[][]): void => {
+    const sq = body.k === 'select' ? body : undefined, sel = sq && b.selects.get(sq);
+    const oneTable = c.hasRowid && sq !== undefined && sel !== undefined && sel !== null && sel.sources.length === 1 && sel.sources[0]!.kind === 'table' && sel.sources[0]!.source === LOCAL_SOURCE && !sel.joins?.length && !sel.grouped && !sq.distinct && sq.distinctRow !== true && !sq.top && sq.groupBy.length === 0 && compiled.temp === undefined;
+    const lastKey = first[first.length - 1]?.[0];
+    if (oneTable && keys.length === 0 && sq!.orderBy.length === 0 && typeof lastKey === 'number') {
+      let last = lastKey;
+      hold!.read = (limit) => {
+        const rs = run(db, `SELECT ${out} FROM (${c.sql}) AS "bcx_q" WHERE "bcx_rowid" > ? ORDER BY "bcx_rowid" LIMIT ?`, [...c.params, last, limit]);
+        if (rs.length) last = rs[rs.length - 1]![0] as number;
+        if (rs.length < limit) hold!.read = undefined;
+        return shape(rs, -1, false);
+      };
+      hold!.close = () => { hold!.read = undefined; };
+      return;
+    }
+    const byKeys = oneTable && !calculated;
+    if (!byKeys) {   // a copy of the rows: its size is guessed from the first page
+      const width = first.reduce((n, r) => n + r.reduce((m: number, v) => m + cellBytes(v), 0), 0) / first.length;
+      if (width * total > EXPORT_COPY.limit) return;
+    }
+    const made: string[] = [];
+    const queryOnly = (db.prepare('PRAGMA query_only').get() as { query_only: number }).query_only === 1;
+    const lift = <T>(f: () => T): T => { if (queryOnly) db.exec('PRAGMA query_only=OFF'); try { return f(); } finally { if (queryOnly) db.exec('PRAGMA query_only=ON'); } };
+    const drop = (): void => {
+      for (const t of made.splice(0)) { try { lift(() => db.exec(`DROP TABLE IF EXISTS temp."${t}"`)); } catch { /* the connection's close drops it */ } }
+    };
+    const close = (): void => { hold!.read = undefined; drop(); };
+    let table: string | undefined, keyed2 = false, end = 0, at = req.limit;   // `at`: the rowid of the last record of the copy read (the first page was read plain)
+    const build = (): void => {
+      probeNow(db);
+      authorizedPrepare(db, pageSql, compiled.temp);   // the statements below run this very SELECT
+      const params = [...c.params, -1, 0] as SqlValue[];
+      const temp = (cols: string[]): string => { const t = `bcx_export${++snapshotNo}`; made.push(t); lift(() => db.exec(`CREATE TEMP TABLE "${t}" (${cols.map((x) => `"${x}"`).join(', ')})`)); return t; };
+      const before = totalChanges(db);
+      try {
+        if (byKeys) {   // the keys only: the first column of the statement, the others tested so that SQLite walks the rows in the order the pages did (keepTemp)
+          const t = temp(['kk']);
+          const all = out.split(', ');
+          lift(() => listScope(() => db.prepare(`INSERT INTO temp."${t}" SELECT ${all[0]} FROM (${pageSql}) WHERE ${all.map((x) => `typeof(${x}) IS NOT NULL`).join(' AND ')}`).run(...params)));
+          // a key twice or Null cannot be read by key: the rows themselves are copied
+          if ((db.prepare(`SELECT (count(*) = count("kk") AND count(*) = count(DISTINCT "kk")) AS ok FROM temp."${t}"`).get() as { ok: number }).ok === 1) { table = t; keyed2 = true; }
+          else { lift(() => db.exec(`DROP TABLE temp."${t}"`)); made.length = 0; }
+        }
+        if (table === undefined) {
+          const t = temp(out.split(', ').map((_, k) => `k${k}`));
+          lift(() => listScope(() => db.prepare(`INSERT INTO temp."${t}" ${pageSql}`).run(...params)));
+          table = t;
+        }
+        end = (db.prepare(`SELECT max(rowid) AS m FROM temp."${table}"`).get() as { m: number | null }).m ?? 0;
+      } finally { noteTempWrites(db, before); }
+    };
+    hold!.close = close;
+    hold!.read = (limit) => {
+      if (table === undefined) {
+        try { build(); } catch (e) { close(); if (noRoom(e)) return undefined; throw e; }
+      }
+      const t = table!;
+      const got: SqlValue[][] = [];
+      try {
+        while (got.length < limit) {
+          if (at >= end) { close(); break; }
+          const upTo = Math.min(end, at + limit - got.length);
+          // the key table drives, the query's rows are found by key; a row deleted meanwhile is absent, and the window moves on until the page is full or the keys end
+          const rs = keyed2
+            ? run(db, `SELECT ${out} FROM temp."${t}" AS "bcx_k" CROSS JOIN (${c.sql}) AS "bcx_q" ON "bcx_q"."bcx_rowid" = "bcx_k"."kk" WHERE "bcx_k".rowid > ? AND "bcx_k".rowid <= ? ORDER BY "bcx_k".rowid`, [...c.params, at, upTo], t)
+            : run(db, `SELECT * FROM temp."${t}" WHERE rowid > ? AND rowid <= ? ORDER BY rowid`, [at, upTo], t);
+          at = upTo;
+          got.push(...rs);
+        }
+      } catch (e) { close(); throw e; }
+      return shape(got, -1, false);
+    };
+  };
+  let rows = (!stream && ((keys.length === 0 && req.offset > 0 && small) || sortedKeys)) ? viaKeys((t) => {
     const ids = run(db, `SELECT "c0" FROM temp."${t}" WHERE rowid > ? AND rowid <= ? ORDER BY rowid`, [req.offset, req.offset + req.limit], t).map((r) => r[0]);
     if (!ids.length) return [];
     const got = new Map(run(db, `SELECT ${out} FROM (${c.sql}) AS "bcx_q" WHERE "bcx_rowid" IN (${ids.map(() => '?').join(', ')})`, [...c.params, ...ids]).map((r) => [r[0], r]));
     return ids.map((id) => got.get(id)).filter((r) => r !== undefined);   // a row changed meanwhile by another process is absent
   }) : undefined;
   const byKeys = rows !== undefined;
+  // the rows of a page as the datasheet gets them: the multivalued columns and the Attachment counts filled, the key column split off
+  const shape = (rs: SqlValue[][], count: number, first: boolean): SourcePage => {
+    if (b.columns.some((col) => col.multi)) {   // the values of the multivalued columns, by the keys the rows carry; the hidden key columns go unless the datasheet asks for them
+      fillMulti(db, b, rs, c.hasRowid ? 1 : 0, req.multiKeys === true || req.multiJson === true);
+      if (!req.multiKeys) { const keep = (c.hasRowid ? 1 : 0) + b.columns.filter((col) => !col.hidden).length; rs = rs.map((r) => r.slice(0, keep)); }
+    }
+    // an Attachment column holds a set id: the page shows the number of files (as the table's datasheet), Null without any
+    const att = b.columns.flatMap((col, k) => (col.type === 'attachment' ? [k] : []));
+    if (att.length) {
+      const n = db.prepare('SELECT count(*) AS n FROM bc_attachments WHERE set_id = ?');
+      const at = c.hasRowid ? 1 : 0;
+      for (const r of rs) for (const k of att) { const v = r[at + k]; if (v !== null) r[at + k] = Number(n.get(v as number)!.n); }
+    }
+    const agg = first && aggregates ? { aggregates } : {};
+    return c.hasRowid
+      ? { rows: rs.map((r) => r.slice(1)), rowids: rs.map((r) => (r[0] === null ? null : typeof r[0] === 'string' ? r[0] : Number(r[0]))) /* an outer join's row without its key record: "~<table>:<rowid>" of the first record it has (keyless) */, total: count, ...agg }
+      : { rows: rs, rowids: rs.map(() => null), total: count, ...(first ? columns : {}), ...agg };
+  };
   rows ??= run(db, pageSql, [...c.params, req.limit, req.offset], compiled.temp);
   if (lazy) total = !byKeys && rows.length < req.limit && (rows.length > 0 || req.offset === 0) ? remember(req.offset + rows.length) : countRows();
-  if (b.columns.some((col) => col.multi)) {   // the values of the multivalued columns, by the keys the rows carry; the hidden key columns go unless the datasheet asks for them
-    fillMulti(db, b, rows, c.hasRowid ? 1 : 0, req.multiKeys === true || req.multiJson === true);
-    if (!req.multiKeys) { const keep = (c.hasRowid ? 1 : 0) + b.columns.filter((col) => !col.hidden).length; rows = rows.map((r) => r.slice(0, keep)); }
-  }
-  // an Attachment column holds a set id: the page shows the number of files (as the table's datasheet), Null without any
-  const att = b.columns.flatMap((col, k) => (col.type === 'attachment' ? [k] : []));
-  if (att.length) {
-    const n = db.prepare('SELECT count(*) AS n FROM bc_attachments WHERE set_id = ?');
-    const first = c.hasRowid ? 1 : 0;
-    for (const r of rows) for (const k of att) { const v = r[first + k]; if (v !== null) r[first + k] = Number(n.get(v as number)!.n); }
-  }
-  return c.hasRowid
-    ? { rows: rows.map((r) => r.slice(1)), rowids: rows.map((r) => (r[0] === null ? null : typeof r[0] === 'string' ? r[0] : Number(r[0]))) /* an outer join's row without its key record: "~<table>:<rowid>" of the first record it has (keyless) */, total, ...(aggregates ? { aggregates } : {}) }
-    : { rows, rowids: rows.map(() => null), total, ...columns, ...(aggregates ? { aggregates } : {}) };
+  if (stream && rows.length === req.limit && total > req.limit) arm(rows);
+  return shape(rows, total, true);
 }
 
 /**

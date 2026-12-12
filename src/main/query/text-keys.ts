@@ -15,6 +15,8 @@ export const textKeyTable = (table: string, field: string, schema?: string): str
 const REF = /temp\."(bcx_key_(?:[^"]|"")*)"/g;
 /** Rows this module wrote to temp tables, by connection: total_changes() counts them as it counts a write to the base. */
 const own = new WeakMap<DatabaseSync, number>();
+/** The rows this module wrote to temp tables of `db` so far (not a change of the data). */
+export const textKeyWrites = (db: DatabaseSync): number => own.get(db) ?? 0;
 const one = (db: DatabaseSync, sql: string): number => Number(Object.values(db.prepare(sql).get() as Record<string, unknown>)[0]);
 
 /**

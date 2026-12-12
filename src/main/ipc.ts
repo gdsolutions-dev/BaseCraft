@@ -45,7 +45,7 @@ import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
   copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
-  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, domainRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint, textOutputPath, importReadPath,
+  relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, domainRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, navSaveArgs, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint, textOutputPath, importReadPath,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
 import { exportTargetProblem, viaTemp } from './exchange/atomic-file';
@@ -1346,7 +1346,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.baseSetSortOrder, (id) => { if (!isSortOrder(id)) throw new Error('bc:invalidArgument'); return rowWrite(() => need().setSortOrder(id)); });
   handle(CH.baseNavOptions, () => need().navOptions());
   handle(CH.baseDataSequence, () => need().dataSequence());
-  handle(CH.baseSaveNavOptions, (o) => rowWrite(() => need().saveNavOptions(readNavOptions(navOptionsArg(o)))));
+  handle(CH.baseSaveNavOptions, (o, base) => rowWrite(() => need().saveNavOptions(...navSaveArgs(o, base))));
 
   // Default theme (F2): a read-only base reads it; saving rejects like any write; open views refetch on the broadcast.
   handle(CH.baseTheme, () => need().baseTheme());

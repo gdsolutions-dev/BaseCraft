@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickedText, pickerDay, showsDatePicker } from './date-picker';
+import { datePickerSetting, pickedText, pickerDay, showsDatePicker } from './date-picker';
 
 describe('pickerDay', () => {
   it('stored value', () => expect(pickerDay('2026-03-04 14:30:00', 'fr-FR')).toBe('2026-03-04'));
@@ -11,6 +11,14 @@ describe('pickedText', () => {
   it('keeps the time part', () => expect(pickedText('2026-03-05', '2026-03-04 14:30:00', 'fr-FR')).toBe('2026-03-05 14:30:00'));
   it('date only', () => expect(pickedText('2026-03-05', '2026-03-04 00:00:00', 'fr-FR')).toBe('2026-03-05'));
   it('empty field', () => expect(pickedText('2026-03-05', null, 'fr-FR')).toBe('2026-03-05'));
+});
+describe('datePickerSetting', () => {
+  it('the own setting of the control wins, else that of the field', () => {
+    expect(datePickerSetting(undefined, { showDatePicker: 'never' })).toBe('never');
+    expect(datePickerSetting('forDates', { showDatePicker: 'never' })).toBe('forDates');
+    expect(datePickerSetting('never', {})).toBe('never');
+    expect(datePickerSetting(undefined, {})).toBeUndefined();
+  });
 });
 describe('showsDatePicker', () => {
   const ok = { type: 'dateTime', setting: 'forDates', disabled: false, readOnly: false, other: false, focused: true } as const;

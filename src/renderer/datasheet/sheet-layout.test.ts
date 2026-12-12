@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidthPx, layoutSavable, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
+import { columnWidthPx, layoutSavable, linkLook, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
 
 describe('sheet-layout', () => {
   it('storedPx: integer twips > 0 to px, else undefined', () => {
@@ -34,5 +34,11 @@ describe('sheet-layout', () => {
     expect(layoutSavable({ ...ok, passThrough: true })).toBe(false);
     expect(layoutSavable({ ...ok, readOnly: true })).toBe(false);
     expect(layoutSavable({ ...ok, runtime: true })).toBe(false);
+  });
+});
+
+describe('linkLook (recette C2: closing a filtered or sorted Access link asks nothing)', () => {
+  it('leaves out the sort and the filter, keeps the look', () => {
+    expect(linkLook({ orderBy: '[T].[a]', orderByOnLoad: false, filter: [{ field: 'a', criteria: '1' }], filterText: 'x', filterOnLoad: true, frozen: ['a'], rowHeight: 30 })).toEqual({ frozen: ['a'], rowHeight: 30 });
   });
 });

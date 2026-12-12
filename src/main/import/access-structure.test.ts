@@ -26,6 +26,15 @@ describe('withStructure', () => {
     expect(lines).toEqual([]);
   });
 
+  it('ShowDatePicker 0 is Never on a Date/Time field; 1 and absent are the default', () => {
+    const d: TableDesign = { name: 'T', fields: [fd('D', { type: 'dateTime' }), fd('N', { type: 'number', numberSize: 'integer' })] };
+    const run = (D: number | undefined) => withStructure(d, table({ name: 'T', fields: [field({ name: 'D', props: D === undefined ? {} : { ShowDatePicker: D } }), field({ name: 'N', props: { ShowDatePicker: 0 } })] })).design.fields;
+    expect(run(0)[0].props.showDatePicker).toBe('never');
+    expect(run(1)[0].props.showDatePicker).toBeUndefined();
+    expect(run(undefined)[0].props.showDatePicker).toBeUndefined();
+    expect(run(0)[1].props.showDatePicker).toBeUndefined();   // only a Date/Time field has it
+  });
+
   it('empty strings are absent properties; DecimalPlaces 255 is auto, TextFormat 1 is rich', () => {
     const d: TableDesign = { name: 'T', fields: [fd('Q', { type: 'number', numberSize: 'integer' }), fd('M', { type: 'longText' })] };
     const { design } = withStructure(d, table({ name: 'T', fields: [

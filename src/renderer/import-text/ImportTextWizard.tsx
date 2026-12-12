@@ -258,7 +258,7 @@ export function ImportTextWizard({ source = 'text', tables: all, queries, pendin
     try {
       const r = excel ? await api.importExcel.link(loaded, xl!.sheet, spec.hasHeader, spec.fields, table, columns) : await api.importText.link(loaded, spec, table, columns);
       if (r.ok) { setLinked(table); onImported({ table }); }
-      else { setStep('finish'); setError(t(r.reason === 'nameExists' ? 'dialog.op.nameExists' : 'dialog.error.unknown')); } // the other reasons are for Access and server links
+      else { setStep('finish'); setError(t(r.reason === 'nameExists' ? 'dialog.op.nameExists' : 'dialog.error.unknown', { detail: r.reason })); } // the other reasons are for Access and server links
     } catch (e) {
       if (bcErrorCode(e) === 'fileTooLarge') setError(t('importText.error.linkTooLarge')); else void showError(e);
     } finally {

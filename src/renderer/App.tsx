@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { isServerKind, type AppInfo, type ObjectSummary, type SessionState, type TableSummary, type ExportAccdbResult } from '../shared/api';
+import { createNavSaver } from './shell/nav-save';
 import { ExportReportDialog } from './shell/ExportReportDialog';
 import { sameName } from '../shared/field-types';
 import { formulaLang } from '../shared/i18n';
@@ -366,15 +367,25 @@ function Shell() {
     })().catch((e) => { if (stillCurrent()) void showError(e); });
   }, [session, dispatch, modal, showError]);
 
+  /** The pane options as last read from, or saved to, the base: the save is a merge of what changed since (main side), so another workstation's groups stay. */
+  const showErrorRef = useRef(showError);
+  showErrorRef.current = showError;
+  const navSaver = useRef<ReturnType<typeof createNavSaver> | null>(null);
+  navSaver.current ??= createNavSaver({
+    save: (mine, base) => api.base.saveNavOptions(mine, base), get: () => live.current.navOptions,
+    set: (o) => { live.current.navOptions = o; setNavOptions(o); }, error: (e) => void showErrorRef.current(e),
+  });
+  const loadedNav = useCallback((o: NavOptions) => navSaver.current!.load(o), []);
   const tablesKey = session ? `${session.path}|${session.readOnly}|${!!session.needsRecovery}` : '';
   useEffect(() => {
-    if (tablesKey) { void refreshTables(); void refreshObjects(); void api.base.navOptions().then(setNavOptions, () => setNavOptions(DEFAULT_NAV_OPTIONS)); }
-    else { setTables([]); setObjects([]); setNavOptions(DEFAULT_NAV_OPTIONS); }
-  }, [tablesKey, refreshTables, refreshObjects]);
+    navSaver.current!.reset();   // a save still in flight belongs to the base left
+    if (tablesKey) { void refreshTables(); void refreshObjects(); void navSaver.current!.read(api.base.navOptions(), DEFAULT_NAV_OPTIONS); }
+    else { setTables([]); setObjects([]); loadedNav(DEFAULT_NAV_OPTIONS); }
+  }, [tablesKey, refreshTables, refreshObjects, loadedNav]);
 
   // a rename or a delete moved the references kept in the base's nav options (main-process navRename / navForget): read them again
   const namesKey = [...tables.map((x) => `table:${x.name}`), ...objects.map((x) => `${x.kind}:${x.name}`)].join('|');
-  useEffect(() => { if (tablesKey) void api.base.navOptions().then(setNavOptions, () => undefined); }, [namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tablesKey) void navSaver.current!.read(api.base.navOptions()); }, [namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { document.title = session ? appTitle || `${session.fileName} – ${t(PRODUCT_TITLE_KEY)}` : t(PRODUCT_TITLE_KEY); }, [session, appTitle, t]);
   const active = state.tabs.find((x) => x.id === state.activeId) ?? null;
@@ -948,7 +959,7 @@ function Shell() {
     const next = { ...live.current.navOptions, ...patch };
     live.current.navOptions = next; // two changes in one tick (a menu's set, then another) merge
     setNavOptions(next);
-    if (!readOnly) void api.base.saveNavOptions(next).catch(showError);
+    if (!readOnly) navSaver.current!.flush();
   };
   /** Navigation Options: the groups of each category (Tables and Related Views reads the definitions), then the dialog; OK keeps a read-only base unchanged. */
   const openNavigationOptions = async () => {

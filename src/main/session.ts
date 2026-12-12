@@ -37,7 +37,7 @@ import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps,
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
 import { capped } from './db/read-cap';
-import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByKey, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
+import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByKey, readRowsAmong, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
   getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, tableNames, usableProps, ViewBrokenError, type TableSummary,
@@ -49,6 +49,7 @@ import { importTables } from './migrate/import';
 import { importAccess } from './import/access-import';
 import { hasAccess, readAccessExport, readExportDesigns, readExportMacros, readExportModules, readExportQueries, runAccessExport } from './import/access-export';
 import { readSavedQueries } from './import/access-saved-queries';
+import { hasCustomNavGroups } from './import/access-nav-groups';
 import { readFileStructure } from './import/access-file-structure';
 import { readDesignBlobs } from './import/access-design-blobs';
 import { readMacroBlobs } from './import/access-macro-blobs';
@@ -88,18 +89,20 @@ import { checkSheetWidth, excelSource, previewExcel, readSheet } from './exchang
 import { sniffEncoding } from './import/text-parse';
 import { buildExcelCache, buildTextCache } from './links/file-link';
 import { remoteExpandCrosstab } from './query/crosstab';
-import { checkQueryDefinition, queryCatalog, describeQuerySource, pageQuerySource, compile, paramValues, resolve, run as runSql, sourceHasValue, tableOfSource, type QueryConn, type QueryCtx } from './query/source';
+import { checkQueryDefinition, queryCatalog, describeQuerySource, pageQuerySource, compile, paramValues, resolve, run as runSql, sourceHasValue, tableOfSource, type QueryConn, type QueryCtx, type RowCursor, tempWrites } from './query/source';
+import { textKeyWrites } from './query/text-keys';
 import { isMixed, LOCAL_SOURCE, QueryBindError, sourcesOf, toSourceInfo, type BoundQuery } from '../shared/query/bind';
 import { attachSources, detachAll, type AttachSpec } from './query/attach';
 import { materializeServers, serverSourcesOf } from './query/materialize';
 import { hasDomainScope, setDomainScope } from './query/scope';
 import { compileAction } from './query/compile';
+import { limitEnd, remaining, startLimit } from './db/deadline';
 import { bindQuery } from '../shared/query/bind';
 import type { Expr } from '../shared/expr/ast';
 import type { SqlOut } from '../shared/expr/sql';
 import type { PassThroughProps } from '../shared/query/ast';
 import { parseQueryDefinition, passThroughOf } from '../shared/query/definition';
-import { loadSnapshot, passThroughServers, PT_TABLE, runNative, snapshotDesign } from './query/pass-through';
+import { cappedTimeout, loadSnapshot, passThroughServers, PT_TABLE, runNative, snapshotDesign } from './query/pass-through';
 import { autoLookup, saveSourceRow } from './query/join-write';
 import { keylessRow } from '../shared/record-source';
 import { actionCount, runAction } from './query/action';
@@ -110,7 +113,7 @@ import { withSource, withTarget } from './db/copy-source';
 import type { CopyListing, CopyNeed, CopyOptions, CopyResult, CopySelection } from '../shared/copy-objects';
 import { isWritable, isZip, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
 import {
-  addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setServerDesign, serverSourceFor, sourceRows,
+  addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setLinkSheet, setServerDesign, serverSourceFor, sourceRows,
   type ExcelLinkProps, type LinkRow, type SourceRow, type TextLinkProps,
 } from './links/store';
 import { CONNECTORS, isServerKind, type ConnectorRegistry } from './connectors/registry';
@@ -207,6 +210,27 @@ setWriteHook((db) => {
   if (tx.lost) throw new Error('bc:transactionLost');
   if (tx.depth > 0) tx.last = Date.now();
 });
+
+/** The look the user gave a link's datasheet (props.sheet) laid over its design: widths in the fields; the layout, once the user saved one,
+ *  replaces the linked file's own in `extra.sheetLayout` (it started from it, so a property never changed is the file's). Names of columns the
+ *  file no longer has are ignored here and gone at the next save. */
+function withLinkSheet(d: TableDesign, link: LinkRow): TableDesign {
+  if (!link.sheet) return d;
+  const { widths, layout } = link.sheet;
+  const fields = d.fields.map((f) => { const k = Object.keys(widths).find((x) => sameName(x, f.name)); return k === undefined ? f : { ...f, props: { ...f.props, columnWidth: widths[k] } }; });
+  if (!layout) return { ...d, fields };
+  const has = (n: string) => d.fields.some((f) => sameName(f.name, n));
+  const only = <T,>(r: Record<string, T> | undefined) => (r ? Object.fromEntries(Object.entries(r).filter(([k]) => has(k))) : undefined);
+  const kept: SheetLayout = { ...layout };
+  for (const k of ['frozen', 'order'] as const) if (layout[k]) kept[k] = layout[k]!.filter(has);
+  for (const k of ['totalFns', 'aligns'] as const) if (layout[k]) (kept as Record<string, unknown>)[k] = only(layout[k] as Record<string, unknown>);
+  if (layout.filter) kept.filter = layout.filter.filter((x) => has(x.field));
+  const clean = Object.fromEntries(Object.entries(kept).filter(([, v]) => !(Array.isArray(v) ? v.length === 0 : v && typeof v === 'object' && Object.keys(v).length === 0))) as SheetLayout;
+  const { sheetLayout: _file, ...extra } = d.extra ?? {};
+  return { ...d, fields, extra: { ...extra, ...(Object.keys(clean).length ? { sheetLayout: clean } : {}) } };
+}
+/** What one export holds: what ends its copies (a stopped or failed export). */
+interface ExportOwn { closers: Array<() => void> }
 
 export class Session {
   private db: DatabaseSync | null = null;
@@ -700,16 +724,22 @@ export class Session {
       const items = [...t.key.map((name) => ({ e: { k: 'id', name, table: b.keyAlias } as Expr })), ...(body.k === 'update' ? body.set.map((x) => ({ e: x.value })) : [])];
       const b2 = bindQuery({ params: b.query.params, body: { k: 'select', distinct: false, items, from: [body.from], ...(body.where ? { where: body.where } : {}), groupBy: [], orderBy: [] } }, ctx.qc.catalog);
       return this.withServers(ctx, b2, async () => {
-        const c = compile(b2, paramValues(b2, params, this.info), this.info);
-        const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params) as unknown as SqlOut[][];
-        return remoteRunAction(ctx, b, params, opts, c.hasRowid ? rows.map((r) => r.slice(1)) : rows);   // an updatable select leads with its row number
-      });
+        const lim = startLimit(remaining(opts), ctx.qc.dbOf(b2.source, false));   // a served call's overall limit: the front-end read ends with it
+        try {
+          const c = compile(b2, paramValues(b2, params, this.info), this.info, undefined, false, remaining(opts) !== undefined && 'each');
+          const rows = runSql(ctx.qc.dbOf(b2.source, false), c.sql, c.params) as unknown as SqlOut[][];
+          return await remoteRunAction(ctx, b, params, opts, c.hasRowid ? rows.map((r) => r.slice(1)) : rows);   // an updatable select leads with its row number
+        } finally { lim.end(); }
+      }, limitEnd(opts));
     }
     if (body.k !== 'insert' || 'values' in body.source) throw new QueryBindError('mixedSources', tableOfSource(b, b.source) ?? b.keyTable ?? '');
     return this.withServers(ctx, b, async () => {
-      const { select } = compileAction(b, paramValues(b, params, this.info), { locale: this.info.locale });
-      return remoteRunAction(ctx, b, params, opts, runSql(ctx.qc.dbOf(b.source, false), select.sql, select.params) as unknown as SqlOut[][]);
-    });
+      const lim = startLimit(remaining(opts), ctx.qc.dbOf(b.source, false));
+      try {
+        const { select } = compileAction(b, paramValues(b, params, this.info), { locale: this.info.locale, ...(remaining(opts) !== undefined && { tick: 'each' as const }) });
+        return await remoteRunAction(ctx, b, params, opts, runSql(ctx.qc.dbOf(b.source, false), select.sql, select.params) as unknown as SqlOut[][]);
+      } finally { lim.end(); }
+    }, limitEnd(opts));
   }
   /** The rows an action query would write in a server table when other sources feed it: counted on the front-end. */
   private async serverCount(ctx: RemoteCtx, ref: QueryRef, b: BoundQuery, params: Record<string, CellInput>): Promise<{ count: number; table: string }> {
@@ -729,9 +759,9 @@ export class Session {
     });
   }
   /** `run` over the front-end after the server tables `b` reads were brought into temp tables (materialize.ts); `run` alone when it reads none. */
-  private async withServers<T>(ctx: RemoteCtx, b: BoundQuery, run: () => T | Promise<T>): Promise<T> {
+  private async withServers<T>(ctx: RemoteCtx, b: BoundQuery, run: () => T | Promise<T>, until?: number): Promise<T> {
     if (!serverSourcesOf(ctx, b).length) return run();
-    const end = await materializeServers(ctx, b, this.conn());
+    const end = await materializeServers(ctx, b, this.conn(), startLimit(until === undefined ? undefined : Math.max(1, until - performance.now())).check, until);   // the pull is under the call's clock
     this.mixServers++;
     try { return await run(); } finally { this.mixServers--; end(); }
   }
@@ -829,10 +859,10 @@ export class Session {
   tableDesign(name: string): TableDesign {
     const link = this.linkOf(name);
     const server = link && this.serverRow(link.sourceId);
-    if (server) return this.remoteTable(link!, server).design; // C4 R6: the cached design, no connection
+    if (server) return withLinkSheet(this.remoteTable(link!, server).design, link!); // C4 R6: the cached design, no connection
     const at = this.where(name);
     const d = this.linkDesign(at);
-    if (at.link) return d;   // a linked table: the values of its multivalued fields are not tables of this base
+    if (at.link) return withLinkSheet(d, at.link);   // a linked table: the values of its multivalued fields are not tables of this base
     const multiColumns = multiColumnsOf(at.db, at.table);   // not stored: the columns the datasheet draws from the tables of values (it has no other way to know)
     return multiColumns.length ? { ...d, extra: { ...d.extra, multiColumns } } : d;
   }
@@ -1528,7 +1558,10 @@ export class Session {
     } finally { if (this.odbcAbort === abort) this.odbcAbort = null; }
   }
   /** C6 R4 for any kind: a server's connector, or an ODBC source's runner. */
-  private native(pt: PassThroughProps, sql: string): Promise<NativeResult> {
+  private native(pt0: PassThroughProps, sql: string, limitMs?: number): Promise<NativeResult> {
+    // a served call: the statement's timeout is the smaller of the sheet's and what is left of the call, never none
+    const own = (pt0.params as { timeout?: number }).timeout ?? 0;
+    const pt = limitMs === undefined ? pt0 : { ...pt0, params: { ...(pt0.params as object), timeout: cappedTimeout(own, limitMs) } };
     return pt.kind === 'odbc' ? this.runOdbc(pt, sql) : runNative(this.remote, pt, sql, this.trusted);
   }
   /** R10: the login dialog's answer: connects with it (true) or the server refuses it (false, forgotten). */
@@ -1581,17 +1614,24 @@ export class Session {
     return { ok: true };
   }
 
+  /** The fields a link has now, or undefined when its file cannot be read (nothing is pruned then). */
+  private fieldNamesOf(table: string): string[] | undefined {
+    try { return this.tableDesign(table).fields.map((f) => f.name); } catch { return undefined; }
+  }
+
   /** Datasheet column widths of a local table; a link's belong to its file. */
   saveColumnWidths(table: string, widths: Record<string, number>): void {
     const server = this.remoteOf(table); // a server link keeps them in bc_links.props.meta (C7 R11)
     if (server) return patchLinkMeta(this.writeDb(), server.link.name, Object.fromEntries(Object.entries(widths).map(([k, w]) => [k, { columnWidth: w }])));
-    this.noLink(table);
+    const link = this.linkOf(table); // any other link keeps them in bc_links.props.sheet of the front-end, never in the linked file
+    if (link) return this.layoutWrite((db) => setLinkSheet(db, link.name, { widths }, this.fieldNamesOf(table)));
     this.layoutWrite((db) => setColumnWidths(db, table, widths));
   }
 
   /** The rest of a local table's datasheet layout (see setSheetLayout). */
   saveSheetLayout(table: string, layout: SheetLayout): void {
-    if (this.linkOf(table)) return; // ponytail: a link keeps its column widths only (saveColumnWidths); the rest of its layout lasts the session
+    const link = this.linkOf(table);
+    if (link) return this.layoutWrite((db) => setLinkSheet(db, link.name, { layout }, this.fieldNamesOf(table))); // in the front-end's bc_links.props.sheet
     if (!this.layoutWrite((db) => setSheetLayout(db, table, layout))) throw new Error('bc:notFound');
   }
 
@@ -2052,6 +2092,10 @@ export class Session {
     const { db, d } = this.sourceTable(ref.name);
     if (req.rowids) {
       if (req.rowids.some((x) => typeof x !== 'number')) throw new Error('bc:invalidArgument');
+      if (req.among) {   // an Add-mode datasheet: its own records, filtered, sorted and paged
+        const { rows, total } = readRowsAmong(db, d, req.rowids as number[], { offset: req.offset, limit: req.limit, filter: req.filter ?? [], ...(req.where !== undefined ? { where: req.where } : {}) }, this.info.locale, req.sort ?? [], req.maxBytes);
+        return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total };
+      }
       const { rows } = readRowsByRowid(db, d, req.rowids as number[], req.maxBytes);
       return { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid), total: rows.length };
     }
@@ -2161,19 +2205,35 @@ export class Session {
    *  start, and counts it, again for every page (1,000,000 records of 200 fields: 200 pages that read as much as 100 passes
    *  over the table, 6 minutes for a text file). Each page is still a statement of its own, nothing stays open between two
    *  pages: a record deleted meanwhile no longer shifts the next page, one added after the last record written comes in its turn.
-   *  ponytail: a query, and a table sorted through an index, still page by offset; a key on the query's own order if a big one is exported. */
-  private exportPager(src: ExportSource, fields: SourceField[] = []): (offset: number, limit: number) => Promise<SourcePage> {
+   *  A query of this base (pageQuerySource, `hold`) after its first page: over one table with a key and no sort of its own, each page is read after the last key of the page
+   *  before it, as a table is (no copy); any other shape of this base's tables, when its result is more than a page and a copy is not too big, is copied once into temporary
+   *  storage on the second page and read from there. Either way no statement stays open and no lock stays on the base between two pages (a colleague's save never waits),
+   *  and a Stop answers at every page. `own` gets what drops a copy (a stopped or failed export). A server, linked-file, mixed-source or pass-through query, and a result
+   *  too big to copy, are read by offset.
+   *  ponytail: a key on the query's own order if a big sorted table is exported. */
+  private exportPager(src: ExportSource, fields: SourceField[], own: ExportOwn): (offset: number, limit: number) => Promise<SourcePage> {
     const { ref, params, sort, filter, where } = src;
     const att = ref.kind === 'table' && !this.remoteOf(ref.name) ? fields.flatMap((f, i) => (f.type === 'attachment' ? [i] : [])) : [];
     let next = -1, last = NaN; // the offset that follows the page just read, and its last rowid: -1 when the next page cannot be read by key
+    const hold: RowCursor = { close: () => {} };
+    let held = -1; // the offset the open statement of a query gives next: -1 when it is not open
+    own.closers.push(() => hold.close());
     return async (offset, limit) => {
       const keyed = ref.kind === 'table' && offset > 0 && offset === next;
-      let p: SourcePage;
-      if (keyed) {
-        const { db, d } = this.sourceTable(ref.name);
-        const { rows } = readRows(db, d, { offset: 0, limit, after: last, ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) }, this.info.locale, []);
-        p = { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid as number), total: -1 };
-      } else p = await this.pageSource(ref, { offset, limit, ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) });
+      let p: SourcePage | undefined;
+      if (hold.read && offset > 0 && offset === held) p = this.settled(() => hold.read!(limit));
+      if (p === undefined) {
+        if (keyed) {
+          const { db, d } = this.sourceTable(ref.name);
+          const { rows } = readRows(db, d, { offset: 0, limit, after: last, ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) }, this.info.locale, []);
+          p = { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid as number), total: -1 };
+        } else {
+          hold.close();
+          const req = { offset, limit, ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) };
+          p = (offset === 0 && limit > 0 && ref.kind !== 'table' && await this.streamQuery(ref, req, hold)) || await this.pageSource(ref, req);
+        }
+      }
+      held = hold.read ? offset + p.rows.length : -1;   // a page read by the export's own cursor: the next one is read from it too
       if (limit > 0) {
         const id = p.rowids[p.rowids.length - 1];
         const byKey = ref.kind === 'table' && !sort?.length && typeof id === 'number' && Number.isFinite(id) && !this.remoteOf(ref.name) && !this.noRowidLink(ref.name);
@@ -2185,10 +2245,18 @@ export class Session {
       return { ...p, rows: p.rows.map((row, r) => row.map((v, i) => (att.includes(i) && typeof p.rowids[r] === 'number' ? attachmentNames(db, d, d.fields.find((x) => x.name === fields[i]!.name)!, p.rowids[r] as number) : v))) };
     };
   }
+  /** The first page of a query of this base, its statement kept open in `hold` (an export, exportPager); false for a pass-through, a server's query. */
+  private async streamQuery(ref: QueryRef | { kind: 'sql'; sql: string }, req: SourcePageRequest, hold: RowCursor): Promise<SourcePage | false> {
+    if (this.passThrough(ref as RecordSourceRef)) return false;
+    const ctx = this.remoteCtx();
+    const b = resolve(ctx.qc, ref as QueryRef);
+    if (ctx.qc.remote!(b.source)) return false;
+    return this.withServers(ctx, b, () => this.settled(() => pageQuerySource(ctx.qc, ref as QueryRef, req, this.queryCtx(), b, hold)));
+  }
   /** The fields an export writes and its pager: all of the source's, or (web, `src.columns`) only the named ones. */
-  private async exportParts(src: ExportSource): Promise<{ fields: SourceField[]; page: (offset: number, limit: number) => Promise<SourcePage> }> {
+  private async exportParts(src: ExportSource, own: ExportOwn): Promise<{ fields: SourceField[]; page: (offset: number, limit: number) => Promise<SourcePage> }> {
     const { fields } = await this.describeSource(src.ref, src.params);
-    const page = this.exportPager(src, fields);
+    const page = this.exportPager(src, fields, own);
     if (!src.columns) return { fields, page };
     const keep = new Set(src.columns.map(foldName));
     const idx = fields.flatMap((f, i) => (keep.has(foldName(f.name)) ? [i] : []));
@@ -2198,8 +2266,8 @@ export class Session {
    *  process got from a save dialog. Reads only: allowed on a read-only base. Throws bc:writeFailed; the old file is kept. */
   async exportText(src: ExportSource, spec: ExportTextSpec, path: string, texts: { yes: string; no: string; neutralise?: boolean; keepNumbers?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    return this.consistent(async () => {
-      const { fields, page } = await this.exportParts(src);
+    return this.consistent(async (own) => {
+      const { fields, page } = await this.exportParts(src, own);
       return writeTextExport({ fields, spec, path, tick, texts: { ...texts, info: this.info }, page });
     });
   }
@@ -2207,16 +2275,18 @@ export class Session {
    *  that exports is blocked, so alone on its data the file is one exact state. The stamp (this connection's writes, other connections' commits: PRAGMA data_version,
    *  the linked files' versions) is taken before the first page and after the last: moved, somebody wrote meanwhile, and the result says so (warnings.changed) instead of
    *  pretending. No automatic retry. A failure or a refusal ends as it is. */
-  private async consistent<T extends { ok: boolean; warnings?: ExportWarnings }>(run: () => Promise<T>): Promise<T> {
+  private async consistent<T extends { ok: boolean; warnings?: ExportWarnings }>(run: (own: ExportOwn) => Promise<T>): Promise<T> {
     const before = this.exportStamp();
-    const r = await run();
+    const own: ExportOwn = { closers: [] };
+    let r: T;
+    try { r = await run(own); } finally { own.closers.forEach((close) => close()); }
     if (r.ok && r.warnings && !this.sameStamp(before, this.exportStamp())) r.warnings.changed = true;
     return r;
   }
   /** The front-end's data_version, this connection's writes, and the data_version of each linked source already open: a source the export opens itself (its first
    *  use in the session) moves no stamp, only a commit of somebody else does. */
   private exportStamp(): { local: string; links: Map<string, number> } {
-    return { local: `${(this.conn().prepare('PRAGMA data_version').get() as { data_version: number }).data_version}|${(this.conn().prepare('SELECT total_changes() AS c').get() as { c: number }).c}`, links: this.links.versionsById() };
+    return { local: `${(this.conn().prepare('PRAGMA data_version').get() as { data_version: number }).data_version}|${(this.conn().prepare('SELECT total_changes() AS c').get() as { c: number }).c - tempWrites(this.conn()) - textKeyWrites(this.conn())}`, links: this.links.versionsById() };
   }
   private sameStamp(a: { local: string; links: Map<string, number> }, b: { local: string; links: Map<string, number> }): boolean {
     if (a.local !== b.local) return false;
@@ -2224,12 +2294,12 @@ export class Session {
     return true;
   }
   /** The rows an export of `src` holds (the main process refuses an Excel export above the sheet limit before asking where). */
-  async exportRowCount(src: ExportSource): Promise<number> { return (await this.exportPager(src)(0, 0)).total; }
+  async exportRowCount(src: ExportSource): Promise<number> { return (await this.exportPager(src, [], { closers: [] })(0, 0)).total; }
   /** As exportText, to an .xlsx workbook with one sheet named `sheet`: typed cells, never formulas. A source above the Excel row
    *  limit resolves { ok: false, reason: 'tooManyRows' } and writes nothing. */
   async exportExcel(src: ExportSource, path: string, sheet: string, tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    return this.consistent(async () => {
-      const { fields, page } = await this.exportParts(src);
+    return this.consistent(async (own) => {
+      const { fields, page } = await this.exportParts(src, own);
       return writeExcelExport({ fields, path, sheet, tick, info: this.info, page });
     });
   }
@@ -2237,8 +2307,8 @@ export class Session {
    *  HTML table (F1, F5). */
   async exportMarkup(src: ExportSource, format: 'xml' | 'html' | 'rtf' | 'dbf', name: string, path: string, texts: { yes: string; no: string; neutralise?: boolean },
     tick?: (done: number, total: number) => Promise<void>): Promise<ExportResult> {
-    return this.consistent(async () => {
-      const { fields, page } = await this.exportParts(src);
+    return this.consistent(async (own) => {
+      const { fields, page } = await this.exportParts(src, own);
       if (format === 'rtf') return writeRtfExport({ name, fields, path, tick, texts: { ...texts, info: this.info }, page });
       if (format === 'dbf') return writeDbfExport({ fields, path, tick, page });
       return writeMarkupExport({ format, name, fields, path, tick, texts: { ...texts, info: this.info }, page });
@@ -2247,7 +2317,8 @@ export class Session {
   /** Export › ODBC Database: the source written as a new table on a PostgreSQL or SQL Server server (reads this base only; the server's
    *  transaction rolls back on a failure or a Cancel, which `tick` signals by throwing bc:exportCancelled). */
   async exportToServer(src: ExportSource, req: ServerExportRequest, tick: (done: number, total: number) => Promise<void>): Promise<ServerExportResult> {
-    const { fields, page } = await this.exportParts(src);
+    const own: ExportOwn = { closers: [] };
+    const { fields, page } = await this.exportParts(src, own);
     const { connector, p } = this.connectorOf(req.kind, req.params);
     try {
       return await this.remote.once(req.kind, { ...(p as object), timeout: 0 }, true, (c, caps) => runServerExport({
@@ -2255,7 +2326,7 @@ export class Session {
     } catch (e) {
       if (isLost(e)) throw new Error(`bc:linkUnavailable|cannotConnect|${connector.label(p)}`, { cause: e });
       throw e;
-    }
+    } finally { own.closers.forEach((close) => close()); }
   }
   /** F4: the saved exports (reads), saved and deleted by name (a read-only base: ReadOnlyError). */
   savedExports(): Record<string, SavedExport> { return loadSavedExports(this.conn()); }
@@ -2282,7 +2353,7 @@ export class Session {
   setSortOrder(id: SortOrderId): void { setPendingSortOrder(this.writeDb(), id); }
   /** Navigation Pane options: read-only allowed. */
   navOptions(): NavOptions { return navOptions(this.conn()); }
-  saveNavOptions(o: NavOptions): void { this.layoutWrite((db) => saveNavOptions(db, o)); }
+  saveNavOptions(o: NavOptions, base?: NavOptions): NavOptions { return this.layoutWrite((db) => saveNavOptions(db, o, base)); }
   /** Default theme of the base (F2): read-only allowed; an invalid stored value reads as the built-in theme. */
   baseTheme(): Theme { return baseTheme(this.conn()); }
   saveBaseTheme(t: Theme): void { saveBaseTheme(this.writeDb(), t); }
@@ -2319,13 +2390,15 @@ export class Session {
     if ((b.targetSource ?? b.source) !== b.source && ctx.qc.remote!(b.targetSource!)) return this.serverCount(ctx, ref, b, params);
     return this.serverRun(ctx, b) ? remoteActionCount(ctx, b, params) : this.withServers(ctx, b, () => actionCount(ctx.qc, ref, params, this.queryCtx(), b));
   }
-  async runAction(ref: QueryRef, params: Record<string, CellInput>, opts: RunActionOptions, tick?: (done: number, total: number) => Promise<void>): Promise<ActionResult> {
+  async runAction(ref: QueryRef, params: Record<string, CellInput>, opts0: RunActionOptions, tick?: (done: number, total: number) => Promise<void>): Promise<ActionResult> {
+    // one clock for the whole call (a served browser's): everything below reads what is left of it
+    const opts = opts0.limitMs !== undefined && opts0.limitUntil === undefined ? { ...opts0, limitUntil: performance.now() + opts0.limitMs } : opts0;
     const q = this.passThrough(ref);
     if (q?.pt.returnsRecords) throw new Error('bc:invalidArgument'); // C6 G1: Yes is read through describeSource/pageSource, never checks content
     this.needContent();
     if (q) {
       // R11: allowed on a read-only front-end too (the file is not written)
-      return { ok: true, count: (await this.native(q.pt, q.sql)).affected };
+      return { ok: true, count: (await this.native(q.pt, q.sql, remaining(opts))).affected };
     }
     // the front-end or the query's source read-only (dbOf, once bound): reason readOnly
     try {
@@ -2333,7 +2406,7 @@ export class Session {
       const b = resolve(ctx.qc, ref, true);
       const at = b.targetSource ?? b.source;
       if (at !== b.source && ctx.qc.remote!(at)) return await this.appendToServer(ctx, b, params, opts);   // rows of other sources into a server table
-      if (!this.serverRun(ctx, b)) return await this.withServers(ctx, b, () => runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date(), ...(tick && { tick }) }, b));
+      if (!this.serverRun(ctx, b)) return await this.withServers(ctx, b, () => runAction(ctx.qc, ref, params, opts, { ...this.queryCtx(), now: () => new Date(), ...(tick && { tick }) }, b), limitEnd(opts));
       this.remoteTick(); // a read-only front-end writes no server table (R9; the web one does); the write sequence moves (PF6)
       return await remoteRunAction(ctx, b, params, opts);
     } catch (e) {
@@ -2509,8 +2582,10 @@ export class Session {
         ...(t.skipped.length ? { skipped: t.skipped } : {}), ...(t.unsupported ? { unsupported: t.unsupported } : {}) })),
       linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)),
       relinkable: accessLinkedTables(r).filter((l) => l.kind === 'access').length,
+      odbcLinked: accessLinkedTables(r).filter((l) => l.kind === 'odbc' && l.odbc.ok).length, // the ones that will really be linked
       warnSize: statSync(path).size > ACCESS_WARN_BYTES,
       canExport: hasAccess(),
+      ...(hasCustomNavGroups(r) ? { navGroups: true } : {}),
     };
   }
 
@@ -2585,12 +2660,23 @@ export class Session {
       }
       // a compiled file (ACCDE, MDE) has no VBA source whoever exports the rest: said once, whichever structure source was chosen
       if (macros && vbaRefused === undefined && structure !== undefined && structure.kind !== 'file' && readVbaStorage(r).refused === 'compiled') vbaRefused = 'compiled';
+      // A no-user ODBC source made by this import is active content not yet enabled: the base is not trusted from the instant it exists (before
+      // the commit) until the content is decided again after the import (ipc decideAfterImport), so no request can connect with it in between.
+      const trustedBefore = this.trusted, odbcBefore = new Set(sourceRows(front).filter((x) => x.kind === ODBC).map((x) => x.id));
+      // only when a no-user source will really be made: other imports keep pass-throughs and remembered logins working meanwhile
+      const holdsTrust = !!relink && accessLinkedTables(r).some((l) => l.kind === 'odbc' && l.odbc.ok && l.odbc.params.user === '');
+      if (holdsTrust) this.trusted = false;
       try {
       return await importAccess({ front, r, jet3, source: basename(path), tables: wanted.map((remote, i) => ({ remote, name: names[i]! })),
         linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)), info: this.info, tick, stopped: () => this.stopAccessImport,
         ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),
         ...(relink ? { relink: { frontEndPath: this.frontEndPath, importedFile: path, open: (p: string) => this.links.accessReader(p).r, catalog: this.qc().catalog } } : {}) });
       } catch (e) { throw e instanceof FileDamaged ? new Error(`bc:linkUnavailable|fileDamaged|${path}`) : e; } // a read of the file that failed outside a table's rows: said as damaged, nothing is imported
+      finally {
+        const added = (() => { try { return sourceRows(front).some((x) => x.kind === ODBC && !odbcBefore.has(x.id) && odbcParams(x).user === ''); } catch { return false; } })();
+        // restored only when nothing was added and nobody changed it meanwhile (an Enable Content clicked during the import stays); else it stays false until the content is decided again
+        if (holdsTrust && !added && this.trusted === false) this.trusted = trustedBefore;
+      }
     } finally {
       this.exportAbort = null;
       // Access may still hold its copy for a moment after being ended: the async rm retries (rmSync does not). Best effort.

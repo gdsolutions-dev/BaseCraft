@@ -11,6 +11,7 @@ import type {
   AccType, BuildPlan, ExportReportLine, PlanAttachment, PlanConnection, PlanField, PlanIndex, PlanLink, PlanLookup, PlanQuery, PlanRelation, PlanTable,
 } from '../../shared/access-write/model';
 import { attachmentName, diskName } from '../../shared/attachments';
+import { accessLink } from '../../shared/hyperlink';
 import { printAccessSql } from '../../shared/query/print';
 import { parseSql } from '../../shared/query/sql-parser';
 import { listRelations, listTables, tableDesign } from '../db/schema';
@@ -88,7 +89,7 @@ function fieldPlan(f: FieldDef, csv: number | undefined): PlanField {
   if (csv !== undefined) out.csv = csv;
   if (type === 'text') out.size = Math.max(1, Math.min(255, Number.isInteger(p.size) ? p.size! : 255));
   if (type === 'decimal') { out.precision = Math.min(28, p.precision ?? 18); out.scale = Math.min(out.precision, p.scale ?? 0); }
-  if (p.type === 'hyperlink' || (p.type === 'longText' && p.accessHyperlink === true)) out.hyperlink = true; // a marked Long Text already holds Access's string (text#address#...): written as it is
+  if (p.type === 'hyperlink' || (p.type === 'longText' && p.accessHyperlink === true)) out.hyperlink = true; // a marked Long Text (read as Hyperlink since 0.9.5, see readTableDesign) goes out as one
   if (p.type === 'longText' && p.textFormat === 'rich') out.richText = true;
   if (p.defaultValue) out.defaultValue = p.defaultValue;
   if (p.validationRule) out.validationRule = p.validationRule;
@@ -98,6 +99,7 @@ function fieldPlan(f: FieldDef, csv: number | undefined): PlanField {
   if (p.format) out.format = accessFormat(p.format);
   if (p.inputMask) out.inputMask = p.inputMask;
   if (typeof p.decimalPlaces === 'number') out.decimalPlaces = p.decimalPlaces;
+  if (p.type === 'dateTime' && p.showDatePicker === 'never') out.showDatePicker = 0;   // DAO ShowDatePicker: 0 Never, 1 For dates (Access's default)
   if (isCalculated(p)) out.calculated = p.calculated;
   if (typeof p.columnWidth === 'number') out.columnWidth = p.columnWidth;
   const l = lookupOf(f);
@@ -154,7 +156,7 @@ function writeRows(db: DatabaseSync, d: TableDesign, fields: PlanField[], key: s
         switch (f.props.type) {
           case 'shortText': case 'longText': case 'hyperlink': {
             let s = String(v);
-            if (f.props.type === 'hyperlink' && s !== '') s = `${s}#${s}#`;
+            if (f.props.type === 'hyperlink') s = accessLink(s);   // the four parts as stored, a plain address as address#address#
             if (s === '') { const m = marks.get(f.name); if (m === undefined) { line[pf.csv!] = ''; break; } s = m; }
             line[pf.csv!] = quote(s);
             break;

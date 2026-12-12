@@ -36,6 +36,14 @@ describe('readRows (brief)', () => {
     for (const v of ['b', 'É', 'e', null, 'a']) await insertRow(db, notes, { Txt: v }, fr);
     expect(col(readRows(db, notes, { offset: 0, limit: 10, sort: { field: 'Txt', dir: 'asc' } }), 0)).toEqual([null, 'a', 'b', 'e', 'É']);
   });
+  it('sorts a Hyperlink field on its display text (text, else address), not on the stored string', async () => {
+    const sites = t('Sites', [f('Site', 'hyperlink')]);
+    createTable(db, sites);
+    for (const v of ['Zed#https://a.org#', 'https://b.org', 'Alpha#https://z.org#', null]) await insertRow(db, sites, { Site: v }, fr);
+    const asc = (dir: 'asc' | 'desc') => col(readRows(db, sites, { offset: 0, limit: 10, sort: { field: 'Site', dir } }), 0);
+    expect(asc('asc')).toEqual([null, 'Alpha#https://z.org#', 'https://b.org', 'Zed#https://a.org#']);
+    expect(asc('desc')).toEqual(['Zed#https://a.org#', 'https://b.org', 'Alpha#https://z.org#', null]);
+  });
   it('sorts Yes/No as Access: Yes first ascending, last descending', async () => {
     const flags = t('Flags', [f('Ok', 'yesNo')]);
     createTable(db, flags);

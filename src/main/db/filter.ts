@@ -23,7 +23,11 @@ export function compileFilter(design: TableDesign, filter: FieldFilter[], locale
     const fd = design.fields.find((x) => sameName(x.name, field)) ?? invalid(`field ${field}`);
     try {
       const e = parseCanonical(criteria, { criteria: true });
-      const bc = (): SqlFragment => compileSql(e, { fields, subject: fd.name, locale });
+      // a Hyperlink field is read as its display text (what the cell shows): the stored string stays out of the criterion
+      const linked = design.fields.filter((x) => x.props.type === 'hyperlink').map((x) => x.name.toLowerCase());
+      const ref = linked.length ? (r: { name: string; table?: string }) => (r.table === undefined && linked.includes(r.name.toLowerCase()) ? { sql: `bc_linktext(${quoteIdent(r.name)})`, params: [], type: 'shortText' as const } : null) : undefined;
+      const bc = (): SqlFragment => compileSql(e, { fields, subject: fd.name, locale, ...(ref ? { ref } : {}) });
+      if (fd.props.type === 'hyperlink') return bc();
       return (opts.native === false ? null : nativeCriterion(fd, e, opts.noIndex?.(fd, e) === true) ?? (opts.textKeys ? keyedEquals(design, fd, e, bc) : null)) ?? bc();
     } catch (e) {
       return refuse(field, e);

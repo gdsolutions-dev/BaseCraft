@@ -30,6 +30,8 @@ export interface CellMenuInput {
   form?: boolean;
   /** The UI language (the month names of Date Filters > All Dates in the Period). */
   lang?: string;
+  /** A Hyperlink field's cell (it holds a value, or can take one): adds Hyperlink > Edit / Open / Copy / Remove. */
+  link?: { hasValue: boolean; edit(): void; open(): void; copy(): void; remove(): void };
   run: {
     clip(c: 'cut' | 'copy' | 'paste'): void; sort(dir: 'asc' | 'desc'): void; clearField(): void;
     pick(k: SelectionFilter): void; typed(k: TypedFilter): void; period?(p: Period): void; part?(p: PeriodPart): void; deleteText(): void; selText(k: TypedFilter, text: string): void;
@@ -77,6 +79,12 @@ export function cellMenuGroups(t: TFunction, o: CellMenuInput): NavMenuItem[][] 
       item('copy', { icon: Copy, run: () => o.run.clip('copy') }),
       item('paste', { icon: ClipboardPaste, enabled: () => o.canEdit && o.canPaste, run: () => o.run.clip('paste') }),
     ],
+    ...(o.link ? [[item('hyperlink', { submenu: [
+      item('hyperlinkEdit', { enabled: () => o.canEdit, run: () => o.link!.edit() }),
+      item('hyperlinkOpen', { enabled: () => o.link!.hasValue, run: () => o.link!.open() }),
+      item('hyperlinkCopy', { enabled: () => o.link!.hasValue, run: () => o.link!.copy() }),
+      item('hyperlinkRemove', { enabled: () => o.canEdit && o.link!.hasValue, run: () => o.link!.remove() }),
+    ] })]] : []),
     ...(o.form ? [[item('insert', { enabled: () => false, submenu: [] }), item('merge', { enabled: () => false, submenu: [] })]] : []),
     [
       item('sortAsc', { icon: ArrowDownAZ, labelKey: L(`sortAsc.${kind}`), run: () => o.run.sort('asc') }),

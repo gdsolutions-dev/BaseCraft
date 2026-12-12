@@ -7,6 +7,7 @@ import type { RiskProbe } from '../db/location-risk';
 import { Session } from '../session';
 import { createTable } from '../db/schema';
 import { defaultExportSpec } from '../../shared/exchange';
+import { exportCell } from '../../shared/export-format';
 import { localeInfo } from '../../shared/locale-format';
 import en from '../../shared/i18n/en.json';
 import { f, t } from '../../shared/test-fixtures';
@@ -141,4 +142,12 @@ it('with the protection on nothing the file holds starts a formula: header names
   expect(fs.readFileSync(out(), 'utf8').replace(/^﻿/, '').split('\r\n').slice(0, 2)).toEqual([`"'=1+1";"Nb";"Quand"`, `"safe;${P}";'${P};'${P}`]);
   await session.exportText({ ref: { kind: 'table', name: 'G' } }, { ...defaultExportSpec(fr), qualifier: '', protectFormulas: true }, out(), on);
   expect(fs.readFileSync(out(), 'utf8').replace(/^﻿/, '').split('\r\n').slice(0, 2)).toEqual([`'=1+1;Nb;Quand`, `safe;'${P};'${P};'${P}`]);
+});
+
+it('a Hyperlink field is written as its stored four parts, its display text when it has no address', () => {
+  const info = localeInfo('fr-FR'), texts = { info, yes: 'Oui', no: 'Non' };
+  const fd = { name: 'Site', type: 'hyperlink', props: {} } as never;
+  expect(exportCell('Home#https://a.org#', fd, texts)).toBe('Home#https://a.org#');
+  expect(exportCell('https://b.org', fd, texts)).toBe('https://b.org');
+  expect(exportCell('##Form X', fd, texts)).toBe('Form X');
 });

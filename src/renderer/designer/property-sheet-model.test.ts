@@ -35,6 +35,16 @@ describe('property sheet model', () => {
     const next = designerReducer(initDesigner(d), { type: 'setProp', targets: [ctlT('Cb')], name: 'Width', value: 3000 } as never);
     expect(JSON.stringify(next.doc)).toContain('Clients_Couleurs');
   });
+  it('Show Date Picker: a text box with no setting of its own shows the setting of its bound field (Never), its own setting wins', () => {
+    const box = (name: string, props: Record<string, unknown>): ControlDef => ({ ...ctl('textBox', name), props });
+    const d: DesignDoc = { ...doc, sections: [{ kind: 'detail', height: 2268, props: {}, controls: [box('A', { ControlSource: 'Date' }), box('B', { ControlSource: 'Date', ShowDatePicker: 'forDates' }), box('C', { ControlSource: '=1+1' })] }] };
+    const row = (n: string, fieldDatePicker?: (f: string) => unknown) => sheetRows(d, 'form', [ctlT(n)], 'format', false, '', fieldDatePicker).find((x) => x.d.name === 'ShowDatePicker')!.value;
+    const never = (f: string) => (f === 'Date' ? 'never' : undefined);
+    expect(row('A', never)).toBe('never');
+    expect(row('A')).toBe('forDates');
+    expect(row('B', never)).toBe('forDates');
+    expect(row('C', never)).toBe('forDates');
+  });
   it('targets of a selection', () => {
     expect(targetsOf({ kind: 'controls', names: ['Nom', 'Ville'] })).toEqual([ctlT('Nom'), ctlT('Ville')]);
     expect(targetsOf({ kind: 'controls', names: ['Nom'], cells: [{ layout: 'L1', row: 0, col: 2 }] })).toEqual(targetsOf({ kind: 'controls', names: ['Nom'] }));

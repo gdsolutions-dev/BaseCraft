@@ -181,6 +181,15 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
   /* E6c: `print` (data-print-record="all"): the print-only block, one detail per record, replaces the body's detail; a record is not cut between two pages */
   html.bc-print-record [data-print-record="all"] .frun-body { display: none !important; }
   html.bc-print-record [data-print-record="all"] .frun-printall { display: block !important; }
+  /* Datasheet view: the grid (a canvas) and its bars give way to the print-only table; each block of columns is a table, the header row repeating on every page */
+  html.bc-print-record [data-print-record="all"] .ds-grid, html.bc-print-record [data-print-record="all"] .ds-error { display: none !important; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block { border-collapse: collapse; table-layout: fixed; font: 13px var(--bc-font); color: #000; break-after: page; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block:last-child { break-after: auto; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block thead { display: table-header-group; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block tr { break-inside: avoid; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block th, html.bc-print-record [data-print-record="all"] .frun-printsheet-block td {
+    border: 1px solid #999; padding: 2px 4px; box-sizing: border-box; overflow-wrap: anywhere; white-space: pre-wrap; text-align: start; font-weight: normal; }
+  html.bc-print-record [data-print-record="all"] .frun-printsheet-block th { background: #e8e8e8; font-weight: bold; }
   html.bc-print-record [data-print-record="all"] .frun-print-row { display: block !important; break-inside: avoid; }
 }
 /* Multiple values: the open list of check boxes (a combo box) and the list box on a multivalued field */

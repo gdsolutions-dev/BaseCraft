@@ -10,6 +10,11 @@ export type ReportCode =
   | 'tableImported'        // carried      object: table, n: rows
   | 'structureExact'      // carried      object: table — keys, indexes and field properties read from the export
   | 'relationCreated'      // carried      object: relation name
+  | 'navGroupsShown'       // approximated n: groups and shortcuts whose Access flags are not the plain ones: they may have been hidden in Access and are shown here
+  | 'navGroupsLeftOut'     // ignored      n: categories, groups, shortcuts or rows of the Navigation Pane left out because a limit was reached
+  | 'navGroupsNotSaved'    // ignored      the Navigation Pane's groups could not be saved: the pane stays as it was
+  | 'navGroupsUnread'      // ignored      the Navigation Pane's tables could not be read in full (damaged file)
+  | 'navGroupsImported'    // carried      object: categories, part: groups (both as text), n: shortcuts carried, todo: shortcuts dropped (their object was not imported) — the Navigation Pane's custom groups
   | 'dataMacrosImported'   // carried      object: table, n: how many macros (events and named) — the table's data macros
   | 'dataMacrosNotImported' // ignored     object: table, reason: what the designer's checks refused — the table's data macros stay out
   | 'dataMacroActionLeft'  // ignored      object: table, part: the action (SendEmail) that became a comment
@@ -29,7 +34,6 @@ export type ReportCode =
   | 'systemUnread'         // ignored      object: system table (MSysQueries, MSysAccessStorage...) a damaged page kept from being read: its queries, forms, reports, macros, code, themes or links may be missing
   | 'valuesLost'           // ignored      object: table, part: field, n: values that did not fit and became empty
   | 'fractionsDropped'     // approximated object: table, part: field, n: values whose fraction of a second (Date/Time Extended) was dropped
-  | 'hyperlinkKept'        // carried      object: table, part: Hyperlink field, imported as Long Text holding Access's whole string (text#address#subaddress#tip); links come in a later version
   | 'currencyRounded'      // approximated object: table, part: Currency field, n: values whose last decimals the storage (a number of 64 bits) does not keep (beyond 15 significant digits)
   | 'filesImported'        // carried      object: table, part: Attachment field, n: files
   | 'fileTooLarge'         // ignored      object: table, part: "field: file name", n: its size in MB (BaseCraft keeps files up to 25 MB)
@@ -42,8 +46,10 @@ export type ReportCode =
   | 'valuesUnattached'     // ignored      object: table, part: multivalued field, n: values of the hidden table that no record could take (no record uses them, or two records claim the same ones)
   | 'valuesWithoutKey'     // ignored      object: table, part: multivalued field, n: values of records that have no key value, which could not be attached to them
   | 'tableUnsupported'     // ignored      object: table, reason: a DesignErrorCode
-  | 'tableLinked'          // ignored      object: a linked table of the Access file, reason (absent without relink): 'otherSource' | 'fileMissing' | 'notInFile' | 'cannotOpen' | 'sameFile'
+  | 'tableLinked'          // ignored      object: a linked table of the Access file, reason (absent without relink): 'otherSource' | 'fileMissing' | 'notInFile' | 'cannotOpen' | 'sameFile' | 'odbcInvalid' | 'odbcUnsafe'
   | 'tableRelinked'        // carried      object: the link's name here, part: the back-end file's name
+  | 'tableOdbcLinked'      // carried      object: the ODBC link's name here, part: its source (DSN, or driver / server / database; never a secret), reason: 'password' when the file's string held one (left out)
+  | 'odbcLinksNote'        // carried      without object: ODBC links were made, nothing was contacted, the first use asks for the login
   | 'backEndMigrated'     // carried      object: the back-end file's name, n: tables copied into this base
   | 'dataFileSplit'       // carried      object: the BaseCraft data file the migrated data went to (Split Database)
   | 'splitSkipped'        // ignored      the documents could not be closed: the data stays in this base, Split Database does it later
@@ -101,10 +107,10 @@ export type ReportCode =
   | 'tablesOnly';         // ignored      one line per import without queries: queries, forms, reports, macros and modules
 
 export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
-  tableImported: 'carried', tableRelinked: 'carried', backEndMigrated: 'carried', dataFileSplit: 'carried', splitRefused: 'ignored', splitSkipped: 'ignored', relationCreated: 'carried', structureExact: 'carried', dataMacrosImported: 'carried', dataMacrosNotImported: 'ignored', dataMacroActionLeft: 'ignored',
+  tableImported: 'carried', tableRelinked: 'carried', tableOdbcLinked: 'carried', odbcLinksNote: 'carried', backEndMigrated: 'carried', dataFileSplit: 'carried', splitRefused: 'ignored', splitSkipped: 'ignored', relationCreated: 'carried', navGroupsImported: 'carried', navGroupsLeftOut: 'ignored', navGroupsShown: 'approximated', navGroupsNotSaved: 'ignored', navGroupsUnread: 'ignored', structureExact: 'carried', dataMacrosImported: 'carried', dataMacrosNotImported: 'ignored', dataMacroActionLeft: 'ignored',
   keyApproximated: 'approximated', propertyDropped: 'ignored', indexDropped: 'ignored',
   keyAssumed: 'approximated', keyNotRead: 'approximated', relationNotEnforced: 'approximated', valuesRewritten: 'approximated', structureNotRead: 'approximated',
-  propertyRelaxed: 'approximated', fieldSkipped: 'ignored', rowsUnread: 'ignored', fieldUnread: 'ignored', relationsUnread: 'ignored', systemUnread: 'ignored', valuesLost: 'ignored', fractionsDropped: 'approximated', currencyRounded: 'approximated', hyperlinkKept: 'carried', filesImported: 'carried', fieldToAttachment: 'approximated', oleKept: 'approximated', fileTooLarge: 'ignored', fileDamaged: 'ignored', fieldToTable: 'approximated', keyAdded: 'approximated', valuesWithoutKey: 'ignored', valuesLeftOut: 'ignored', valuesUnattached: 'ignored', tableUnsupported: 'ignored', tableLinked: 'ignored',
+  propertyRelaxed: 'approximated', fieldSkipped: 'ignored', rowsUnread: 'ignored', fieldUnread: 'ignored', relationsUnread: 'ignored', systemUnread: 'ignored', valuesLost: 'ignored', fractionsDropped: 'approximated', currencyRounded: 'approximated', filesImported: 'carried', fieldToAttachment: 'approximated', oleKept: 'approximated', fileTooLarge: 'ignored', fileDamaged: 'ignored', fieldToTable: 'approximated', keyAdded: 'approximated', valuesWithoutKey: 'ignored', valuesLeftOut: 'ignored', valuesUnattached: 'ignored', tableUnsupported: 'ignored', tableLinked: 'ignored',
   relationIgnored: 'ignored', tablesOnly: 'ignored',
   queryImported: 'carried', queryKeptAsText: 'approximated', querySourceMissing: 'approximated', queryUsesMulti: 'approximated', queryPassThrough: 'approximated',
   querySkipped: 'ignored', formsOnly: 'ignored',
@@ -131,8 +137,9 @@ export interface BackEndPlan { mode: 'migrate' | 'link' | 'none'; located?: Reco
 /** `name`: the local name offered (the Access name, numbered when in use); `remote`: the Access name. */
 export interface AccessImportInfo {
   tables: { name: string; remote: string; taken: false; skipped?: string[]; unsupported?: string }[];
-  linked: string[]; relinkable: number /* the linked tables that point to an Access file */; warnSize: boolean;
+  linked: string[]; relinkable: number /* the linked tables that point to an Access file */; odbcLinked?: number /* the linked tables that point to an ODBC source */; warnSize: boolean;
   backEnds?: AccessBackEnd[]; // the Access files those tables point to, added by the data process's host (absent from the session's own answer)
+  navGroups?: boolean; // the file holds custom Navigation Pane categories: they come with a whole-file import only
   canExport: boolean; // this PC can run the export (Microsoft Access on Windows)
 }
 /** Where the exact structure comes from: none (the file alone), Access (the session runs the export), or an export folder `pickExport` gave. */
@@ -152,7 +159,7 @@ export const lineKey = ({ code, object, part, reason }: ReportLine): string =>
   code === 'structureNotRead' && object !== undefined ? 'structureNotReadTable' : code === 'propertyDropped' && part === undefined ? 'propertyDroppedTable' : code === 'indexDropped' && part === undefined ? 'indexDroppedTable'
     : code === 'queryImported' && part !== undefined ? 'queryImportedAs' : code === 'formImported' && part !== undefined ? 'formImportedAs' : code === 'reportImported' && part !== undefined ? 'reportImportedAs' : code === 'macroImported' && part !== undefined ? 'macroImportedAs' : code === 'moduleConverted' && part !== undefined ? 'moduleConvertedAs'
     : reason === 'embedded' && /^macro(ElseLost|NotConverted|ActionComment|ConditionKept|ArgumentDropped)$/.test(code) ? `${code}In`
-    : code === 'designEventDropped' ? `designEventDropped_${reason}` : code === 'tableLinked' && reason !== undefined ? `tableLinked_${reason}` : code === 'designSourceMissing' && part === undefined ? 'designSourceNotRead' : code === 'queryPassThrough' && part === undefined ? 'queryPassThroughPlain' : code;
+    : code === 'designEventDropped' ? `designEventDropped_${reason}` : code === 'tableOdbcLinked' && reason === 'password' ? 'tableOdbcLinked_password' : code === 'tableLinked' && reason !== undefined ? `tableLinked_${reason}` : code === 'designSourceMissing' && part === undefined ? 'designSourceNotRead' : code === 'queryPassThrough' && part === undefined ? 'queryPassThroughPlain' : code;
 
 // A reason is a code: shown as the text the Relationships window or the table designer already has, or as this report's own
 const OWN_REASONS = ['tableNotImported', 'violations', 'required', 'allowZeroLength', 'unique', 'defaultValue', 'validationRule', 'inputMask', 'lookup', 'calculated',

@@ -135,6 +135,20 @@ describe('ODBC import in the session (C4)', () => {
     expect(s.listTables().map((x) => x.name).sort()).toEqual(['Notes', 'Notes1', 'Pays']);
     expect((await s.page('Pays', { offset: 0, limit: 10 })).rows).toHaveLength(2);
   });
+  it('a date before the year 100 keeps its row with the date empty, and the result counts and names it (audit M22, M24)', async () => {
+    const dates: OdbcRunner = { ...runner, read: async () => ({ columns: [{ name: 'k', kind: 'int', size: 10 }, { name: 'd', kind: 'date', size: 23 }],
+      rows: [['1', '2020-01-02 00:00:00'], ['2', '0001-01-01 00:00:00'], ['3', '0099-12-31 00:00:00'], ['4', '0100-01-01 00:00:00']] }) };
+    const r = await s.importOdbcTables(req, ['Pays'], texts, 'x.ps1', undefined, dates);
+    expect(r).toMatchObject({ ok: true, tables: [{ name: 'Pays', rows: 4, read: 4, refused: 0, changed: 2, errors: 2, errorTable: 'Pays_ErreursImportation' }] });
+    expect((await s.page('Pays', { offset: 0, limit: 10 })).rows.map((x) => x.values[1])).toEqual(['2020-01-02 00:00:00', null, null, '0100-01-01 00:00:00']);
+    expect((await s.page('Pays_ErreursImportation', { offset: 0, limit: 10 })).rows.map((x) => [x.values[1], x.values[2]])).toEqual([['d', 2], ['d', 3]]);
+  });
+  it('a link keeps the row of such a date too, the date empty, and says how many values were left empty', async () => {
+    const dates: OdbcRunner = { ...runner, read: async () => ({ columns: [{ name: 'k', kind: 'int', size: 10 }, { name: 'd', kind: 'date', size: 23 }], rows: [['1', '0001-01-01 00:00:00'], ['2', '2020-01-02 00:00:00']] }) };
+    const r = await s.linkOdbcTables({ dsn: '', connection: 'Driver=x', user: '', password: '' }, ['Pays'], 'x.ps1', dates);
+    expect(r).toMatchObject({ ok: true, notes: [{ name: 'Pays', rows: 2, read: 2, changed: 1 }] });
+    expect((await s.page('Pays', { offset: 0, limit: 10 })).rows.map((x) => x.values[1])).toEqual([null, '2020-01-02 00:00:00']);
+  });
   it('a name the source no longer offers creates nothing', async () => {
     expect(await s.importOdbcTables(req, ['Pays', 'Absente'], texts, 'x.ps1', undefined, runner)).toEqual({ ok: false, reason: 'missingTables', names: ['Absente'] });
     expect(s.listTables().map((x) => x.name)).toEqual(['Notes']);

@@ -34,6 +34,8 @@ export interface FieldProps {
    *  every write; `type` is its result type. A plain optional key: an older version keeps it and shows an ordinary column. */
   calculated?: string
   format?: string; inputMask?: string; lookup?: LookupProps
+  /** Date/Time: Show Date Picker (Access): the calendar button in the datasheet and in the controls bound to the field; absent: For dates. */
+  showDatePicker?: 'forDates' | 'never'
   columnWidth?: number // datasheet column width in twips (0: hidden), saved by the layout question (not a design property)
   [unknownKey: string]: unknown // clés inconnues conservées (compatibilité mineure)
 }
@@ -58,7 +60,7 @@ type KnownKeys<T> = T extends unknown ? keyof { [K in keyof T as string extends 
 export const FIELD_PROP_KEYS: Record<KnownKeys<FieldProps>, true> = {
   type: true, size: true, numberSize: true, precision: true, scale: true, decimalPlaces: true, caption: true, description: true, required: true,
   allowZeroLength: true, textFormat: true, indexed: true, primaryKey: true, defaultValue: true, validationRule: true, validationText: true,
-  calculated: true, format: true, inputMask: true, lookup: true, columnWidth: true,
+  calculated: true, format: true, inputMask: true, lookup: true, columnWidth: true, showDatePicker: true,
 }
 export const LOOKUP_PROP_KEYS: Record<KnownKeys<LookupProps>, true> = {
   kind: true, limitToList: true, displayControl: true, boundColumn: true, columnCount: true, columnHeads: true, columnWidths: true, listRows: true,
@@ -194,7 +196,7 @@ export function accessColumns(l: TableLookup, names: string[]): TableLookup | un
   return { ...rest, ...columnsOver(Math.max(bound, ...shown) + 1, bound, shown) }
 }
 
-const TYPE_SPECIFIC =['size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'allowZeroLength', 'textFormat', 'format', 'inputMask'] as const
+const TYPE_SPECIFIC =['size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'allowZeroLength', 'textFormat', 'format', 'inputMask', 'showDatePicker'] as const
 
 export function defaultProps(type: FieldType): FieldProps {
   const base: FieldProps = { type, required: false, indexed: 'no', primaryKey: false }

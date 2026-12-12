@@ -230,6 +230,8 @@ function read(r: MDBReader): VbaStorage {
   // An ACCDE or MDE (read from a real one): no `dir` stream, compiled `__SRP_n` streams in its place, and the project reads as locked.
   // A password-protected project keeps its `dir`, so it is told first.
   if (storage.bytes(code, 'dir') === null && storage.bytes(code, '__SRP_0') !== null) return unread('compiled');
+  // An ACCDE made from a base without any VBA (read from a real one): no `dir`, and the project names no module: there is no code to miss.
+  if (storage.bytes(code, 'dir') === null && info.standalone.size === 0 && info.documents.size === 0) return NONE;
   if (isVbaProjectLocked(info.fields)) return unread('vbaProtected');
 
   const dirBytes = storage.bytes(code, 'dir');

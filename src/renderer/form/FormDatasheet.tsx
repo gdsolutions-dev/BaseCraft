@@ -12,7 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { useTranslation } from 'react-i18next';
 import type { ControlDef } from '../../shared/design/model';
 import { bool, truthy } from '../../shared/expr/library';
-import { editText, measureIn, toCell, truncateNumber, type LookupCell } from '../datasheet/datasheet-cells';
+import { drawLinkUnderline, editText, isLinkCell, measureIn, toCell, truncateNumber, type LinkCell, type LookupCell } from '../datasheet/datasheet-cells';
+import { linkText } from '../../shared/hyperlink';
+import { editBoundLink, openLinkValue } from './open-link';
 import { installEditorCommitFix } from '../datasheet/glide-keyboard';
 import {
   cellEditorOpen, cellSelection, flushCellEditor, focusClickedGrid, HEADER_HEIGHT, HEADER_ICONS, headerDecor, LOADING, ROW_HEIGHT, pageTarget, rowOf, RowPencil, scrollGridToRow, useColumnWidths,
@@ -26,7 +28,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { AttachmentsDialog, type AttachmentTarget } from '../datasheet/AttachmentsDialog';
 import { dateEditor } from '../datasheet/DateEditor';
 import { maskedEditor } from '../datasheet/MaskedEditor';
-import { isTimeFormat } from './date-picker';
+import { datePickerSetting, isTimeFormat } from './date-picker';
 import { lookupEditor } from '../datasheet/LookupEditor';
 import { NavigationBar } from '../datasheet/NavigationBar';
 import '../datasheet/datasheet.css';
@@ -39,6 +41,7 @@ import { controlEnabled, prop } from './run-model';
 import type { SingleFormProps } from './SingleFormView';
 import type { SheetColumn } from './views';
 import { focusLater } from './gesture';
+import { SHEET_PAGE_WIDTH, sheetBlocks } from './print-record';
 
 installEditorCommitFix();
 
@@ -82,6 +85,8 @@ export function FormDatasheet(p: FormDatasheetProps) {
   const measure = useMemo(() => measureIn(`${palette.theme.baseFontStyle} ${palette.theme.fontFamily}`), [palette]);
   const [, scrolled] = useState(0);
   const editor = useRef<DataEditorRef>(null);
+  /** A Hyperlink cell opens on a second click on it (a first click selects; F2 edits). */
+  const linkArm = useRef<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const { snap } = x;
   const current = snap.index;
@@ -98,7 +103,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
     const mask = c.kind === 'textBox' ? controlMask(c, f ?? null) : null;
     if (mask) return [[sc.control, maskedEditor(String(c.props.InputMask))]];   // an input mask: the masked editor, no calendar
     const format = (typeof c.props.Format === 'string' && c.props.Format) || f?.props.format;
-    if (c.kind === 'textBox' && f?.type === 'dateTime' && prop(c, 'ShowDatePicker') !== 'never' && !isTimeFormat(format)) return [[sc.control, dateEditor(f, locale)]];   // Show Date Picker: For dates
+    if (c.kind === 'textBox' && f?.type === 'dateTime' && datePickerSetting(c.props.ShowDatePicker, f.props) !== 'never' && !isTimeFormat(format)) return [[sc.control, dateEditor(f, locale)]];   // Show Date Picker: For dates
     if (!isList(c) || !list?.data.rows.length) return [];
     return [[sc.control, lookupEditor(list.data, { label: sc.title, edit: (v) => (f ? editText(f, v, locale) : v === null ? '' : String(v)) })]];
   })), [columns, byName, x.lists, x.info, locale]);
@@ -181,6 +186,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
     if (b) {
       if (rx.snap.isNew && b.f.type === 'autoNumber') return text(t('datasheet.newRecord'), '', true);
       const tx = controlTexts(c, b.f, b.stored, b.pending, rx.display);
+      if (b.f.type === 'hyperlink' && tx.edit !== '') return { ...text(linkText(tx.edit), tx.edit, readonly), copyData: tx.edit, allowOverlay: !readonly, link: true } as LinkCell;   // shown as a link, edited whole
       return text(tx.display, tx.edit, readonly, NUMERIC.includes(b.f.type));
     }
     return text(prop(c, 'ControlSource') ? t('form.calc.name') : '', '', true);   // bound to an unknown field: #Name?
@@ -195,7 +201,8 @@ export function FormDatasheet(p: FormDatasheetProps) {
     let cell = cellOf(c, rx, isCurrent);
     const b = fieldOf(c, rx);
     if (checkTruncated && b && b.pending === undefined && !isList(c) && !isUnbound(c) && !isCalc(c)) cell = truncateNumber(b.f, cell, widths[columns[col].control] ?? columns[col].width, measure);
-    return isCurrent && x.errors[c.name] !== undefined ? { ...cell, themeOverride: { bgCell: palette.error } } : cell;
+    if (isLinkCell(cell)) cell = { ...cell, themeOverride: { textDark: palette.theme.linkColor } };
+    return isCurrent && x.errors[c.name] !== undefined ? { ...cell, themeOverride: { ...cell.themeOverride, bgCell: palette.error } } : cell;
   }, [columns, byName, x, rowCtx, current, palette, ro, locale, lang, t, checkTruncated, measure, widths]);   // x changes with each record change or entry: Glide redraws
   const cellAt = useRef(getCellContent);
   cellAt.current = getCellContent;
@@ -228,6 +235,10 @@ export function FormDatasheet(p: FormDatasheetProps) {
       e.cancel();
       p.onCellMenu?.(columns[col].control, { x: e.bounds.x + 8, y: e.bounds.y + e.bounds.height });
       return;
+    }
+    if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'k' && col !== undefined) {   // Ctrl+K: Edit Hyperlink on the current record's cell
+      const c = columns[col] && byName.get(columns[col].control), b = c && live.current.sel.current?.cell[1] === live.current.current ? fieldOf(c, x) : undefined;
+      if (c && b && b.f.type === 'hyperlink') { e.cancel(); const en = controlEnabled(c, x.snap, b.f); void editBoundLink(modal, String(b.pending ?? b.stored ?? ''), (t) => p.onEdited(c, () => x.edit(b.f, t), false), { ro, ...en }); return; }
     }
     if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.cancel(); p.onSaveRecord?.(); return; }
     if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'End' || e.key === 'Home') && columns.length && snap.total > 0) {
@@ -311,6 +322,13 @@ export function FormDatasheet(p: FormDatasheetProps) {
     return !!r && r.height === 1 && r.y === live.current.current;
   };
   /** Double-click (or Enter) on an Attachment cell of the current record: its box, as the table's datasheet. */
+  const clickLink = ([col, row]: Item): boolean => {
+    const key = `${col},${row}`, cell = cellAt.current([col, row]);
+    const open = isLinkCell(cell) && linkArm.current === key;
+    linkArm.current = key;
+    if (open) void openLinkValue(modal, cell.data);
+    return open;
+  };
   const openAttachments = ([col, row]: Item) => {
     const c = columns[col] && byName.get(columns[col].control);
     const b = c && row === current ? fieldOf(c, x) : undefined;
@@ -332,7 +350,7 @@ export function FormDatasheet(p: FormDatasheetProps) {
         <DataEditor ref={editor} theme={palette.theme} columns={gridColumns} rows={count} headerIcons={HEADER_ICONS}
           getCellContent={getCellContent} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection
           gridSelection={sel} onGridSelectionChange={select} onCellEdited={onCellEdited} onKeyDown={onKeyDown}
-          onDelete={onDelete} onPaste={onPaste} onCellClicked={() => focusClickedGrid(wrap.current, editor.current)} onCellActivated={openAttachments} onCellContextMenu={(cell, e) => { if (!p.onCellMenu) return; e.preventDefault(); void onCellMenu(cell, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} keybindings={{ clear: false, search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize} onColumnMoved={(from, to) => { const names = columns.map((c) => c.control); const [m] = names.splice(from, 1); names.splice(to, 0, m!); setMovedTo(names); p.onOrder?.(names); }}
+          onDelete={onDelete} onPaste={onPaste} onCellClicked={(cell, e) => { focusClickedGrid(wrap.current, editor.current); if (clickLink(cell)) e.preventDefault(); }} onCellActivated={openAttachments} drawCell={drawLinkUnderline} onCellContextMenu={(cell, e) => { if (!p.onCellMenu) return; e.preventDefault(); void onCellMenu(cell, { x: e.bounds.x + e.localEventX, y: e.bounds.y + e.localEventY }); }} keybindings={{ clear: false, search: false, activateCell: ' |shift+Enter' }} onColumnResize={onColumnResize} onColumnMoved={(from, to) => { const names = columns.map((c) => c.control); const [m] = names.splice(from, 1); names.splice(to, 0, m!); setMovedTo(names); p.onOrder?.(names); }}
           onHeaderMenuClick={(col, b) => { const c = columns[col]; if (c && !resizing.current) p.onHeaderMenu?.(c.control, { x: b.x, y: b.y + b.height }); }}
           onVisibleRegionChanged={() => { if (snap.dirty) scrolled((n) => n + 1); }}
           rowMarkers={{ kind: 'clickable-number', width: 44 }} rowHeight={ROW_HEIGHT} headerHeight={HEADER_HEIGHT} smoothScrollX smoothScrollY
@@ -340,6 +358,23 @@ export function FormDatasheet(p: FormDatasheetProps) {
         {pencil && <RowPencil at={pencil} background={palette.pending} title={t('datasheet.pending')} />}
         {attDlg && createPortal(<AttachmentsDialog target={attDlg} readOnly={ro} onClose={(changed) => { setAttDlg(null); if (changed) p.onAttachments?.(); }} />, document.body)}
       </div>
+      {p.printRows && (   // print-only (form.css): the datasheet as paper, the columns in page-wide blocks, the header row on every page
+        <div className="frun-printall frun-printsheet" aria-hidden data-testid="form-print-sheet">
+          {sheetBlocks(columns.map((c) => Math.min(SHEET_PAGE_WIDTH, widths[c.control] ?? c.width))).map((block, b) => (
+            <table key={b} className="frun-printsheet-block" data-testid={`form-print-block-${b}`}>
+              <thead><tr>{block.map((ci) => <th key={ci} style={{ width: Math.min(SHEET_PAGE_WIDTH, widths[columns[ci]!.control] ?? columns[ci]!.width) }}>{columns[ci]!.title}</th>)}</tr></thead>
+              <tbody>{p.printRows!.map((r) => (
+                <tr key={r} data-testid={`form-print-${r}`}>{block.map((ci) => {
+                  const cell = cellAt.current([ci, r]);
+                  const on = cell.kind === GridCellKind.Boolean ? cell.data === true : false;
+                  const right = cell.kind === GridCellKind.Text && cell.contentAlign === 'right';
+                  return <td key={ci} dir="auto" style={right ? { textAlign: 'right' } : undefined}>{cell.kind === GridCellKind.Boolean ? (on ? '☑' : '☐') : 'displayData' in cell && typeof cell.displayData === 'string' ? cell.displayData : 'copyData' in cell ? cell.copyData : ''}</td>;
+                })}</tr>
+              ))}</tbody>
+            </table>
+          ))}
+        </div>
+      )}
       {error && (
         <div className="ds-error" role="alert" data-testid="form-datasheet-error">
           <CircleAlert className="ic ic-sm" aria-hidden />

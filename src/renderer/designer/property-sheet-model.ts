@@ -138,7 +138,7 @@ const same = (a: unknown, b: unknown): boolean => Object.is(a, b) || JSON.string
 const CHART_FORM_ONLY = ['LinkMasterFields', 'LinkChildFields'];
 /** Une ligne par descripteur qui s'applique au genre de **chaque** cible (et au genre du document : `objects`), dans l'ordre du catalogue ; Tout = les quatre onglets à la suite.
  *  Des valeurs différentes donnent MIXED. Nom en lecture seule dans une sélection multiple. */
-export function sheetRows(doc: DesignDoc, docKind: 'form' | 'report', targets: PropTarget[], tab: SheetTab, readOnly: boolean, cellPrefix = ''): SheetRow[] {
+export function sheetRows(doc: DesignDoc, docKind: 'form' | 'report', targets: PropTarget[], tab: SheetTab, readOnly: boolean, cellPrefix = '', fieldDatePicker?: (field: string) => unknown): SheetRow[] {
   if (!targets.length || !targets.every((t) => targetExists(doc, t))) return [];
   const kinds = targets.map((t) => targetKind(doc, docKind, t));
   const chartOnly = kinds.every((k) => k === 'chart');
@@ -150,7 +150,12 @@ export function sheetRows(doc: DesignDoc, docKind: 'form' | 'report', targets: P
   return (tab === 'all' ? TABS : [tab]).flatMap((tb) => PROPERTY_CATALOG.filter((d) => d.tab === tb && d.name !== 'Pages' && (!d.objects || d.objects.includes(docKind)) && typeOk(d.name) && kinds.every((k) => d.appliesTo.includes(k) && !(docKind === 'report' && k === 'chart' && CHART_FORM_ONLY.includes(d.name)) && (!PICTURE_ROWS.includes(d.name) || pictureRows({}, k).includes(d.name))))
     .map((d, i) => ({ d, i })).sort((a, b) => lead(tb, a.d.name) - lead(tb, b.d.name) || a.i - b.i).map((x) => x.d))   // tri stable : le graphique d'abord
     .map((d) => {
-      const values = targets.map((t) => readProp(doc, docKind, t, d, cellPrefix));
+      const values = targets.map((t) => {
+        // Show Date Picker a text box leaves unset is its bound field's (as the box behaves), not the catalogue's default
+        const own = d.name === 'ShowDatePicker' && t.kind === 'control' ? findControl(doc, t.name)?.control.props : undefined;
+        const source = own && own.ShowDatePicker === undefined && typeof own.ControlSource === 'string' ? own.ControlSource : '';
+        return (source && !source.startsWith('=') && fieldDatePicker?.(source)) || readProp(doc, docKind, t, d, cellPrefix);
+      });
       return { d, value: values.every((v) => same(v, values[0])) ? values[0] : MIXED,
         readOnly: readOnly || d.name === 'MultiValues' || (d.name === 'Name' && targets.length > 1) || (['Name', 'Top', 'Left'].includes(d.name) && targets.some((t) => t.kind === 'cell')) };
     }).filter((r) => r.d.name !== 'MultiValues' || r.value !== undefined);   // only a control the import tied to a table of values shows the row

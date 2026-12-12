@@ -139,6 +139,7 @@
       "cut": "Knippen",
       "copy": "Kopiëren",
       "formatPainter": "Opmaak kopiëren/plakken",
+      "useControlWizards": "Wizards voor besturingselementen gebruiken",
       "showClipboard": "Klembord",
       "filter": "Filter",
       "filterSelection": "Selectie",
@@ -864,6 +865,7 @@
       "pythonFunctionAmbiguous": "Meerdere modules bevatten een functie {{name}}: {{detail}}.",
       "badArgument": "Ongeldig argument: {{name}}",
       "notUpdatable": "Deze bron is niet bijwerkbaar: de records kunnen niet worden toegevoegd, gewijzigd of verwijderd.",
+      "addModeUnavailable": "De modus Toevoegen is niet beschikbaar voor deze bron.",
       "runSqlSelect": "RunSQL verwacht een actiequery (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1274,6 +1276,8 @@
     "allowZeroLength": "Lege tekenreeks toegestaan",
     "textFormat": "Tekstindeling",
     "textFormats": { "plain": "Tekst zonder opmaak", "rich": "Opgemaakte tekst" },
+    "showDatePicker": "Datumkiezer weergeven",
+    "showDatePickerValues": { "forDates": "Voor datums", "never": "Nooit" },
     "indexed": "Geïndexeerd",
     "auto": "Automatisch",
     "numberSizes": {
@@ -1439,6 +1443,7 @@
       "changed": "Het record is door een andere gebruiker gewijzigd.",
       "progress": "Plakken… {{done}} van {{total}}",
       "webLimit": "In de browser is plakken beperkt tot {{count}} records tegelijk: de server wordt voor elk record gevraagd. Er is niets geplakt.",
+      "addCeiling": "Alleen de eerste {{count}} records die sinds het openen van dit venster zijn toegevoegd, worden getoond. De overige zijn opgeslagen: open de tabel opnieuw om ze allemaal te zien.",
       "undoTitle": "Plakken ongedaan maken",
       "undoSummary": "Teruggezette records: {{count}}. Ongewijzigd gelaten records: {{failed}}. Ze zijn na het plakken gewijzigd of verwijderd (recordverwijzing in de eerste kolom):",
       "undoRefused": "Het record weigert de oude waarden.",
@@ -1544,6 +1549,11 @@
       "cancel": "Annuleren"
     },
     "cellMenu": {
+      "hyperlink": "Hyperlink",
+      "hyperlinkEdit": "Hyperlink bewerken",
+      "hyperlinkOpen": "Hyperlink openen",
+      "hyperlinkCopy": "Hyperlink kopiëren",
+      "hyperlinkRemove": "Hyperlink verwijderen",
       "cut": "K&nippen",
       "copy": "&Kopiëren",
       "paste": "&Plakken",
@@ -3653,6 +3663,7 @@
     "warnUnmappable_other": "{{count}} tekens die in de gekozen codering ontbreken, zijn vervangen door “?”.",
     "warnRemoved_one": "{{count}} stuurteken dat XML niet kan bevatten is weggelaten.",
     "warnRemoved_other": "{{count}} stuurtekens die XML niet kan bevatten zijn weggelaten.",
+    "warnLinksDropped": "Excel bewaart hooguit {{limit}} koppelingen per blad: {{dropped}} extra koppelingen zijn als gewone tekst geschreven.",
     "warnRenamed": "Veldnamen die aan het formaat zijn aangepast: {{count}}.",
     "warnTimes": "Weggelaten tijden (dBASE-datums hebben er geen): {{count}}.",
     "warnRounded": "Afgeronde of leeg gelaten getallen (te lang voor het veld): {{count}}.",
@@ -3876,7 +3887,7 @@
   },
   "clipboard": { "empty": "Het klembord van het systeem bevat geen tekst.", "content": "{{text}}" },
   "attachments": {"title": "Bijlagen", "add": "Toevoegen…", "remove": "Verwijderen", "open": "Openen", "saveAs": "Opslaan als…", "saveAll": "Alles opslaan…", "none": "Geen bijlagen.", "previous": "Vorige bijlage", "next": "Volgende bijlage", "manage": "Dubbelklik om de bijlagen te beheren", "openConfirm": "“{{name}}” openen? Een bestand uit een database kan schadelijke code bevatten: open het alleen als u deze database vertrouwt.", "openConfirmRunnable": "“{{name}}” is een programma of script: openen voert het uit op deze computer. Open het alleen als u deze database en de maker ervan vertrouwt."},
-  "hyperlink": { "address": "Adres (https://, http:// of mailto:)", "text": "Weer te geven tekst", "invalid": "Het adres moet beginnen met https://, http:// of mailto:.", "open": "{{url}} openen?" },
+  "hyperlink": { "text": "Weer te geven tekst", "invalid": "Het adres moet beginnen met https://, http:// of mailto:.", "open": "{{url}} openen?", "editTitle": "Hyperlink bewerken", "addr": "Adres", "tip": "ScreenTip", "sub": "Subadres", "removeLink": "Koppeling verwijderen" },
   "migrate": {
     "title": "Wizard Verplaatsen naar een server",
     "intro": "Deze wizard verplaatst alle lokale tabellen van de huidige database naar een PostgreSQL- of SQL Server-database, met hun gegevens, sleutels, indexen en relaties, en vervangt ze daarna door gekoppelde tabellen met dezelfde namen. Eerst wordt een reservekopie van de database gemaakt. Validatieregels en berekende standaardwaarden blijven in de toepassing, die een front-endtoepassing wordt.",
@@ -4358,6 +4369,7 @@
       "findWhatTooLong": "De te zoeken tekst is langer dan 255 tekens.",
       "saveDuringEvent": "Het record kan niet worden opgeslagen of gewijzigd terwijl deze gebeurtenis (Vóór bijwerken, Vóór invoegen) wordt uitgevoerd.",
       "commandUnavailable": "De opdracht of actie is nu niet beschikbaar.",
+      "printTooMany": "Het gegevensblad bevat meer dan {{name}} records en kan niet in één keer worden afgedrukt. Filter het op minder records of druk een rapport af.",
       "folderMissing": "De map van het uitvoerbestand bestaat niet.",
       "writeFailed": "Het uitvoerbestand kon niet worden geschreven. Het is mogelijk geopend in een ander programma.",
       "mailUnavailable": "Er kon geen e-mailprogramma worden geopend. De pdf staat in de getoonde map.",
@@ -4797,9 +4809,14 @@
       "queriesNote": "Een query die de SQL van BaseCraft niet kan lezen, wordt als tekst bewaard en in het rapport vermeld.",
       "designs": "Formulieren en rapporten",
       "designsNote": "Posities, afmetingen, gegevensbronnen, afbeeldingen, indelingen en gebeurtenissen blijven behouden. Met „Macro's en modules” wordt de code van elk formulier en rapport omgezet naar Python. Wat niet kan worden overgenomen (een besturingselement zonder equivalent, een expressie die niet wordt begrepen) staat in het rapport.",
+      "navGroupsNote": "Dit bestand heeft aangepaste groepen in het navigatiedeelvenster. Ze komen alleen mee als alle query’s, formulieren en rapporten, en macro’s en modules worden geïmporteerd.",
       "macros": "Macro's en modules",
       "relink": "Gekoppelde tabellen opnieuw koppelen ({{n}})",
       "relinkNote": "Ze blijven in hun Access-bestand en zijn hier alleen-lezen.",
+      "odbcNote": "{{n}} daarvan zijn via ODBC gekoppeld (een server of een gegevensbron). Er wordt nu niets benaderd.",
+      "odbcNoteLogin": "Een koppeling met gebruiker vraagt bij het eerste gebruik om de aanmelding. Een koppeling zonder gebruiker maakt verbinding zonder te vragen zodra de inhoud van de database is ingeschakeld; buiten een vertrouwde map is de inhoud na het importeren uitgeschakeld tot u hem inschakelt.",
+      "odbcNoteMigrate": "{{n}} daarvan zijn via ODBC gekoppeld en blijven gekoppeld: hun gegevens worden niet gekopieerd (dat zou de server benaderen). Er wordt nu niets benaderd.",
+      "odbcNoteNone": "{{n}} daarvan zijn via ODBC gekoppeld: ze worden weggelaten.",
       "backEnd": "Gekoppelde tabellen ({{n}})",
       "backEndMigrate": "De gegevens van de back-end in deze database halen",
       "backEndMigrateNote": "Tabellen, records, sleutels, indexen en relaties worden gekopieerd: formulieren en query’s blijven werken, op bewerkbare tabellen. Dit is een kopie: wat later in de Access-toepassing wordt ingevoerd, verschijnt hier niet. Kies “Gekoppelde tabellen opnieuw koppelen” als anderen die blijven gebruiken.",
@@ -4862,6 +4879,11 @@
       "line": {
         "tableImported": "Tabel “{{object}}”: geïmporteerde rijen: {{n}}.",
         "relationCreated": "Relatie “{{object}}” gemaakt.",
+        "navGroupsImported": "Navigatiedeelvenster: {{object}} aangepaste categorie(ën) met {{part}} groep(en) en {{n}} snelkoppeling(en) overgenomen; {{todo}} snelkoppeling(en) weggelaten omdat hun object niet is geïmporteerd.",
+        "navGroupsShown": "Navigatiedeelvenster: {{n}} groep(en) of snelkoppeling(en) waren in Access mogelijk verborgen en worden hier getoond. Verberg ze indien gewenst opnieuw in het navigatiedeelvenster.",
+        "navGroupsLeftOut": "Navigatiedeelvenster: {{n}} categorieën, groepen of snelkoppelingen zijn weggelaten omdat een limiet is bereikt.",
+        "navGroupsNotSaved": "Navigatiedeelvenster: de aangepaste groepen konden niet worden opgeslagen, het deelvenster blijft zoals het was.",
+        "navGroupsUnread": "Het bestand is beschadigd: de tabellen van het navigatiedeelvenster konden niet helemaal worden gelezen, dus er kunnen aangepaste groepen ontbreken in de kopie.",
         "keyAssumed": "Tabel “{{object}}”: het AutoNummering-veld “{{part}}” wordt als primaire sleutel genomen.",
         "keyNotRead": "Tabel “{{object}}”: geen AutoNummering-veld, zonder primaire sleutel geïmporteerd.",
         "relationNotEnforced": "Relatie “{{object}}” gemaakt zonder referentiële integriteit. {{reason}}",
@@ -4892,6 +4914,9 @@
         "tableUnsupported": "Tabel “{{object}}” niet geïmporteerd. {{reason}}",
         "tableLinked": "Tabel “{{object}}” is een gekoppelde tabel van het Access-bestand: ze wordt niet geïmporteerd.",
         "tableRelinked": "Tabel “{{object}}” gekoppeld aan {{part}}.",
+        "tableOdbcLinked": "Tabel “{{object}}” gekoppeld aan de ODBC-bron {{part}}. Bij het eerste gebruik wordt om de aanmelding gevraagd.",
+        "tableOdbcLinked_password": "Tabel “{{object}}” gekoppeld aan de ODBC-bron {{part}}. Het bestand bevatte een wachtwoord: dat is weggelaten en wordt bij het eerste gebruik gevraagd.",
+        "odbcLinksNote": "ODBC-koppelingen zijn gemaakt. Tijdens het importeren is niets benaderd: BaseCraft vraagt u te verbinden wanneer u er voor het eerst een opent.",
         "backEndMigrated_one": "Back-end “{{object}}” gemigreerd: {{n}} tabel naar deze database gekopieerd.",
         "backEndMigrated_other": "Back-end “{{object}}” gemigreerd: {{n}} tabellen naar deze database gekopieerd.",
         "dataFileSplit": "De gegevens zijn verplaatst naar het BaseCraft-gegevensbestand “{{object}}”.",
@@ -4903,6 +4928,8 @@
         "tableLinked_notInFile": "Gekoppelde tabel “{{object}}” niet opnieuw gekoppeld: het Access-bestand bevat die tabel niet meer.",
         "tableLinked_cannotOpen": "Gekoppelde tabel “{{object}}” niet opnieuw gekoppeld: het Access-bestand kon niet worden gelezen.",
         "tableLinked_sameFile": "Gekoppelde tabel “{{object}}” niet opnieuw gekoppeld: ze verwijst naar het bestand dat wordt geïmporteerd.",
+        "tableLinked_odbcInvalid": "Gekoppelde tabel “{{object}}” niet gekoppeld: de ODBC-verbinding kon niet worden gelezen.",
+        "tableLinked_odbcUnsafe": "Gekoppelde tabel “{{object}}” niet gekoppeld: de ODBC-verbinding bevat een instelling die BaseCraft niet uit een bestand overneemt (een bestandspad, een stuurprogrammabibliotheek of een herhaalde instelling).",
         "relationIgnored": "Relatie “{{object}}” van het Access-bestand niet geïmporteerd. {{reason}}",
         "tablesOnly": "Query's, formulieren, rapporten, macro's en modules worden niet geïmporteerd.",
         "queryImported": "Query “{{object}}” geïmporteerd.",
@@ -5000,7 +5027,6 @@
         "dataMacroActionLeft": "Tabel “{{object}}”: de actie {{part}} bestaat hier niet; ze is als opmerking bewaard.",
         "propertyRelaxed": "Tabel “{{object}}”, veld “{{part}}”: record {{n}} van het bestand is in strijd met een eigenschap van het veld. {{reason}} De eigenschap is versoepeld zodat de tabel sleutel, indexen, regels en bijschriften behoudt; corrigeer het record en stel de eigenschap daarna opnieuw in.",
         "currencyRounded": "Tabel “{{object}}”, veld “{{part}}”: {{n}} waarde(n) zijn hun laatste decimalen kwijt. Een veld van het type Valuta wordt opgeslagen als een getal met ongeveer 15 significante cijfers.",
-        "hyperlinkKept": "Tabel “{{object}}”, veld “{{part}}”: een Hyperlink-veld is als Lange tekst geïmporteerd, het adres blijft bewaard (tekst#adres#subadres#tip). Koppelingen komen in een latere versie.",
         "relationsUnread": "De relaties van het bestand konden niet worden gelezen, dus er is er geen gemaakt. Het bestand lijkt beschadigd.",
         "fieldUnread": "Tabel “{{object}}”: de waarden van het veld “{{part}}” konden niet worden gelezen. Het bestand lijkt beschadigd.",
         "rowsUnread": "Tabel “{{object}}”: een deel van de records kon niet worden gelezen ({{n}} gelezen). Het bestand lijkt beschadigd en de overige records staan niet in de kopie. Herstel een back-up of herstel het bestand met Access (Compact en herstel) en importeer het opnieuw.",
@@ -5787,5 +5813,112 @@
       "contentDisabled": "Deze database bevat actieve inhoud (macro's, code) die hier niet is ingeschakeld. Schakel eerst de inhoud in via de berichtenbalk: browsers zouden die uitvoeren.",
       "failed": "De server kon niet worden gestart:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Wizard Keuzelijst met invoervak",
+      "listBox": "Wizard Keuzelijst",
+      "commandButton": "Wizard Opdrachtknop",
+      "optionGroup": "Wizard Optiegroep"
+    },
+    "list": {
+      "mode": {
+        "question": "Waar moet de lijst haar waarden vandaan halen?",
+        "source": "De lijst moet de waarden uit een andere tabel of query halen.",
+        "values": "Ik typ de gewenste waarden zelf in.",
+        "find": "Een record in mijn formulier zoeken op basis van de waarde die ik in de lijst heb gekozen."
+      },
+      "sourceQuestion": "Welke tabel of query moet de waarden voor de lijst leveren?",
+      "kind": {
+        "table": "Tabellen",
+        "query": "Query’s",
+        "both": "Beide"
+      },
+      "fieldsQuestion": "Welke velden bevatten de waarden die in de lijst moeten komen? De gekozen velden worden kolommen van de lijst.",
+      "sortQuestion": "In welke volgorde moeten de items in de lijst staan? U kunt op maximaal vier velden sorteren, oplopend of aflopend.",
+      "sortField": "Sorteerveld {{n}}",
+      "descending": "Aflopend",
+      "widthsQuestion": "Hoe breed moeten de kolommen van de lijst zijn?",
+      "width": "Breedte van {{field}} (cm)",
+      "hideKey": "Sleutelkolom verbergen (aanbevolen)",
+      "valuesQuestion": "Hoeveel kolommen moet de lijst hebben? Typ de gewenste waarden in elke cel.",
+      "columns": "Aantal kolommen",
+      "cell": "Rij {{row}}, kolom {{column}}",
+      "addRow": "Rij toevoegen",
+      "rememberQuestion": "Wat moet er gebeuren met de waarde die u in de lijst kiest?",
+      "rememberLater": "De waarde onthouden voor later gebruik.",
+      "rememberStore": "Deze waarde opslaan in dit veld:",
+      "findQuestion": "Met welk veld van het formulier moet de waarde van kolom {{column}} worden vergeleken?",
+      "labelQuestion": "Welk label wilt u voor de lijst?",
+      "groupLabel": "Keuzes"
+    },
+    "button": {
+      "question": "Welke actie moet er plaatsvinden wanneer op de knop wordt geklikt?",
+      "categories": "Categorieën",
+      "actions": "Acties",
+      "category": {
+        "recordNavigation": "Recordnavigatie",
+        "recordOperations": "Recordbewerkingen",
+        "formOperations": "Formulierbewerkingen",
+        "reportOperations": "Rapportbewerkingen",
+        "application": "Toepassing",
+        "miscellaneous": "Diversen"
+      },
+      "action": {
+        "firstRecord": "Naar eerste record gaan",
+        "lastRecord": "Naar laatste record gaan",
+        "nextRecord": "Naar volgend record gaan",
+        "previousRecord": "Naar vorig record gaan",
+        "addRecord": "Nieuw record toevoegen",
+        "deleteRecord": "Record verwijderen",
+        "duplicateRecord": "Record dupliceren",
+        "saveRecord": "Record opslaan",
+        "undoRecord": "Record ongedaan maken",
+        "printRecord": "Record afdrukken",
+        "closeForm": "Formulier sluiten",
+        "openForm": "Formulier openen",
+        "previewReport": "Voorbeeld van rapport",
+        "printReport": "Rapport afdrukken",
+        "quit": "Toepassing afsluiten",
+        "runMacro": "Macro uitvoeren",
+        "runQuery": "Query uitvoeren",
+        "findNext": "Volgend record zoeken",
+        "printForm": "Huidig formulier afdrukken",
+        "refreshForm": "Formuliergegevens vernieuwen",
+        "removeFilter": "Filter verwijderen"
+      },
+      "object": {
+        "form": "Welk formulier moet de knop openen?",
+        "report": "Welk rapport moet de knop gebruiken?",
+        "macro": "Welke macro moet de knop uitvoeren?",
+        "query": "Welke query moet de knop uitvoeren?"
+      },
+      "textQuestion": "Tekst op de knop:",
+      "nameQuestion": "Naam van de knop:",
+      "link": {
+        "question": "Moet het door de knop geopende formulier specifieke gegevens tonen?",
+        "all": "Het formulier openen en alle records tonen.",
+        "specific": "Het formulier openen en specifieke gegevens zoeken om te tonen.",
+        "thisField": "Veld van dit formulier:",
+        "thatField": "Veld van het te openen formulier:",
+        "none": "Het te openen formulier heeft geen velden om aan te koppelen en wordt met alle records geopend."
+      },
+      "none": "De database bevat niets van dit soort."
+    },
+    "option": {
+      "labelsQuestion": "Welk label wilt u voor elke optie?",
+      "labelRow": "Labelnaam {{n}}",
+      "defaultQuestion": "Wilt u dat een optie de standaardkeuze is?",
+      "defaultNone": "Nee, ik wil geen standaardkeuze.",
+      "valuesQuestion": "Welke waarde wilt u aan elke optie toewijzen?",
+      "typeQuestion": "Welk type besturingselement wilt u in de optiegroep?",
+      "type": {
+        "optionButton": "Keuzerondjes",
+        "checkBox": "Selectievakjes",
+        "toggleButton": "Wisselknoppen"
+      },
+      "captionQuestion": "Bijschrift voor de optiegroep:"
+    },
+    "fieldsUnknown": "De velden van het formulier konden niet worden gelezen, dus de keuzes die ze nodig hebben worden niet aangeboden."
   }
 }

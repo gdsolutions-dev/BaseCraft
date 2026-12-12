@@ -22,7 +22,7 @@ async function widen(page: Page, from = 0) {
   const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
   const edge = colLeft(1) + from;
   await page.mouse.move(b.x + edge - 2, b.y + HEADER / 2);
-  await page.waitForTimeout(150);   // Glide finds the resize edge under the pointer at a move, not at the press
+  await expect(sheet(page).getByTestId('data-grid-canvas')).toHaveCSS('cursor', 'col-resize');   // Glide finds the resize edge under the pointer at a move, not at the press
   await page.mouse.down();
   await page.mouse.move(b.x + edge + MORE, b.y + HEADER / 2, { steps: 5 });
   await page.mouse.up();

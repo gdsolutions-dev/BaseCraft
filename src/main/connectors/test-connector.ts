@@ -168,6 +168,7 @@ export function testConnector(o: { conflict?: Capabilities['conflict']; transact
             throw neverUnsent(e);
           }
         },
+        async limit(end) { fake.log.push(`limit:${end === null ? 'null' : 'set'}`); },
         async cancel() {
           fake.log.push('cancel');
           if (!held) return false;

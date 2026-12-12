@@ -39,7 +39,7 @@ Open **Navigation Options...** from the background menu, or from File › Option
 **Display Options**
 
 - **Show Hidden Objects**: shows objects marked Hidden, dimmed.
-- **Show System Objects**: shown but disabled, see Limits.
+- **Show System Objects**: lists the system tables (`USys*` and the file's own `bc_*` tables), dimmed. The `bc_*` tables open read-only.
 - **Show Search Bar**.
 - **Open Objects with**: **Single-click** or **Double-click**.
 
@@ -52,6 +52,8 @@ The options are saved in the database file, so each database has its own.
 3. Right-click an object and choose **Add to Group**, then a group, or **New Group...** to create one on the spot.
 
 Objects you have not placed fall into **Unassigned Objects**. An object can be in several groups.
+
+You can also drag an object (or several selected ones) onto a group heading or into a group to put it there. Dragging from one group to another moves it; dragging it onto **Unassigned Objects** takes it out of the group it came from. Dragging works wherever **Add to Group** does: not in a runtime base, not on a read-only database. The keyboard way is the menu.
 
 In a custom group:
 
@@ -71,10 +73,8 @@ In **Properties** (right-click an object), tick **Hidden** to hide it from every
 
 ## Limits
 
-- Show System Objects is not available yet.
-- You cannot drag an object into a group; use **Add to Group**.
-- Access's own navigation groups are not imported with an Access file.
-- Two workstations on the same shared database read the options when they open it. There is no live sync; the last save wins.
+- An Access file brings its **custom categories** (Custom and the ones you made), their groups, in the same order, and the shortcuts placed in them, when the import covers queries, forms and reports, and macros (the whole file; the tables may be picked one by one). A shortcut to an object that was not imported is dropped and the report counts it. The pane opens on the category the file showed when that is a built-in one, or the only custom one. A category or group of a name the base already has is completed, not duplicated. The dialog says so when you leave some of the object boxes unticked. Not carried: the name given to a shortcut in a group, the pane's own display options, groups and objects hidden in the pane, and the built-in categories (Object Type, Tables and Related Views), which BaseCraft makes itself. See [Access's Navigation Pane tables](analyse-access/nav-pane-groups.md).
+- Two workstations on the same shared database read the options when they open it. There is no live sync: another workstation's changes show when you reopen the database. A save does not overwrite them, though: it applies only what you changed, on top of what the file holds at that moment. Categories, groups and objects another workstation added stay, and what you deleted or renamed is deleted or renamed. If two workstations change the same single setting (the sort order, or the name of one group), the last save wins.
 
 ## Selecting several objects
 

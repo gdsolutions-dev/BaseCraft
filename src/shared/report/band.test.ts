@@ -15,7 +15,7 @@ import { defaultProps, type FieldProps, type FieldType } from '../field-types';
 import type { SourceField } from '../record-source';
 
 const sf = (name: string, type: FieldType, props: Partial<FieldProps> = {}): SourceField => ({ name, type, props: { ...defaultProps(type), ...props } });
-const FIELDS = [sf('Client', 'shortText'), sf('Montant', 'currency'), sf('Note', 'longText'), sf('Payé', 'yesNo'),
+const FIELDS = [sf('Site', 'hyperlink'), sf('Client', 'shortText'), sf('Montant', 'currency'), sf('Note', 'longText'), sf('Payé', 'yesNo'),
   sf('Dec', 'number', { numberSize: 'decimal', precision: 18, scale: 4 })];
 const fr = { locale: 'fr-FR', lang: 'fr' } as const;
 
@@ -60,6 +60,7 @@ const item = (b: Band, name: string): any => b!.items.find((i: LaidOutItem) => i
 const text = (b: Band, name: string): string => (item(b, name).lines as { text: string }[]).map((l) => l.text).join('\n');
 
 describe('formatBand (brief)', () => {
+  it('a text box on a Hyperlink field prints its display text', async () => { const b = await fmt(sec([tb('S', '[Site]', { width: 4000 })]), row({ Site: 'Home#https://a.org#' })); expect(text(b, 'S')).toBe('Home'); });
   it('field value formatted, currency default', async () => { const b = await fmt(sec([tb('M', '[Montant]', { width: 2000 })]), row({ Montant: 12.35 }));
     expect(text(b, 'M')).toBe(formatValue(num(12.35), 'currency', { locale: 'fr-FR', lang: 'fr' })); expect(item(b, 'M').align).toBe('right'); });
   it('label wraps without CanGrow and clips to box', async () => { const b = await fmt(sec([lbl('L', 'aaaa bbbb cccc', { width: mono(5), height: lh })]), row());

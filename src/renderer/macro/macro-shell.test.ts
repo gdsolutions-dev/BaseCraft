@@ -35,12 +35,13 @@ const exportExcelTo = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ ok: 
 const exportExcel = vi.fn(async (..._: unknown[]): Promise<unknown> => ({ ok: true, rows: 1, warnings: { unmappable: 0, truncated: 0, ambiguous: 0 } }));
 const objCopy = vi.fn(async (..._: unknown[]) => ({ ok: true })), objDelete = vi.fn(async (..._: unknown[]) => ({ ok: true })), tblCopy = vi.fn(async (..._: unknown[]) => ({ ok: true }));
 let settings: Record<string, unknown> = { region: 'fr-FR', uiLanguage: 'fr' };
-const plainDescribe = async () => ({ parameters: [] });
+const plainDescribe = async () => ({ parameters: [], updatable: true });
+let pageNow: (ref: { kind: string; name: string }) => Promise<unknown> = async () => ({ rows: [], rowids: [], total: 0 });
 let describeNow: () => Promise<unknown> = plainDescribe; // the bridge keeps the function it was given: a test swaps this one
 (globalThis as unknown as { window: { basecraft: Partial<BasecraftApi> } }).window = {
   basecraft: {
     app: { beep, getSettings: async () => settings } as unknown as BasecraftApi['app'],
-    sources: { describe: () => describeNow() } as unknown as BasecraftApi['sources'],
+    sources: { describe: () => describeNow(), page: (ref: { kind: string; name: string }) => pageNow(ref) } as unknown as BasecraftApi['sources'],
     exchange: { exportExcelTo, exportExcel } as unknown as BasecraftApi['exchange'],
     tables: { list: async () => [{ name: 'Clients' }], copy: tblCopy } as unknown as BasecraftApi['tables'],
     objects: {
@@ -151,6 +152,29 @@ describe('macro shell actions', () => {
     await expect(perform(call('OpenTable', { TableName: 'Absent', View: 'datasheet' }))).rejects.toThrow('bc:notFound||Absent');
   });
 
+  it('OpenQuery and OpenTable in Add mode: refused up front when not updatable (Access) or when this version cannot read the source by key; a parameter query is not refused', async () => {
+    const bad = async () => { throw new Error('bc:invalidArgument'); };
+    try {
+      d.dispatch.mockClear();
+      pageNow = bad;   // a server source, or a query with no key table
+      await expect(perform(call('OpenTable', { TableName: 'Clients', View: 'datasheet', DataMode: 'add' }))).rejects.toThrow('bc:addModeUnavailable');
+      await expect(perform(call('OpenQuery', { QueryName: 'QSel', View: 'datasheet', DataMode: 'add' }))).rejects.toThrow('bc:addModeUnavailable');
+      describeNow = async () => ({ parameters: [], updatable: false });   // a totals query: not updatable, and that is true
+      await expect(perform(call('OpenQuery', { QueryName: 'QSel', View: 'datasheet', DataMode: 'add' }))).rejects.toThrow('bc:notUpdatable');
+      expect(d.dispatch).not.toHaveBeenCalled();
+      describeNow = plainDescribe;
+      pageNow = async () => { throw new Error('bc:missingParameter||Quel nom'); };   // a parameter query: asked when it opens, not here
+      await perform(call('OpenQuery', { QueryName: 'QSel', View: 'datasheet', DataMode: 'add' }));
+      expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'query', name: 'QSel', mode: 'run', args: { dataMode: 'add' } });
+      pageNow = async () => { throw new Error('bc:serverError'); };   // any other failure is its own, never turned into a refusal
+      await expect(perform(call('OpenTable', { TableName: 'Clients', View: 'datasheet', DataMode: 'add' }))).rejects.toThrow('bc:serverError');
+      d.dispatch.mockClear();
+      pageNow = bad;
+      await perform(call('OpenTable', { TableName: 'Clients', View: 'datasheet', DataMode: 'readOnly' }));   // only Add mode needs the keys
+      expect(d.dispatch).toHaveBeenCalledTimes(1);
+    } finally { pageNow = async () => ({ rows: [], rowids: [], total: 0 }); describeNow = plainDescribe; }
+  });
+
   it('OpenQuery and OpenTable with DataMode readOnly open the datasheet read-only; without it, as before', async () => {
     await perform(call('OpenQuery', { QueryName: 'QSel', View: 'datasheet', DataMode: 'readOnly' }));
     expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'query', name: 'QSel', mode: 'run', args: { dataMode: 'readOnly' } });
@@ -160,6 +184,10 @@ describe('macro shell actions', () => {
     expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'table', name: 'Clients', mode: 'datasheet', args: { dataMode: 'readOnly' } });
     await perform(call('OpenTable', { TableName: 'Clients', View: 'datasheet' }));
     expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'table', name: 'Clients', mode: 'datasheet' });
+    await perform(call('OpenTable', { TableName: 'Clients', View: 'datasheet', DataMode: 'add' }));
+    expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'table', name: 'Clients', mode: 'datasheet', args: { dataMode: 'add' } });
+    await perform(call('OpenQuery', { QueryName: 'QSel', View: 'datasheet', DataMode: 'add' }));
+    expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'query', name: 'QSel', mode: 'run', args: { dataMode: 'add' } });
     await perform(call('OpenTable', { TableName: 'Clients', View: 'design', DataMode: 'readOnly' }));
     expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'table', name: 'Clients', mode: 'design' });
   });

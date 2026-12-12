@@ -203,6 +203,7 @@ export type CommandId =
   | 'button'
   | 'tabControl'
   | 'hyperlink'
+  | 'useControlWizards'
   | 'navigationControl'
   | 'optionGroup'
   | 'insertPageBreak'
@@ -747,6 +748,9 @@ const delivered = (placeholders: RibbonCommand[], ids: CommandId[], enabled: Rib
 const FORM_CONTROLS: CommandId[] = ['select', 'textBox', 'label', 'button', 'tabControl', 'optionGroup', 'insertPageBreak', 'comboBox', 'line',
   'listBox', 'rectangle', 'checkBox', 'optionButton', 'subform', 'image', 'toggleButton', 'attachment'];
 
+/** Use Control Wizards (the end of the form gallery, as in Access): pressed while on; the form designer registers its state and handler. */
+const withControlWizards = (g: RibbonGroup): RibbonGroup => ({ ...g, commands: [...g.commands, { id: 'useControlWizards', icon: WandSparkles, labelKey: 'ribbon.cmd.useControlWizards', size: 'sm', enabled: formEditorWritable, active: off }] });
+
 export const RIBBON: RibbonTab[] = [
   {
     id: 'home', labelKey: 'ribbon.tab.home', groups: [
@@ -934,7 +938,7 @@ export const RIBBON: RibbonTab[] = [
     id: 'formDesign', labelKey: 'ribbon.tab.formDesign', contextual: true, visible: formEditor, groups: [
       viewGroup(viewForm, viewDatasheet, viewLayout, viewDesign),
       themesGroup,
-      controls('A4', false, { ...delivered(controls('A4', false).commands, [...FORM_CONTROLS, 'hyperlink', 'navigationControl'], formEditorWritable), insertImage: insertImageCmd, insertModernChart: insertModernChartCmd }),   // Hyperlink: a label with an address (D3)
+      withControlWizards(controls('A4', false, { ...delivered(controls('A4', false).commands, [...FORM_CONTROLS, 'hyperlink', 'navigationControl'], formEditorWritable), insertImage: insertImageCmd, insertModernChart: insertModernChartCmd })),   // Hyperlink: a label with an address (D3)
       group('headerFooter', ...headerFooter('A4', delivered(headerFooter('A4'), ['logo', 'title', 'dateTime'], formEditorWritable))),
       // in a read-only base they open read-only (the view's sheet, Field List and Tab Order dialog refuse the changes)
       // en mode Page : pas d'Ordre de tabulation (L2)

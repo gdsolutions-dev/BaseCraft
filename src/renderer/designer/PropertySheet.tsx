@@ -70,7 +70,7 @@ export function PropertySheet(p: { state: DesignerState; dispatch(a: DesignerAct
   const [lost, setLost] = useState<Lost | null>(null);
   const { doc } = state;
   const targets = useMemo(() => targetsOf(state.selection), [state.selection]);
-  const allRows = useMemo(() => sheetRows(doc, docKind, targets, tab, readOnly, t('designer.emptyCellPrefix')), [doc, docKind, targets, tab, readOnly, t]);
+  const allRows = useMemo(() => sheetRows(doc, docKind, targets, tab, readOnly, t('designer.emptyCellPrefix'), ctx.fieldDatePicker), [doc, docKind, targets, tab, readOnly, t, ctx.fieldDatePicker]);
   const rows = p.restrict?.events ? allRows.filter((r) => shownTabs.includes(r.d.tab)) : allRows;   // Toutes aussi, sans les événements
   const selKey = JSON.stringify(targets);   // une autre sélection, un autre onglet : de nouveaux éditeurs (un brouillon en cours est validé)
   const [macros, setMacros] = useState<string[]>([]);   // la liste d'une propriété d'événement : les macros et leurs sous-macros

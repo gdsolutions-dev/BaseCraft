@@ -69,8 +69,9 @@ function orderBy(design: TableDesign, sorts: readonly SortSpec[], tie = 'rowid')
     const nulls = dir === 'ASC' ? 'NULLS FIRST' : 'NULLS LAST';
     const c = quoteIdent(fd.name);
     const p = fd.props;
+    const t = p.type === 'hyperlink' ? `bc_linktext(${c})` : c;   // a Hyperlink sorts on its display text, as in Access
     return p.type === 'shortText' || p.type === 'longText' || p.type === 'hyperlink'
-      ? `bc_okey(${c}) ${dir} ${nulls}, bc_gkey(${c}) ${dir}` // ties as Access compares: "zoe" before "Zoé"
+      ? `bc_okey(${t}) ${dir} ${nulls}, bc_gkey(${t}) ${dir}` // ties as Access compares: "zoe" before "Zoé"
       // ponytail: CAST AS REAL perd la précision au-delà de ~15-17 chiffres significatifs ; ces valeurs sont à égalité et retombent sur l'ordre rowid.
       : p.type === 'number' && p.numberSize === 'decimal' ? `CAST(${c} AS REAL) ${dir} ${nulls}`
       : p.type === 'yesNo' ? `-abs(${c}) ${dir} ${nulls}` // stored 1/0 (another tool: -1), sorted as Access's -1/0: Yes first ascending
@@ -234,6 +235,21 @@ export function readRowsByRowid(db: DatabaseSync, design: TableDesign, rowids: r
     for (const [rowid, ...values] of readAll(stmt, chunk, cap) as unknown as SqlValue[][]) rows.push({ rowid: Number(rowid), values });
   }
   return { rows };
+}
+
+/** Only these rows (rowids), kept by `filter` and `where`, sorted and paged: an Add-mode datasheet over its own records. Direct reads (never the sort snapshot: its key knows nothing of the rowids). */
+export function readRowsAmong(
+  db: DatabaseSync, design: TableDesign, rowids: readonly number[], req: { offset: number; limit: number; filter?: FieldFilter[]; where?: string }, locale: string, sorts: readonly SortSpec[], maxBytes?: number,
+): { rows: RowPage['rows']; total: number } {
+  const w0 = where(db, design, req.filter, locale, req.where);
+  const among = 'rowid IN (SELECT value FROM json_each(?))';   // one bound list: no limit on the number of records
+  const cond = ` WHERE ${w0.sql ? `(${w0.sql.slice(' WHERE '.length)}) AND ` : ''}${among}`, params = [...w0.params, JSON.stringify(rowids)];
+  const names = design.fields.map((fd) => (fd.props.type === 'attachment' ? attachmentCountSql(db, fd) : quoteIdent(fd.name)));
+  const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} FROM ${quoteIdent(design.name)}${cond} ORDER BY ${orderBy(design, sorts)} LIMIT ? OFFSET ?`);
+  stmt.setReturnArrays(true);
+  const rows = (readAll(stmt, [...params, req.limit, req.offset], maxBytes === undefined ? undefined : new RowCap(maxBytes)) as unknown as SqlValue[][]).map(([rowid, ...values]) => ({ rowid: Number(rowid), values }));
+  const total = Number((db.prepare(`SELECT count(*) AS n FROM ${quoteIdent(design.name)}${cond}`).get(...params) as { n: number | bigint }).n);
+  return { rows, total };
 }
 
 export const LOOKUP_MAX = 5000;

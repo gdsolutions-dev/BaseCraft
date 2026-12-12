@@ -1,5 +1,6 @@
 // Export « sans mise en forme » (Access) : texte de chaque valeur, enregistrement délimité, encodage. Module pur.
 import { toDecimal, type SqlValue } from './coerce';
+import { linkText, parseLink } from './hyperlink';
 import type { ExportTextSpec } from './exchange';
 import { formatCurrency, type LocaleInfo } from './locale-format';
 import type { SourceField } from './record-source';
@@ -43,6 +44,7 @@ export function exportCell(v: SqlValue, f: SourceField, t: CellTexts): string | 
       const time = m[4] === undefined || `${m[4]}${m[5]}${m[6]}` === '000000' ? '' : ` ${m[4]}:${m[5]}:${m[6]}`;
       return date + time;
     }
+    case 'hyperlink': { const s = String(v); return guardText(s.includes('#') && parseLink(s).address === '' ? linkText(s) : s, t); }   // the stored four parts as Access writes them; with no address, the text the cell shows
     default: return guardText(String(v), t);
   }
 }

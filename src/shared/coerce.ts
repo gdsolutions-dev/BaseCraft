@@ -2,6 +2,7 @@
 // Module pur. Arrondis et intervalles passent par des chaînes décimales, jamais par de l'arithmétique flottante.
 import type { FieldDef, FieldType, NumberSize } from './field-types'
 import { currencySymbol, parseDateAccess, parseDateTime, parseDecimal, roundDecimalString, type LocaleInfo } from './locale-format'
+import { typedLink } from './hyperlink'
 import { sanitizeRich } from './rich-text'
 
 export type SqlValue = string | number | null
@@ -142,7 +143,7 @@ export function coerce(field: FieldDef, input: CellInput, info: LocaleInfo, keep
       if (v === '') return p.required ? fail('required') : ok(null)
       return p.allowZeroLength === false ? fail('zeroLength') : ok('')
     }
-    return textValue(p, v, input, info)
+    return textValue(p, p.type === 'hyperlink' && keepSpaces === 'leading' ? typedLink(v) : v, input, info)   // what is typed: Access adds http:// to « www... », mailto: to a mail address
   }
   const text = input === null ? '' : String(input).trim()
   // keepSpaces (imports, as Access): 'leading' (a quoted text file field) keeps the spaces before a text, 'all' (Excel, XML) every space
@@ -151,8 +152,8 @@ export function coerce(field: FieldDef, input: CellInput, info: LocaleInfo, keep
 
   switch (p.type) {
     case 'shortText':
-    case 'longText':
-    case 'hyperlink': return textValue(p, text, input, info)
+    case 'longText': return textValue(p, text, input, info)
+    case 'hyperlink': return textValue(p, text, input, info)   // typedLink only on what is typed (keepSpaces 'leading' above): an import or a conversion stores the value as given
     case 'dateTime': {
       const d = typeof input === 'string' ? typedDate(text, info) : null
       return d === null ? fail('invalidDate') : ok(d)

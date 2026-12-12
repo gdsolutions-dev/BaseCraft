@@ -123,6 +123,7 @@ test('recette B2: an embedded On Click opening a form through [Formulaires]!, a 
     await vis(page, 'ribbon-tab-formDesign').click();
     await vis(page, 'tool-commandButton').click();
     await detail.click({ position: { x: 40, y: low - (await detail.boundingBox())!.y + 30 } });
+    await vis(page, 'wiz-cancel').click();   // the Command Button Wizard starts after the drawing: Cancel keeps the plain button
     await setProp(page, 'Name', 'cmdCommandes');
     await setProp(page, 'Caption', 'Commandes');
     await expect(vis(page, 'ctl-cmdCommandes')).toHaveText('Commandes');

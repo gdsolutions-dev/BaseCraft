@@ -16,11 +16,12 @@ export async function inHalves(send: (ch: string, args: unknown[]) => Promise<un
       const a = await half(list.slice(0, list.length >> 1)), b = await half(list.slice(list.length >> 1));
       return Array.isArray(a) ? [...a, ...(b as unknown[])] : { ...(a as object), ...(b as object) };
     }
-    const r = args[1] as { offset?: number; limit?: number; rowids?: unknown[] } | null | undefined;
+    const r = args[1] as { offset?: number; limit?: number; rowids?: unknown[]; among?: boolean } | null | undefined;
     if (!isTooLarge(e) || (ch !== 'rowsPage' && ch !== 'sourcesPage') || !r || typeof r !== 'object') throw e;
     const by = (rest: Record<string, unknown>) => [args[0], { ...r, ...rest }, ...args.slice(2)];
     let a: unknown[], b: unknown[];
-    if (Array.isArray(r.rowids) && r.rowids.length > 1) { const h = r.rowids.length >> 1; a = by({ rowids: r.rowids.slice(0, h) }); b = by({ rowids: r.rowids.slice(h) }); }
+    // an Add-mode (among) list is never cut: its pages are told by offset and limit
+    if (!r.among && Array.isArray(r.rowids) && r.rowids.length > 1) { const h = r.rowids.length >> 1; a = by({ rowids: r.rowids.slice(0, h) }); b = by({ rowids: r.rowids.slice(h) }); }
     else if (typeof r.offset === 'number' && typeof r.limit === 'number' && r.limit > 1) { const h = r.limit >> 1; a = by({ limit: h }); b = by({ offset: r.offset + h, limit: r.limit - h }); }
     else throw e;
     const first = (await inHalves(send, ch, a)) as { rows: unknown[]; rowids?: unknown[] };

@@ -5,7 +5,7 @@ import { EXPORT_LEVEL, exportReportText } from '../../shared/access-write/model'
 import { buildExportPlan } from './access-plan';
 import { exportFolderFor, exportToAccdb, mergeReports } from './access-build';
 import { addDocuments, makeFixture, type Fixture } from './fixture';
-import { createTable } from '../db/schema';
+import { createTable, dropTable } from '../db/schema';
 import { saveRelation } from '../db/relations';
 import { localeInfo } from '../../shared/locale-format';
 import { f, t } from '../../shared/test-fixtures';
@@ -16,6 +16,14 @@ afterAll(() => fx.close());
 const out = (): string => { const d = fs.mkdtempSync(join(fx.dir, 'out-')); return d; };
 
 describe('export plan', () => {
+  it('Show Date Picker Never is written as ShowDatePicker 0; For dates is the Access default and not written', () => {
+    createTable(fx.db, t('Dates', [f('A', 'dateTime', { showDatePicker: 'never' }), f('B', 'dateTime')]));
+    try {
+      const by = Object.fromEntries(buildExportPlan(fx.db, out(), 'x.basecraft').plan.tables.find((x) => x.name === 'Dates')!.fields.map((x) => [x.name, x]));
+      expect(by.A!.showDatePicker).toBe(0);
+      expect('showDatePicker' in by.B!).toBe(false);
+    } finally { dropTable(fx.db, 'Dates'); }   // the other tests of the file expect the fixture's own tables only
+  });
   it('maps tables, fields and properties', () => {
     const { plan } = buildExportPlan(fx.db, out(), 'x.basecraft');
     expect(plan.tables.map((t) => t.name)).toEqual(['Customers', 'Orders']);
@@ -36,7 +44,7 @@ describe('export plan', () => {
     expect(c.keyField).toBe('Id');
   });
 
-  it('a Long Text marked accessHyperlink (imported from Access) goes out as a Hyperlink field with its string unchanged', () => {
+  it('a Long Text marked accessHyperlink (imported before 0.9.5) is read as a Hyperlink field and goes out as one', () => {
     const row = fx.db.prepare("SELECT props FROM bc_fields WHERE table_name = 'Customers' AND field_name = 'Notes'").get() as { props: string };
     fx.db.prepare("UPDATE bc_fields SET props = ? WHERE table_name = 'Customers' AND field_name = 'Notes'").run(JSON.stringify({ ...JSON.parse(row.props), accessHyperlink: true }));
     try {
@@ -44,7 +52,7 @@ describe('export plan', () => {
       const { plan } = buildExportPlan(fx.db, dir, 'x.basecraft');
       expect(plan.tables[0]!.fields.find((x) => x.name === 'Notes')).toMatchObject({ type: 'memo', hyperlink: true });
       const text = fs.readFileSync(join(dir, 'data', plan.tables[0]!.dataFile!), 'utf8');
-      expect(text).toContain('"line one\r\nline ""two""; with ; separators"'); // not written twice as text#text#
+      expect(text).toContain('"line one\r\nline ""two""; with ; separators#line one\r\nline ""two""; with ; separators#"'); // a plain value: address#address#
     } finally {
       fx.db.prepare("UPDATE bc_fields SET props = ? WHERE table_name = 'Customers' AND field_name = 'Notes'").run(row.props);
     }

@@ -128,9 +128,9 @@ export const ACTIONS: readonly ActionDef[] = [
     arg('WindowMode', 'enum', { options: ['normal', 'dialog'], default: 'normal' }),   // R4, R12
     arg('OpenArgs', 'expression')]),   // DoCmd.OpenForm's OpenArgs: the opened form's [OpenArgs]
   act('OpenModule', 'macro', [arg('ModuleName', 'text', required), arg('ProcedureName', 'text')], true),   // the Python module, at its function
-  act('OpenQuery', 'filter', [arg('QueryName', 'queryName', required), view(['datasheet', 'design']), arg('DataMode', 'enum', { options: ['', 'edit', 'readOnly'], default: '' })]),
+  act('OpenQuery', 'filter', [arg('QueryName', 'queryName', required), view(['datasheet', 'design']), arg('DataMode', 'enum', { options: ['', 'add', 'edit', 'readOnly'], default: '' })]),
   act('OpenReport', 'objects', [arg('ReportName', 'reportName', required), view(['preview', 'print', 'design']), arg('WhereCondition', 'where')]),   // R7
-  act('OpenTable', 'objects', [arg('TableName', 'tableName', required), view(['datasheet', 'design']), arg('DataMode', 'enum', { options: ['', 'edit', 'readOnly'], default: '' })]),
+  act('OpenTable', 'objects', [arg('TableName', 'tableName', required), view(['datasheet', 'design']), arg('DataMode', 'enum', { options: ['', 'add', 'edit', 'readOnly'], default: '' })]),
   act('PrintObject', 'objects'),   // Access's RunCommand Print: the active object
   act('PrintOut', 'system', [
     arg('PrintRange', 'enum', { options: ['all', 'selection', 'pages'], default: 'all' }), arg('PageFrom', 'number'), arg('PageTo', 'number'),

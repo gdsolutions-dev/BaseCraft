@@ -139,6 +139,7 @@
       "cut": "잘라내기",
       "copy": "복사",
       "formatPainter": "서식 복사",
+      "useControlWizards": "컨트롤 마법사 사용",
       "showClipboard": "클립보드",
       "filter": "필터",
       "filterSelection": "선택 영역",
@@ -859,6 +860,7 @@
       "pythonFunctionAmbiguous": "함수 {{name}}이(가) 있는 모듈이 여러 개입니다: {{detail}}.",
       "badArgument": "잘못된 인수: {{name}}",
       "notUpdatable": "이 원본은 업데이트할 수 없습니다. 레코드를 추가, 변경 또는 삭제할 수 없습니다.",
+      "addModeUnavailable": "이 원본에는 추가 모드를 사용할 수 없습니다.",
       "runSqlSelect": "RunSQL에는 동작 쿼리(INSERT, UPDATE, DELETE, SELECT … INTO)가 필요합니다.",
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1264,6 +1266,8 @@
     "allowZeroLength": "빈 문자열 허용",
     "textFormat": "텍스트 형식",
     "textFormats": { "plain": "일반 텍스트", "rich": "서식 있는 텍스트" },
+    "showDatePicker": "날짜 선택 표시",
+    "showDatePickerValues": { "forDates": "날짜용", "never": "안 함" },
     "indexed": "인덱싱됨",
     "auto": "자동",
     "numberSizes": {
@@ -1428,6 +1432,7 @@
       "changed": "다른 사용자가 레코드를 변경했습니다.",
       "progress": "붙여넣는 중… {{done}} / {{total}}",
       "webLimit": "브라우저에서는 한 번에 {{count}}개 레코드까지만 붙여넣을 수 있습니다(레코드마다 서버에 요청함). 아무것도 붙여넣지 않았습니다.",
+      "addCeiling": "이 창을 연 후 추가된 처음 {{count}}개의 레코드만 표시됩니다. 나머지는 저장되었습니다. 모두 보려면 테이블을 다시 여세요.",
       "undoTitle": "붙여넣기 실행 취소",
       "undoSummary": "되돌린 레코드: {{count}}. 그대로 둔 레코드: {{failed}}. 붙여넣은 뒤에 변경되거나 삭제되었습니다(첫 열은 레코드 참조):",
       "undoRefused": "레코드가 이전 값을 거부합니다.",
@@ -1529,6 +1534,11 @@
       "cancel": "취소"
     },
     "cellMenu": {
+      "hyperlink": "하이퍼링크",
+      "hyperlinkEdit": "하이퍼링크 편집",
+      "hyperlinkOpen": "하이퍼링크 열기",
+      "hyperlinkCopy": "하이퍼링크 복사",
+      "hyperlinkRemove": "하이퍼링크 제거",
       "cut": "잘라내기(&T)",
       "copy": "복사(&Q)",
       "paste": "붙여넣기(&P)",
@@ -3623,6 +3633,7 @@
     "done_other": "레코드 {{formatted}}개를 내보냈습니다.",
     "warnUnmappable_other": "선택한 인코딩에 없는 문자 {{count}}개를 “?”로 바꿨습니다.",
     "warnRemoved_other": "XML이 담을 수 없는 제어 문자 {{count}}개를 제외했습니다.",
+    "warnLinksDropped": "Excel은 시트당 최대 {{limit}}개의 링크만 유지합니다. 나머지 {{dropped}}개는 일반 텍스트로 기록했습니다.",
     "warnRenamed": "형식에 맞게 변경된 필드 이름: {{count}}개.",
     "warnTimes": "삭제된 시간 (dBASE 날짜에는 시간이 없습니다): {{count}}개.",
     "warnRounded": "반올림되었거나 비워진 숫자 (필드에 비해 너무 김): {{count}}개.",
@@ -3843,7 +3854,7 @@
   },
   "clipboard": { "empty": "시스템 클립보드에 텍스트가 없습니다.", "content": "{{text}}" },
   "attachments": {"title": "첨부 파일", "add": "추가…", "remove": "제거", "open": "열기", "saveAs": "다른 이름으로 저장…", "saveAll": "모두 저장…", "none": "첨부 파일이 없습니다.", "previous": "이전 첨부 파일", "next": "다음 첨부 파일", "manage": "두 번 클릭하여 첨부 파일 관리", "openConfirm": "“{{name}}”을(를) 여시겠습니까? 데이터베이스의 파일에는 유해한 코드가 포함될 수 있습니다. 이 데이터베이스를 신뢰하는 경우에만 여십시오.", "openConfirmRunnable": "“{{name}}”은(는) 프로그램 또는 스크립트입니다. 열면 이 컴퓨터에서 실행됩니다. 이 데이터베이스와 작성자를 신뢰하는 경우에만 여십시오."},
-  "hyperlink": { "address": "주소 (https://, http:// 또는 mailto:)", "text": "표시할 텍스트", "invalid": "주소는 https://, http:// 또는 mailto:로 시작해야 합니다.", "open": "{{url}}을(를) 여시겠습니까?" },
+  "hyperlink": { "text": "표시할 텍스트", "invalid": "주소는 https://, http:// 또는 mailto:로 시작해야 합니다.", "open": "{{url}}을(를) 여시겠습니까?", "editTitle": "하이퍼링크 편집", "addr": "주소", "tip": "화면 설명", "sub": "하위 주소", "removeLink": "링크 제거" },
   "migrate": {
     "title": "서버로 이동 마법사",
     "intro": "이 마법사는 현재 데이터베이스의 모든 로컬 테이블을 데이터, 키, 인덱스, 관계와 함께 PostgreSQL 또는 SQL Server 데이터베이스로 옮긴 다음, 같은 이름의 연결 테이블로 바꿉니다. 먼저 데이터베이스의 백업 복사본이 만들어집니다. 유효성 검사 규칙과 계산된 기본값은 응용 프로그램에 남으며, 응용 프로그램은 프런트 엔드 응용 프로그램이 됩니다.",
@@ -4322,6 +4333,7 @@
       "findWhatTooLong": "찾을 텍스트가 255자를 초과합니다.",
       "saveDuringEvent": "이 이벤트(업데이트 전, 삽입 전)가 실행되는 동안에는 레코드를 저장하거나 변경할 수 없습니다.",
       "commandUnavailable": "이 명령 또는 작업은 지금 사용할 수 없습니다.",
+      "printTooMany": "데이터시트에 {{name}}개를 넘는 레코드가 있어 한 번에 인쇄할 수 없습니다. 필터로 레코드를 줄이거나 보고서를 인쇄하세요.",
       "folderMissing": "출력 파일의 폴더가 없습니다.",
       "writeFailed": "출력 파일을 쓸 수 없습니다. 다른 프로그램에서 열려 있을 수 있습니다.",
       "mailUnavailable": "메일 프로그램을 열 수 없습니다. PDF는 표시된 폴더에 있습니다.",
@@ -4758,9 +4770,14 @@
       "queriesNote": "BaseCraft의 SQL이 읽을 수 없는 쿼리는 텍스트로 보존되고 보고서에 나열됩니다.",
       "designs": "양식과 보고서",
       "designsNote": "위치, 크기, 데이터 원본, 그림, 레이아웃, 이벤트는 그대로 가져옵니다. “매크로 및 모듈”을 선택하면 각 양식과 보고서의 코드가 Python으로 변환됩니다. 가져올 수 없는 항목(대응하는 것이 없는 컨트롤, 이해할 수 없는 식 등)은 보고서에 나열됩니다.",
+      "navGroupsNote": "이 파일에는 탐색 창의 사용자 지정 그룹이 있습니다. 쿼리, 폼과 보고서, 매크로와 모듈을 모두 가져올 때만 함께 가져옵니다.",
       "macros": "매크로와 모듈",
       "relink": "연결된 테이블 다시 연결 ({{n}})",
       "relinkNote": "테이블은 Access 파일에 그대로 있으며 여기서는 읽기 전용입니다.",
+      "odbcNote": "그중 {{n}}개는 ODBC(서버 또는 데이터 원본)로 연결되어 있습니다. 지금은 아무 곳에도 연결하지 않습니다.",
+      "odbcNoteLogin": "사용자가 있는 연결은 처음 사용할 때 로그인을 요청합니다. 사용자가 없는 연결은 데이터베이스 콘텐츠가 사용 설정되면 묻지 않고 연결합니다. 신뢰할 수 있는 폴더가 아니면 가져온 뒤 사용 설정할 때까지 콘텐츠가 사용 중지됩니다.",
+      "odbcNoteMigrate": "그중 {{n}}개는 ODBC로 연결되어 있으며 연결된 상태로 유지됩니다. 데이터는 복사되지 않습니다(서버에 연결하게 되므로). 지금은 아무 곳에도 연결하지 않습니다.",
+      "odbcNoteNone": "그중 {{n}}개는 ODBC로 연결되어 있습니다. 이 테이블은 제외됩니다.",
       "backEnd": "연결된 테이블 ({{n}})",
       "backEndMigrate": "백엔드 데이터를 이 데이터베이스로 가져오기",
       "backEndMigrateNote": "테이블, 레코드, 키, 인덱스, 관계가 복사됩니다. 양식과 쿼리는 편집할 수 있는 테이블에서 계속 작동합니다. 이것은 복사본입니다. 이후 Access 응용 프로그램에서 입력하는 내용은 여기에 나타나지 않습니다. 다른 사용자가 계속 사용한다면 \"연결된 테이블 다시 연결\"을 선택하세요.",
@@ -4822,6 +4839,11 @@
       "line": {
         "tableImported": "테이블 “{{object}}”: 가져온 행 수: {{n}}.",
         "relationCreated": "관계 “{{object}}”을(를) 만들었습니다.",
+        "navGroupsImported": "탐색 창: 사용자 지정 범주 {{object}}개, 그룹 {{part}}개, 바로 가기 {{n}}개를 가져왔습니다. 개체를 가져오지 않아 바로 가기 {{todo}}개는 제외했습니다.",
+        "navGroupsShown": "탐색 창: Access에서 숨겨졌을 수 있는 그룹 또는 바로 가기 {{n}}개가 여기에는 표시됩니다. 필요하면 탐색 창에서 다시 숨기세요.",
+        "navGroupsLeftOut": "탐색 창: 한도에 도달하여 범주, 그룹 또는 바로 가기 {{n}}개를 제외했습니다.",
+        "navGroupsNotSaved": "탐색 창: 사용자 지정 그룹을 저장하지 못해 탐색 창은 그대로입니다.",
+        "navGroupsUnread": "파일이 손상되었습니다. 탐색 창의 테이블을 끝까지 읽지 못해 사본에 사용자 지정 그룹이 없을 수 있습니다.",
         "keyAssumed": "테이블 “{{object}}”: 일련 번호 필드 “{{part}}”을(를) 기본 키로 사용합니다.",
         "keyNotRead": "테이블 “{{object}}”: 일련 번호 필드가 없어 기본 키 없이 가져왔습니다.",
         "relationNotEnforced": "관계 “{{object}}”을(를) 참조 무결성 없이 만들었습니다. {{reason}}",
@@ -4843,6 +4865,9 @@
         "tableUnsupported": "테이블 “{{object}}”을(를) 가져오지 않았습니다. {{reason}}",
         "tableLinked": "테이블 “{{object}}”은(는) Access 파일의 연결된 테이블이므로 가져오지 않습니다.",
         "tableRelinked": "테이블 “{{object}}”을(를) {{part}}에 연결했습니다.",
+        "tableOdbcLinked": "테이블 “{{object}}”을(를) ODBC 원본 {{part}}에 연결했습니다. 처음 사용할 때 로그인을 요청합니다.",
+        "tableOdbcLinked_password": "테이블 “{{object}}”을(를) ODBC 원본 {{part}}에 연결했습니다. 파일에 암호가 들어 있었지만 가져오지 않았으며, 처음 사용할 때 입력을 요청합니다.",
+        "odbcLinksNote": "ODBC 연결을 만들었습니다. 가져오는 동안 아무 곳에도 연결하지 않았으며, 처음 열 때 BaseCraft가 연결을 요청합니다.",
         "backEndMigrated": "백엔드 “{{object}}” 이전됨: 테이블 {{n}}개를 이 데이터베이스로 복사했습니다.",
         "dataFileSplit": "데이터를 BaseCraft 데이터 파일 “{{object}}”(으)로 옮겼습니다.",
         "splitRefused": "데이터를 별도 파일로 옮기지 못했습니다. 데이터는 이 데이터베이스에 남습니다.",
@@ -4853,6 +4878,8 @@
         "tableLinked_notInFile": "연결된 테이블 “{{object}}”은(는) 다시 연결되지 않았습니다. Access 파일에 해당 테이블이 더 이상 없습니다.",
         "tableLinked_cannotOpen": "연결된 테이블 “{{object}}”은(는) 다시 연결되지 않았습니다. Access 파일을 읽을 수 없습니다.",
         "tableLinked_sameFile": "연결된 테이블 “{{object}}”은(는) 다시 연결되지 않았습니다. 가져오는 파일 자체를 가리킵니다.",
+        "tableLinked_odbcInvalid": "연결된 테이블 “{{object}}”은(는) 연결되지 않았습니다. ODBC 연결을 읽을 수 없습니다.",
+        "tableLinked_odbcUnsafe": "연결된 테이블 “{{object}}”은(는) 연결되지 않았습니다. ODBC 연결에 BaseCraft가 파일에서 가져오지 않는 설정(파일 경로, 드라이버 라이브러리, 반복된 설정)이 있습니다.",
         "relationIgnored": "Access 파일의 관계 “{{object}}”을(를) 가져오지 않았습니다. {{reason}}",
         "tablesOnly": "쿼리, 양식, 보고서, 매크로, 모듈은 가져오지 않습니다.",
         "queryImported": "쿼리 “{{object}}”을(를) 가져왔습니다.",
@@ -4946,7 +4973,6 @@
         "dataMacroActionLeft": "테이블 “{{object}}”: {{part}} 동작은 여기에 없어 주석으로 남겼습니다.",
         "propertyRelaxed": "테이블 “{{object}}”, 필드 “{{part}}”: 파일의 레코드 {{n}}이(가) 필드의 속성과 맞지 않습니다. {{reason}} 테이블이 기본 키, 인덱스, 규칙, 캡션을 유지하도록 이 속성은 완화되었습니다. 레코드를 수정한 다음 속성을 다시 설정하세요.",
         "currencyRounded": "테이블 “{{object}}”, 필드 “{{part}}”: 값 {{n}}개의 마지막 소수 자릿수가 사라졌습니다. 통화 필드는 유효 숫자 약 15자리를 유지하는 숫자로 저장됩니다.",
-        "hyperlinkKept": "테이블 “{{object}}”, 필드 “{{part}}”: 하이퍼링크 필드를 긴 텍스트로 가져왔으며 주소는 그대로 유지됩니다 (텍스트#주소#하위 주소#설명). 링크 기능은 이후 버전에서 제공됩니다.",
         "relationsUnread": "파일의 관계를 읽을 수 없어 만들어지지 않았습니다. 파일이 손상된 것으로 보입니다.",
         "fieldUnread": "테이블 “{{object}}”: 필드 “{{part}}”의 값을 읽을 수 없었습니다. 파일이 손상된 것으로 보입니다.",
         "rowsUnread": "테이블 “{{object}}”: 일부 레코드를 읽을 수 없었습니다({{n}}개를 읽음). 파일이 손상된 것으로 보이며 나머지 레코드는 복사본에 없습니다. 백업을 복원하거나 Access로 파일을 복구(압축 및 복구)한 다음 다시 가져오십시오.",
@@ -5727,5 +5753,112 @@
       "contentDisabled": "이 데이터베이스에는 여기에서 사용하도록 설정되지 않은 활성 콘텐츠(매크로, 코드)가 있습니다. 브라우저가 실행하게 되므로 먼저 메시지 표시줄에서 콘텐츠를 사용하도록 설정하세요.",
       "failed": "서버를 시작할 수 없습니다:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "콤보 상자 마법사",
+      "listBox": "목록 상자 마법사",
+      "commandButton": "명령 단추 마법사",
+      "optionGroup": "옵션 그룹 마법사"
+    },
+    "list": {
+      "mode": {
+        "question": "목록이 값을 어떻게 가져오도록 하시겠습니까?",
+        "source": "다른 테이블 또는 쿼리에서 값을 가져옵니다.",
+        "values": "원하는 값을 직접 입력합니다.",
+        "find": "목록에서 선택한 값을 기준으로 폼에서 레코드를 찾습니다."
+      },
+      "sourceQuestion": "목록의 값을 제공할 테이블 또는 쿼리를 선택하십시오.",
+      "kind": {
+        "table": "테이블",
+        "query": "쿼리",
+        "both": "둘 다"
+      },
+      "fieldsQuestion": "목록에 포함할 값이 들어 있는 필드를 선택하십시오. 선택한 필드는 목록의 열이 됩니다.",
+      "sortQuestion": "목록 항목의 정렬 순서를 지정하십시오. 최대 4개의 필드를 기준으로 오름차순 또는 내림차순으로 정렬할 수 있습니다.",
+      "sortField": "정렬 필드 {{n}}",
+      "descending": "내림차순",
+      "widthsQuestion": "목록 열의 너비를 지정하십시오.",
+      "width": "{{field}} 너비(cm)",
+      "hideKey": "키 열 숨기기(권장)",
+      "valuesQuestion": "목록의 열 수를 지정하고 각 셀에 값을 입력하십시오.",
+      "columns": "열 수",
+      "cell": "{{row}}행 {{column}}열",
+      "addRow": "행 추가",
+      "rememberQuestion": "목록에서 선택한 값을 어떻게 하시겠습니까?",
+      "rememberLater": "나중에 사용하기 위해 값을 기억합니다.",
+      "rememberStore": "이 값을 다음 필드에 저장:",
+      "findQuestion": "{{column}} 열의 값을 폼의 어느 필드와 비교하시겠습니까?",
+      "labelQuestion": "목록의 레이블을 입력하십시오.",
+      "groupLabel": "선택"
+    },
+    "button": {
+      "question": "단추를 클릭할 때 수행할 동작을 선택하십시오.",
+      "categories": "범주",
+      "actions": "동작",
+      "category": {
+        "recordNavigation": "레코드 이동",
+        "recordOperations": "레코드 작업",
+        "formOperations": "폼 작업",
+        "reportOperations": "보고서 작업",
+        "application": "응용 프로그램",
+        "miscellaneous": "기타"
+      },
+      "action": {
+        "firstRecord": "첫 레코드로 이동",
+        "lastRecord": "마지막 레코드로 이동",
+        "nextRecord": "다음 레코드로 이동",
+        "previousRecord": "이전 레코드로 이동",
+        "addRecord": "새 레코드 추가",
+        "deleteRecord": "레코드 삭제",
+        "duplicateRecord": "레코드 복제",
+        "saveRecord": "레코드 저장",
+        "undoRecord": "레코드 실행 취소",
+        "printRecord": "레코드 인쇄",
+        "closeForm": "폼 닫기",
+        "openForm": "폼 열기",
+        "previewReport": "보고서 미리 보기",
+        "printReport": "보고서 인쇄",
+        "quit": "응용 프로그램 끝내기",
+        "runMacro": "매크로 실행",
+        "runQuery": "쿼리 실행",
+        "findNext": "다음 레코드 찾기",
+        "printForm": "현재 폼 인쇄",
+        "refreshForm": "폼 데이터 새로 고침",
+        "removeFilter": "필터 제거"
+      },
+      "object": {
+        "form": "단추로 열 폼을 선택하십시오.",
+        "report": "단추에서 사용할 보고서를 선택하십시오.",
+        "macro": "단추로 실행할 매크로를 선택하십시오.",
+        "query": "단추로 실행할 쿼리를 선택하십시오."
+      },
+      "textQuestion": "단추에 표시할 텍스트:",
+      "nameQuestion": "단추 이름:",
+      "link": {
+        "question": "단추로 여는 폼에 특정 데이터를 표시하시겠습니까?",
+        "all": "폼을 열고 모든 레코드를 표시합니다.",
+        "specific": "폼을 열고 표시할 특정 데이터를 찾습니다.",
+        "thisField": "이 폼의 필드:",
+        "thatField": "열 폼의 필드:",
+        "none": "열 폼에 연결할 필드가 없어 모든 레코드와 함께 열립니다."
+      },
+      "none": "데이터베이스에 해당하는 항목이 없습니다."
+    },
+    "option": {
+      "labelsQuestion": "각 옵션에 사용할 레이블을 입력하십시오.",
+      "labelRow": "레이블 이름 {{n}}",
+      "defaultQuestion": "기본으로 선택할 옵션이 있습니까?",
+      "defaultNone": "아니요, 기본 옵션을 사용하지 않습니다.",
+      "valuesQuestion": "각 옵션에 지정할 값을 입력하십시오.",
+      "typeQuestion": "옵션 그룹에서 사용할 컨트롤 유형을 선택하십시오.",
+      "type": {
+        "optionButton": "옵션 단추",
+        "checkBox": "확인란",
+        "toggleButton": "토글 단추"
+      },
+      "captionQuestion": "옵션 그룹의 캡션:"
+    },
+    "fieldsUnknown": "폼의 필드를 읽을 수 없어 해당 필드가 필요한 선택 사항은 제공되지 않습니다."
   }
 }

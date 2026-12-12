@@ -18,8 +18,8 @@ const base = () => { const db = new DatabaseSync(':memory:'); registerFunctions(
 const reader = (rows: object[], tables: string[] = []) => ({
   getTable: (n: string) => {
     if (n !== 'MSysObjects') throw new Error('no table');
-    // the password column is never asked for, and never without an explicit column list
-    return { getData: (o?: { columns?: string[] }) => { if (!o?.columns || o.columns.includes('Connect')) throw new Error('Connect must not be read'); return rows; } };
+    // never without an explicit column list; Connect is read for ODBC rows only (access-odbc-link.test.ts: a Type 6 Connect is never kept)
+    return { getData: (o?: { columns?: string[] }) => { if (!o?.columns) throw new Error('columns must be named'); return rows; } };
   },
   getTableNames: () => tables,
 }) as unknown as MDBReader;
@@ -32,7 +32,7 @@ describe('accessLinkedTables', () => {
   it('Type 6 is an Access link, Type 4 and others linked are other, Type 1 and system rows are ignored', () => {
     const r = reader([
       { Name: 'Clients', Type: 6, Database: 'C:\\x\\Back.accdb', ForeignName: 'tblClients' },
-      { Name: 'Odbc', Type: 4, Database: '', ForeignName: 'dbo.T' },
+      { Name: 'Odbc', Type: 4, Database: '', ForeignName: 'dbo.T', Connect: 'ODBC;DSN=S;' },
       { Name: 'Local', Type: 1, Database: null, ForeignName: null },
       { Name: 'MSysThing', Type: 6, Database: 'x', ForeignName: 'y' },
       { Name: '~TMPCLP1', Type: 6, Database: 'x', ForeignName: 'y' },
@@ -40,7 +40,7 @@ describe('accessLinkedTables', () => {
     ]);
     expect(accessLinkedTables(r)).toEqual([
       { name: 'Clients', kind: 'access', database: 'C:\\x\\Back.accdb', foreign: 'tblClients' },
-      { name: 'Odbc', kind: 'other' }, { name: 'NoForeign', kind: 'other' }]);
+      { name: 'Odbc', kind: 'odbc', odbc: { ok: true, params: { connection: 'DSN=S', user: '', label: 'S' }, table: 'T', schema: 'dbo', description: 'S', password: false } }, { name: 'NoForeign', kind: 'other' }]);
   });
   it('a Database that is not an .mdb or .accdb file is another source', () => {
     expect(accessLinkedTables(reader([
@@ -56,6 +56,16 @@ describe('accessLinkedTables', () => {
   });
   it('a file without MSysObjects has nothing linked', () => {
     expect(accessLinkedTables({ getTable: () => { throw new Error('x'); } } as unknown as MDBReader)).toEqual([]);
+  });
+});
+
+describe('accessLinkedTables, a back-end Connect', () => {
+  it('the Connect of a Type 6 (or any other) row is never read, only an ODBC row\'s', () => {
+    const guarded = (o: object) => Object.defineProperty({ ...o }, 'Connect', { get: () => { throw new Error('Connect of a non-ODBC row read'); } });
+    const out = accessLinkedTables(reader([
+      guarded({ Name: 'Back', Type: 6, Database: 'C:\\x\\b.accdb', ForeignName: 'T' }), guarded({ Name: 'Xls', Type: 6, Database: 'C:\\x\\a.xls', ForeignName: 'S' }),
+      { Name: 'O', Type: 4, Database: '', ForeignName: 'T', Connect: 'ODBC;DSN=S' }]));
+    expect(out.map((t) => t.kind)).toEqual(['access', 'other', 'odbc']);
   });
 });
 

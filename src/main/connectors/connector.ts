@@ -91,6 +91,8 @@ export interface Connection {
   native?(sql: string): Promise<NativeResult>;
   /** C7 R18 (capabilities.migrate). */
   schema?: SchemaWriter;
+  /** A served call's overall limit: a statement of this connection ends after the smaller of this and the link's timeout (never none); null: the link's own again. */
+  limit?(until: number | null): Promise<void>;   // SQL Server only: a client-side request timeout; PostgreSQL has none (a session setting of a shared connection is never changed)
   /** A statement running: its cancel sent, true. */
   cancel(): Promise<boolean>;
   close(): Promise<void>;

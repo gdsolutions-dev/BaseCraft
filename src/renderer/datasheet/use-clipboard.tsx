@@ -40,6 +40,7 @@ export interface ClipEnv {
   discardRow(): void;
   /** One record written through the view's own save (a table, a link, a query's key table). */
   saveRow(rowid: RowRef | null, changes: Record<string, CellInput>, original: SqlValue[] | null, exact?: boolean): Promise<RowWriteResult>;
+  noteAdded?(rowid: RowRef): void;   // a record added by the bulk paste (saveRow notes the others): an Add-mode datasheet keeps it shown
   /** An edit of one cell of the record being edited (the typed cell's path); the new record's row is `rows.count`. */
   editCell(row: number, col: number, input: CellInput): void;
   pageRows(offset: number, limit: number): Promise<RowPage>;
@@ -244,7 +245,7 @@ export function useClipboard(env: ClipEnv) {
           });
           const res = await api.rows.insertMany(name, rows);
           res.forEach((r, k) => {
-            if (r.ok) { pasted++; if (!r.gone /* a macro deleted it: nothing to undo */) done.inserted.push({ rowid: r.rowid, after: null }); } else for (const e of r.errors) errors.push({ row: sent[k]! + 1, field: s.design.fields.find((f) => f.name === e.field)?.props.caption || e.field, message: env.errorText(e) });
+            if (r.ok) { pasted++; env.noteAdded?.(r.rowid); if (!r.gone /* a macro deleted it: nothing to undo */) done.inserted.push({ rowid: r.rowid, after: null }); } else for (const e of r.errors) errors.push({ row: sent[k]! + 1, field: s.design.fields.find((f) => f.name === e.field)?.props.caption || e.field, message: env.errorText(e) });
           });
           await delay();
         }

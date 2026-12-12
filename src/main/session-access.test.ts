@@ -289,3 +289,101 @@ describe('Access import with the exact structure (E2 Task 4)', () => {
     expect(tmps()).toEqual(left);
   });
 });
+
+const lk = () => (s as unknown as { links: { accessReader: (p: string) => { r: import('mdb-reader').default; jet3: boolean } } }).links;
+
+describe('a base already trusted imports ODBC links of an Access file', () => {
+  // the file's MSysObjects gets one Type 4 row (no ODBC driver, no server: the rows only)
+  const withOdbc = (connect: string) => {
+    const real = lk().accessReader.bind(lk());
+    vi.spyOn(lk(), 'accessReader').mockImplementation((p: string) => {
+      const x = real(p);
+      const rows = [{ Name: 'Remote', Type: 4, Database: '', ForeignName: 'dbo.T', Connect: connect }];
+      const r = new Proxy(x.r, { get: (t, k) => { const v = Reflect.get(t, k, t); return k === 'getTable' ? (n: string) => (n === 'MSysObjects' ? { getData: () => rows } : t.getTable(n)) : typeof v === 'function' ? v.bind(t) : v; } });
+      return { ...x, r };
+    });
+  };
+  const trusted = () => (s as unknown as { trusted: boolean }).trusted;
+  it('a no-user source is never connectable by the trusted base: the flag is off when the import returns', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint, true);
+    withOdbc('ODBC;DSN=Srv;');
+    const r = await s.importAccessTables(access, [], undefined, undefined, undefined, undefined, false, false, true);
+    expect(r.ok && r.links.map((l) => l.name)).toEqual(['Remote']);
+    expect(trusted()).toBe(false);
+  });
+  const run = (tick: (p: unknown) => Promise<void>) => s.importAccessTables(access, ['Clients'], tick as never, undefined, undefined, undefined, false, false, true);
+  it('the flag is off during the import (seen from the progress tick) only when a no-user ODBC table will be linked', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint, true);
+    withOdbc('ODBC;DSN=Srv;');
+    const seen: boolean[] = [];
+    await run(async () => { seen.push(trusted()); });
+    expect(seen.length).toBeGreaterThan(0); expect(seen.every((x) => x === false)).toBe(true);
+  });
+  it('no flag change when the file holds no ODBC table, or only one with a user, or a refused one', async () => {
+    for (const c of [null, 'ODBC;DSN=Srv;UID=ann', 'ODBC;FILEDSN=x']) {
+      vi.restoreAllMocks();
+      s.setContentEnabled(s.activeContent().fingerprint, true);
+      if (c) withOdbc(c);
+      const seen: boolean[] = [];
+      await run(async () => { seen.push(trusted()); });
+      expect(seen.length).toBeGreaterThan(0); expect(seen.every((x) => x === true)).toBe(true);
+      expect(trusted()).toBe(true);
+    }
+  });
+  it('after an exception, or a cancel, the trust is back (nothing was added)', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint, true);
+    withOdbc('ODBC;DSN=Srv;');
+    await expect(run(async () => { throw new Error('boom'); })).rejects.toThrow();
+    expect(trusted()).toBe(true);
+    const r = await run(async () => { s.interrupt(); });
+    expect(r).toEqual({ ok: false, reason: 'cancelled' });
+    expect(trusted()).toBe(true);
+  });
+  it('an Enable Content clicked during the import is not overwritten', async () => {
+    s.setContentEnabled(null, false);
+    withOdbc('ODBC;DSN=Srv;');
+    await expect(run(async () => { s.setContentEnabled(s.activeContent().fingerprint, true); throw new Error('boom'); })).rejects.toThrow();
+    expect(trusted()).toBe(true);
+  });
+  it('a source with a user, or an import that links nothing, leaves the trust as it was', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint, true);
+    withOdbc('ODBC;DSN=Srv;UID=ann;');
+    await s.importAccessTables(access, [], undefined, undefined, undefined, undefined, false, false, true);
+    expect(trusted()).toBe(true);
+  });
+});
+
+describe('no password of an Access file reaches the base, the report or an error', () => {
+  const secrets = ['sEcret-1', 'sEcret-2', 'sEcret-3', 'sEcret-4', 'sEcret-5', 'sEcret-6', 'sEcret-7', 'sEcret-8', 'sEcret-9'];
+  it('every spelling the parser knows, in linked ODBC rows, a refused one, and a back-end Connect: the base file, the report and the errors hold none', async () => {
+    const real = lk().accessReader.bind(lk());
+    const rows = [
+      { Name: 'R1', Type: 4, ForeignName: 'dbo.A', Connect: `ODBC;DSN=S;UID=u;PWD=${secrets[0]}` },
+      { Name: 'R2', Type: 4, ForeignName: 'dbo.B', Connect: `ODBC;DSN=S;UID=u;pwd=${secrets[1]}` },
+      { Name: 'R3', Type: 4, ForeignName: 'dbo.C', Connect: `ODBC;DSN=S;UID=u;Password = ${secrets[2]} ` },
+      { Name: 'R4', Type: 4, ForeignName: 'dbo.D', Connect: `ODBC;DSN=S;UID=u;PASSWORD={${secrets[3]};x}}y}` },
+      { Name: 'R5', Type: 4, ForeignName: 'dbo.E', Connect: `ODBC;DRIVER={SQL Server};SERVER=h;PWD=${secrets[4]};PWD=${secrets[5]}` }, // duplicated: refused
+      { Name: 'R6', Type: 4, ForeignName: 'dbo.F', Connect: `ODBC;FILEDSN=x;PWD=${secrets[6]}` }, // refused
+      { Name: 'R7', Type: 4, ForeignName: 'dbo.G', Connect: `ODBC;DSN=S;Trusted Connection=Yes;PWD=${secrets[7]}` },
+      { Name: 'Back', Type: 6, Database: 'C:\\nowhere\\Back.accdb', ForeignName: 'T', Connect: `;DATABASE=C:\\nowhere\\Back.accdb;PWD=${secrets[8]}` },
+    ];
+    vi.spyOn(lk(), 'accessReader').mockImplementation((p: string) => {
+      const x = real(p);
+      const r = new Proxy(x.r, { get: (t, k) => { const v = Reflect.get(t, k, t); return k === 'getTable' ? (n: string) => (n === 'MSysObjects' ? { getData: () => rows } : t.getTable(n)) : typeof v === 'function' ? v.bind(t) : v; } });
+      return { ...x, r };
+    });
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a) => { errors.push(a.map(String).join(' ')); });
+    let result: unknown;
+    try { result = await s.importAccessTables(access, [], undefined, undefined, undefined, undefined, false, false, true); } catch (e) { errors.push(String(e)); }
+    spy.mockRestore();
+    expect(result).toMatchObject({ ok: true });
+    const linked = (result as { links: { name: string }[] }).links.map((l) => l.name);
+    expect(linked).toEqual(['R1', 'R2', 'R3', 'R4', 'R7']);
+    s.close(); opened.splice(opened.indexOf(s), 1);
+    const bytes = readdirSync(dir).filter((n) => n.startsWith('front.basecraft')).map((n) => readFileSync(join(dir, n)).toString('latin1')).join('\0');
+    const text = JSON.stringify(result) + errors.join('\n');
+    for (const secret of secrets) { expect(bytes).not.toContain(secret); expect(text).not.toContain(secret); }
+    expect(bytes).toContain('DSN=S'); // the check reads the real file
+  });
+});

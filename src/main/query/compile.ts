@@ -20,7 +20,7 @@ import { schemaOf } from './attach';
 import { headRanges, PREFIX_CHARS, rangeHead } from '../../shared/text-prefix-ranges';
 
 export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */ }
-export interface CompileOptions { locale: string; tick?: boolean /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
+export interface CompileOptions { locale: string; tick?: boolean | 'each' /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts); 'each': one term per source (a served call's limit only: true keeps the one term it always had) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
   /** `probe(select, limit)`: how many rows (at most `limit`) the one-table SELECT `select` returns, undefined if unknown (see `cond`). Only the speed of a query depends on it, never its rows or their order. */
   probe?: (select: SqlFragment, limit: number) => number | undefined }
 /** Deliberate ceiling of the probe (cond): a one-table query (sorted or not) whose native criterion matches at most `rows` rows is read through its index. SQLite builds the whole
@@ -67,7 +67,7 @@ const sortKeys = (x: F, dir: 'asc' | 'desc'): F => cat('bc_skey(', x, `) ${dirOf
  *  closed FieldType set, is the only text written in the SQL. */
 export function orderKeys(columnSql: string, type: FieldType, dir: 'asc' | 'desc'): string {
   if (!/^[A-Za-z]+$/.test(type)) throw new Error(`bad field type: ${type}`);
-  return sortKeys({ sql: `bc_val('${type}', ${columnSql})`, params: [] }, dir).sql;
+  return sortKeys({ sql: `bc_val('${type}', ${type === 'hyperlink' ? `bc_linktext(${columnSql})` : columnSql})`, params: [] }, dir).sql;   // a Hyperlink sorts on its display text, as the table does
 }
 
 /** A SELECT being compiled, with the SQL alias of each of its sources. */
@@ -1046,7 +1046,8 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const early = cover !== undefined ? whereOf() : undefined;   // a table alone: its FROM numbers no alias, so the WHERE may be compiled first (the SQL of a statement not covered stays as it was)
     if (cover === null && keptIndex === kept0) notIndexed = true;
     const guard = typeof cover === 'string' ? `typeof("${lvl.alias.get(only)}".${quoteIdent(cover)}) IS NOT NULL` : '';
-    const tick = opts.tick && sel.sources.length ? `bc_tick(${sel.sources.map((s) => (s.kind === 'table' ? `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}` : `"${lvl.alias.get(s)}"."c0"`)).join(', ')})` : '';   // first, and one column of every source: the innermost loop evaluates it for each row it scans
+    const tickOf = (s: (typeof sel.sources)[number]) => (s.kind === 'table' ? `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}` : `"${lvl.alias.get(s)}"."c0"`);
+    const tick = opts.tick && sel.sources.length ? (opts.tick === 'each' ? sel.sources.map((s) => `bc_tick(${tickOf(s)})`).join(' AND ') : `bc_tick(${sel.sources.map(tickOf).join(', ')})`) : '';   // first. true: one column of every source, the innermost loop evaluates it for each row it scans. 'each': one term per source, each coded at its own loop level, so a term of the WHERE that rejects in an outer loop does not hide the inner ones from the clock
     const whereSql = (): F | '' => { const c = early !== undefined ? early : whereOf(); if (tick) return cat(' WHERE ', tick, c ? cat(' AND (', c, ')') : '', guard ? ' AND ' + guard : ''); return guard ? cat(' WHERE ', c ? cat('(', c, ') AND ') : '', guard) : c ? cat(' WHERE ', c) : ''; };
 
     let i = 0; // sources in binding order: joins flattened left to right

@@ -75,6 +75,9 @@ export const sameView = (a: DocMode, b: DocMode | undefined): boolean => a === b
 /** A form in its Form or Datasheet view (none runs in Design or Layout view). */
 export const isRunningForm = (t: DocTab): boolean => t.kind === 'form' && !editsDesign(t.mode);
 /** OpenForm in Dialog mode of a form already open only activates it (R12), unless it is in Design or Layout view: no form runs there. */
+/** A datasheet open in Add mode (or asked in it) is only activated, as Access does: its mode and the records it lists stay (the arguments of a second OpenTable / OpenQuery are not applied). */
+export const addActivates = (t: DocTab, mode: DocMode, args: OpenArgs | undefined): boolean =>
+  (t.kind === 'table' || t.kind === 'query') && t.mode === mode && (args?.dataMode === 'add' || t.openArgs?.dataMode === 'add');
 export const dialogActivates = (t: DocTab, args: OpenArgs | undefined): boolean => args?.windowMode === 'dialog' && !editsDesign(t.mode);
 /** A form in Form view with Pop Up: a floating window of its own (PopupHost), in tabbed and overlapping hosts alike. */
 export const isPopup = (t: DocTab): boolean => !!t.win?.popup && !t.dialog && !editsDesign(t.mode);
@@ -115,7 +118,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
         return { ...s, tabs: [...s.tabs, tab], activeId: tab.id };
       }
       const existing = a.isNew ? undefined : s.tabs.find((t) => isDoc(t, a.kind, a.name));
-      if (existing && dialogActivates(existing, a.args)) return { ...s, activeId: existing.id };   // R12: an open form is only activated
+      if (existing && (dialogActivates(existing, a.args) || addActivates(existing, a.mode, a.args))) return { ...s, activeId: existing.id };   // R12: an open form is only activated
       if (existing) {
         const mode = reopenMode(existing, a.mode);
         // with args (a macro's Open): they replace the tab's; in the same view its records are read again under them (R8). A design

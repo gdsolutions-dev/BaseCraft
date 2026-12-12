@@ -6,6 +6,7 @@ export type SheetTab = 'format' | 'data' | 'event' | 'other' | 'all';
 export interface PropertySheetContext {
   display: DisplayContext;                      // langue de l'interface + région
   fields: string[];                             // champs de la source du document
+  fieldDatePicker?(field: string): unknown;     // Show Date Picker du champ lié d'une zone de texte (sa valeur quand la zone n'a pas la sienne)
   objects(kind: 'form' | 'report'): string[];   // pour SourceObject
   tables: string[]; queries: string[];          // pour RecordSource et RowSource (requêtes utilisables après A3)
   /** Le document ouvert (son onglet, son nom, son état actuel) : les macros incorporées de l'onglet Événement s'y enregistrent (R16). */

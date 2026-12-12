@@ -16,6 +16,7 @@ import { relationsOf, createTable, dataDesign, DesignValidationError, dropTable,
 import { inTransactionAsync } from '../db/tx';
 import { isLinkName } from '../links/store';
 import { macroWrites } from '../db/data-macro-run';
+import { LIMIT_ERROR, remaining, startLimit } from '../db/deadline';
 import { deleteRowsWithMacros, insertRow, updateRow } from '../db/write-layer';
 import { compileAction, compileUpdateRows, idsOf, recordsOf } from './compile';
 import { writeTarget } from '../../shared/query/bind';
@@ -61,9 +62,9 @@ export function perTable(x: QueryDb, ref: QueryRef): QueryRef[] | null {
 }
 
 /** The bound action query of `ref` and its compiled rows (bc:invalidArgument for a select query; source.ts's errors). */
-function prepare(x: QueryDb, ref: QueryRef, params: Record<string, CellInput>, info: LocaleInfo, b = resolve(x, ref, true)) {
+function prepare(x: QueryDb, ref: QueryRef, params: Record<string, CellInput>, info: LocaleInfo, b = resolve(x, ref, true), tick: false | 'each' = false) {
   try {
-    return { b, ...compileAction(b, paramValues(b, params, info), { locale: info.locale }) };
+    return { b, ...compileAction(b, paramValues(b, params, info), { locale: info.locale, ...(tick && { tick }) }) };
   } catch (e) {
     throw invalidQueryError(e, false) ?? e; // tooComplex
   }
@@ -124,6 +125,8 @@ export async function runAction(x: QueryDb, ref: QueryRef, params: Record<string
 }
 
 async function runOne(x: QueryDb, ref: QueryRef, params: Record<string, CellInput>, opts: RunActionOptions, ctx: QueryCtx & { now: () => Date; tick?: (done: number, total: number) => Promise<void> }, resolved: BoundQuery | undefined, own: { end?: () => void }): Promise<ActionResult> {
+  const left = remaining(opts);
+  const until = left !== undefined ? performance.now() + left : undefined;   // an overall limit, apart from the per-record clock of the write layer (which it neither starts nor resets)
   const parts = perTable(x, ref);
   if (parts) {
     const front = queryConn(x).dbOf('local', true);
@@ -131,7 +134,7 @@ async function runOne(x: QueryDb, ref: QueryRef, params: Record<string, CellInpu
       return await inTransactionAsync(front, async (): Promise<ActionResult> => {
         let count = 0;
         for (const part of parts) {
-          const r = await runAction(x, part, params, opts, ctx);
+          const r = await runAction(x, part, params, until === undefined ? opts : { ...opts, limitUntil: until }, ctx);
           if (!r.ok) throw new Refused(r);   // one table refused: nothing is written
           count = Math.max(count, r.count);
         }
@@ -142,7 +145,7 @@ async function runOne(x: QueryDb, ref: QueryRef, params: Record<string, CellInpu
       throw x2;
     }
   }
-  const { b, select, target } = prepare(x, ref, params, ctx.info, resolved);
+  const { b, select, target } = prepare(x, ref, params, ctx.info, resolved, until !== undefined && 'each');   // a limit: the read carries bc_tick, which ends it when the time is spent
   const db = queryConn(x).dbOf(b.targetSource ?? b.source, true); // a Make-Table's is the front-end (PF4); an Append's the source of its target
   const body = b.query.body;
   // read first (a query may read its own target), where its tables are: over several sources, on the front-end with the others attached
@@ -151,8 +154,9 @@ async function runOne(x: QueryDb, ref: QueryRef, params: Record<string, CellInpu
   const pb: BoundQuery = several ? { ...b, source: b.targetSource!, materialized: Object.assign(new Materialized(b.materialized), { names: new Map(b.materialized?.names) }) } : b;
   if (several) own.end = copyOthers(pb, b.targetSource!, db, (id) => queryConn(x).dbOf(id, false));
   const readDb = several || b.targetSource === undefined || b.targetSource === b.source ? db : queryConn(x).dbOf(b.source, false);
+  if (until !== undefined) { const lim = startLimit(Math.max(1, until - performance.now()), db, readDb); const was = own.end; own.end = () => { lim.end(); was?.(); }; }
   // an UPDATE over several tables of this base: its rows are the join's rows (one pass each), read once, in the order they are applied
-  const upd = body.k === 'update' && !isMixed(pb.source) && (b.sources.length > 1 || b.sources[0]!.kind !== 'table') ? compileUpdateRows(pb, paramValues(b, params, ctx.info), { locale: ctx.info.locale }, (src, f) => firstOfIndex(sourceDb(x, src), src.design!.name, f)) : null;
+  const upd = body.k === 'update' && !isMixed(pb.source) && (b.sources.length > 1 || b.sources[0]!.kind !== 'table') ? compileUpdateRows(pb, paramValues(b, params, ctx.info), { locale: ctx.info.locale, ...(until !== undefined && { tick: 'each' as const }) }, (src, f) => firstOfIndex(sourceDb(x, src), src.design!.name, f)) : null;
   // a saved query of its own ORDER BY, alone in the FROM, hands its rows out in that order (DAO: UPDATE q_top SET id = id + 1 over id DESC); any other join, by the records' numbers
   const queryOrder = b.sources.length === 1 && b.sources[0]!.kind === 'query' && (b.sources[0]!.inner?.query.body as { orderBy?: unknown[] } | undefined)?.orderBy?.length;
   const rows = upd
@@ -181,6 +185,7 @@ async function runOne(x: QueryDb, ref: QueryRef, params: Record<string, CellInpu
   };
   /** A row: its values converted, then written by `write`. */
   const row = async (v: ReturnType<typeof inputs>, write: (values: Record<string, CellInput>) => Promise<RowWriteResult>) => {
+    if (until !== undefined && performance.now() > until) throw new Error(LIMIT_ERROR);   // inside the transaction: everything is undone
     const r = await write(v.values);
     if (ctx.tick && (written + failed) % 500 === 499) await ctx.tick(written + failed + 1, rows.length); // the status bar's numbers: the rows of the read are the total
     if (r.ok) {

@@ -28,3 +28,10 @@ export const withQuerySheet = (def: Record<string, unknown>, layout: SheetLayout
 /** Les largeurs peuvent-elles être enregistrées ? Non : lien, exécution du Générateur (sql), requête directe, lecture seule, Runtime. */
 export const layoutSavable = (p: { kind: 'table' | 'query'; source?: { kind: string }; link: boolean; passThrough: boolean; readOnly: boolean; runtime: boolean }): boolean =>
   !p.link && p.source?.kind !== 'sql' && !p.passThrough && !p.readOnly && !p.runtime;
+
+/** A linked table's layout as it is asked about and kept in the front-end: without the sort and the filter, which are a way of reading the data
+ *  (closing a filtered Access link asks nothing, as before; its widths, frozen and hidden fields, order and look are kept). */
+export const linkLook = (l: SheetLayout): SheetLayout => {
+  const { orderBy: _o, orderByOnLoad: _l, filter: _f, filterTabs: _t, filterText: _x, filterOnLoad: _n, ...rest } = l;
+  return rest;
+};

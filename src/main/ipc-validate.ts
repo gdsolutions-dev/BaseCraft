@@ -6,7 +6,7 @@ import { isLocalAbsolute } from './trust';
 import { uncPath } from './links/network';
 import { localTarget, thisMachine, type Machine } from './this-computer';
 import type { ContentState, LinkPick } from '../shared/api';
-import type { KeyedRead } from '../shared/record-source';
+import { MAX_AMONG, MAX_AMONG_CHARS, type KeyedRead } from '../shared/record-source';
 import {
   MAX_CRITERIA_CHARS, MAX_FILTERS, MAX_PRINT_HTML_CHARS, MAX_WHERE_CHARS, type FieldFilter, type NameChange, type ObjectKind, type PropertyItem, type PageRequest, type PrintRequest, type RowRef, type RecordSourceRef, type Relation, type RelationsLayout, type SaveTableRequest,
   type SourcePageRequest, type SourceSaveRequest, type QueryRef, type RunActionOptions, SETTING_KEYS, type AppSettings, type SettingKey, type LinkFileInfo,
@@ -22,11 +22,12 @@ import { parseSheetLayout, TOTAL_FNS, type SheetLayout, type TotalFn } from '../
 import { checkedPicture } from './db/resources';
 import { isResourceName } from '../shared/pictures';
 import { isTheme, type Theme } from '../shared/design/theme';
+import { readNavOptions, type NavOptions } from '../shared/nav-view';
 import { pngSize } from '../shared/png';
 import { cleanTitle, isValidIcon, MAX_APP_TITLE, type StartupOptions } from '../shared/startup';
 import type { CellInput, SqlValue } from '../shared/coerce';
 import { validExportSpec, validSavedExport, validSavedImport, type ServerExportRequest, type MarkupFormat, type ExportSource, type ExportTextSpec, type SavedExport, type SavedImport } from '../shared/exchange';
-import { validFields, validSpec, type ImportField, type ImportPlan, type ImportSpec } from '../shared/import-text';
+import { validColumns, validFields, validSpec, type ImportField, type ImportPlan, type ImportSpec } from '../shared/import-text';
 import { parseDataMacros, type DataMacros } from '../shared/macro/data-macro';
 import { BaseFileError, FILE_EXTENSION, openFailureCode, pathTooLong } from './db/file-format';
 import type { AccessStructureSource, BackEndPlan } from '../shared/access-import';
@@ -220,7 +221,11 @@ export function sourcePageRequest(v: unknown): SourcePageRequest {
   if (v.byKey !== undefined) r.byKey = keyedRead(v.byKey);
   if (v.multiKeys !== undefined) r.multiKeys = v.multiKeys === true ? true : bad();
   if (v.multiJson !== undefined) r.multiJson = v.multiJson === true ? true : bad();
-  if (v.rowids !== undefined) r.rowids = Array.isArray(v.rowids) && v.rowids.length <= 500 && v.rowids.every((x) => Number.isInteger(x)) ? v.rowids as RowRef[] : bad();
+  if (v.among !== undefined) r.among = v.among === true && v.rowids !== undefined ? true : bad();
+  if (v.rowids !== undefined) {   // a form's own records: 500 integers; an Add-mode datasheet's (among): up to MAX_AMONG, an outer-join row's key being a short text
+    const ok = Array.isArray(v.rowids) && v.rowids.length <= (r.among ? MAX_AMONG : 500) && (!r.among || JSON.stringify(v.rowids).length <= MAX_AMONG_CHARS) && v.rowids.every((x) => Number.isInteger(x) || (r.among === true && typeof x === 'string' && x.length <= 40));
+    r.rowids = ok ? v.rowids as RowRef[] : bad();
+  }
   if (v.aggregates !== undefined) {
     if (!Array.isArray(v.aggregates) || v.aggregates.length > MAX_FIELDS) bad();
     r.aggregates = Array.from(v.aggregates, (a) => (isObj(a) && (TOTAL_FNS as readonly unknown[]).includes(a.fn) ? { field: lookupName(a.field), fn: a.fn as TotalFn } : bad()));
@@ -341,6 +346,19 @@ export function themeApplyArgs(t: unknown, kind: unknown, names: unknown): { the
   return { theme: themeArg(t), kind, names: names as string[] };
 }
 
+export const MAX_NAV_CATEGORIES = 100, MAX_NAV_GROUPS = 200, MAX_NAV_KEYS = 40000, MAX_NAV_NAME = 1000;
+/** The options bounded as the pane can produce them: categories, groups, keys and names (an object name is 64 characters, a group name is the user's). */
+function boundedNav(o: NavOptions): NavOptions {
+  const keys = (l: string[]) => l.length <= MAX_NAV_KEYS && l.every((k) => k.length <= MAX_NAV_NAME * 3);
+  if (o.categories.length > MAX_NAV_CATEGORIES || o.categories.some((c) => c.name.length > MAX_NAV_NAME || c.id.length > MAX_NAV_NAME || c.groups.length > MAX_NAV_GROUPS
+    || c.groups.some((g) => g.name.length > MAX_NAV_NAME || g.id.length > MAX_NAV_NAME || !keys(g.items)))
+    || !keys(o.hidden) || !keys(o.hiddenIn) || !keys(o.hiddenCategories) || Object.values(o.hiddenGroups).some((l) => !keys(l)) || Object.keys(o.hiddenGroups).length > MAX_NAV_CATEGORIES * 5 || Object.keys(o.hiddenGroups).some((k) => k.length > MAX_NAV_NAME)) bad();
+  return o;
+}
+/** The two arguments of saveNavOptions: the options, and the options the sender loaded (absent: the save replaces). Both bounded, then read tolerantly. */
+export function navSaveArgs(o: unknown, base: unknown): [NavOptions, NavOptions | undefined] {
+  return [boundedNav(readNavOptions(navOptionsArg(o))), base === undefined ? undefined : boundedNav(readNavOptions(navOptionsArg(base)))];
+}
 /** The Navigation Pane options to save: a plain object; the main process re-reads it through readNavOptions. */
 export function navOptionsArg(v: unknown): Record<string, unknown> {
   if (!isObj(v)) bad();
@@ -608,9 +626,9 @@ export const importSpecOrNull = (v: unknown): ImportSpec | null => (v === null ?
  *  string per field (at most 255 entries of at most 255 characters). */
 export function linkFields(v: unknown): ImportField[] { return validFields(v) ?? bad(); }
 export function linkColumns(v: unknown, fields: ImportField[]): string[] | null {
-  if (v === null) return null;
-  if (!Array.isArray(v) || v.length > 255 || v.length !== fields.length || !v.every((c) => typeof c === 'string' && [...c].length <= 255)) bad();
-  return [...v] as string[];
+  const c = validColumns(v, fields);
+  if (c === undefined) bad();
+  return c;
 }
 
 /** Shape of an import plan; runImport checks the names against the base. */

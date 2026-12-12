@@ -29,6 +29,8 @@ import { FormFilterView } from './FormFilterView';
 import { FilterByFormSheet, type FilterByFormHandle } from '../datasheet/FilterByFormSheet';
 import { stateOfTabs, tabsOfState, type FilterTab } from '../datasheet/filter-forms';
 import { runFilterCommand, saveQuery, type FilterCommand, type FilterHost } from '../datasheet/filter-forms-run';
+import { linkText, parseLink } from '../../shared/hyperlink';
+import { editBoundLink, mayEditLink, openLinkValue } from './open-link';
 import { activeFilter, filterValues, NO_FILTER, selectionCriteria, lookupTextCriteria, pickCriteria, typedCriteria, withCriteria, type FilterState, type SelectionFilter } from '../datasheet/filter-model';
 import { FilterMenu, type BuiltList, type FilterMenuState } from '../datasheet/FilterMenu';
 import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from '../datasheet/CellMenu';
@@ -93,7 +95,7 @@ import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
 import { SplitFormView } from './SplitFormView';
 import { NavigationBar } from '../datasheet/NavigationBar';
-import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
+import { PRINT_ALL, printAllRows, withPrintMarks } from './print-record';
 import { useBaseOptions } from '../shell/startup';
 import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, embeddedView, firstRun, openingMode, runViewFor, withColumnOrder, withColumnWidths } from './views';
 import { nextTrail, type Trail } from './focus-trail';
@@ -1276,15 +1278,24 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const typed = Object.hasOwn(s.pending, hit.f.name);   // this field was typed in and is not saved: the entry is the value (a text), else none until it is saved
     let value: SqlValue | undefined = typed ? (cellKind(fd(hit.f)) === 'text' && hit.c.kind !== 'comboBox' && hit.c.kind !== 'listBox' ? String(s.pending[hit.f.name] ?? '') : undefined)
       : s.isNew || !s.info || s.index >= s.total ? undefined : s.values[s.info.fields.indexOf(hit.f)] ?? null;
+    const linked = field.props.type === 'hyperlink' && typeof value === 'string' ? value : undefined;   // the stored string; the filter and the shown text use the display text
+    if (linked !== undefined) value = linkText(linked);
     try { if (value !== undefined) selectionCriteria('equals', field, value); } catch { value = undefined; }   // a BLOB: no filter on it
     const lookup = (hit.c.kind === 'comboBox' || hit.c.kind === 'listBox' ? listsNow.current[hit.c.name]?.data.text : undefined) as ReadonlyMap<SqlValue, string> | undefined;   // the text a list shows, which a text filter compares
     const shown = value === undefined ? '' : lookup?.get(value) ?? controlTexts(hit.c, hit.f, value, undefined, display).display;
     const canPaste = (await api.app.readClipboard()) !== '';
     const en = controlEnabled(hit.c, s, hit.f);
-    const editable = !ro && !en.disabled && !en.readOnly;
+    const editable = mayEditLink({ ro, ...en });
     const apply = (criteria: string) => void setCriteria(field.name, criteria);
     setCellMenu({ ...at, groups: cellMenuGroups(t, {
-      field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet', selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)), lang: i18.language,
+      field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet',
+      ...(field.props.type === 'hyperlink' ? { link: {
+        hasValue: linked !== undefined && linked !== '',
+        edit: () => void editBoundLink(modal, linked ?? '', (v) => records.edit(field.name, v), { ro, ...en }),
+        open: () => void openLinkValue(modal, linked ?? ''),
+        copy: () => void api.app.writeClipboard(parseLink(linked ?? '').address),
+        remove: () => { if (editable) records.edit(field.name, ''); },
+      } } : {}), selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)), lang: i18.language,
       run: {
         period: (p) => apply(periodCriteria(p, weekStartOf(ctx.region.locale))), part: (x) => apply(partCriteria(x, field.name)),
         clip: (cmd) => { focusCtl(name); void api.app.edit(cmd); },
@@ -1377,7 +1388,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const host: FilterHost = {
       modal, t, ctx: { lang: langOf(), region: localeInfo(region) }, fields: info.fields.map(fd), source: ref.kind === 'sql' ? null : ref.name,
       state: filterRef.current, sort: records.snapshot.sort,
-      values: async (name) => { const read = records.valuesReader(name); return read ? filterValues(read, info.fields.findIndex((x) => sameName(x.name, name)), { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 1000 }) : null; },
+      values: async (name) => { const read = records.valuesReader(name); return read ? filterValues(read, info.fields.findIndex((x) => sameName(x.name, name)), { indexed: false, local: true, listIndexed: true, listNonIndexed: true, max: 1000 }, info.fields.find((x) => sameName(x.name, name))?.type === 'hyperlink' ? linkText : undefined) : null; },
       apply: async (next, sorts) => { if (sorts) await attempt(() => records.setSort(sorts)); await applyFilter(next); },
       picks: async (name) => {
         const f = info.fields.find((x) => sameName(x.name, name));
@@ -2010,7 +2021,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const onRowSelector = (i: number) => void userAttempt(() => records.goTo(i)).then(select);
   const nav = { messages, filter: filterState, onGo, onNew: () => void newRecord(), onToggleFilter: toggleFilter } as const;
   const sheetEl = (r: typeof root, split: boolean) => (
-        <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={r} focusHook={split ? splitHook : focusHook} {...nav}
+        <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} printRows={split ? null : printRows} root={r} focusHook={split ? splitHook : focusHook} {...nav}
           ro={ro || (split && effectiveProp(doc.props, 'SplitFormDatasheet', 'form') === 'readOnly')} nobar={split} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={allowFilters ? (control, at) => void filterMenu({ control, ...at }) : undefined} onCellMenu={(control, at) => void openControlMenu(control, at)}
           onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} onSaveRecord={() => void attempt(() => records.save(true))} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
           onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }}

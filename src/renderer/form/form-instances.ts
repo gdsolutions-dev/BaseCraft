@@ -46,7 +46,7 @@ export interface FormInstance {
    *  bc:commandUnavailable while another print runs, bc:printFailed. A cancelled dialog resolves. */
   printRecord(): Promise<void>;
   /** E6c: prints every record of the form (header, the detail once per record in the form's order and filter, footer), as Access's Print; an unbound
-   *  form prints as printRecord; rejects bc:commandUnavailable for the datasheet view, more than 5000 records, or while another print runs. */
+   *  form prints as printRecord; rejects bc:commandUnavailable for more than 5000 records, or while another print runs. */
   printAll(): Promise<void>;
   /** R9 (`value`: as setValue); throws bc:propertyNotSupported, bc:notFound||<name>. */
   setProperty(control: string, p: SettableProperty, v: Value): void | Promise<void>;

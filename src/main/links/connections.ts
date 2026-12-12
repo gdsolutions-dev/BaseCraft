@@ -141,6 +141,9 @@ const COPIES: (SourceKind | typeof ODBC)[] = ['access', 'text', 'excel']; // sou
 /** D1: the credential key (RemoteSources' `<scheme>://` form) and the "path" of an ODBC source. */
 export const odbcKey = (s: { params?: unknown }): string => { const p = (s.params ?? {}) as Record<string, unknown>; return odbcCredKey(typeof p.connection === 'string' ? p.connection : '', typeof p.user === 'string' ? p.user : ''); };
 
+/** The stored path of a linked file, as the route that links it demands: absolute, and a regular file (a missing one is told apart before). */
+const regularFile = (p: string): boolean => { try { return path.isAbsolute(p) && fs.statSync(p).isFile(); } catch { return false; } };
+
 export class LinkedSources {
   private conns = new Map<string, Entry>();
   private opens = 0;
@@ -186,6 +189,7 @@ export class LinkedSources {
     if (row.kind !== 'basecraft' && row.kind !== 'sqlite' && row.kind !== 'access' && row.kind !== 'text' && row.kind !== 'excel') return failed('unsupportedKind');
     const kind = row.kind;
     if (!fs.existsSync(p)) return failed('missingFile');
+    if (!regularFile(p)) return failed('cannotOpen'); // the rule of the incoming route: an absolute path to a file
     // the front-end itself: acquireLock would adopt its lock (same session id), and close() would release it
     if (samePath(p, this.deps.frontEnd)) return failed('cannotOpen');
     // an Excel copy is built by the session (async) and installed by setFileCache: none installed, or a failed build, is cannotOpen
@@ -331,10 +335,12 @@ export class LinkedSources {
    *  file, or one that is no zip, is left out: open reports it. */
   staleExcel(): { sourceId: string; path: string; links: { name: string; remote: string; props: ExcelLinkProps }[]; stamp: string }[] {
     const out: ReturnType<LinkedSources['staleExcel']> = [];
-    for (const s of sourceRows(this.front())) {
+    const rows = sourceRows(this.front());
+    for (const id of this.failedFile.keys()) if (!rows.some((s) => s.id === id)) this.failedFile.delete(id); // a source no link uses any more
+    for (const s of rows) {
       if (s.kind !== 'excel') continue;
       const p = resolveSourcePath(s, this.deps.frontEnd);
-      if (this.blocked(p) || !isZip(p)) continue;
+      if (this.blocked(p) || !regularFile(p) || !isZip(p)) continue;
       let r: ReturnType<LinkedSources['stampOf']>;
       try { r = this.stampOf(s.id, p, 'excel'); } catch { continue; }
       if (!r.links.length || this.conns.get(s.id)?.stamp === r.stamp || this.failedFile.get(s.id) === r.stamp) continue;
@@ -476,6 +482,7 @@ export class LinkedSources {
 
   close(): void {
     for (const id of [...this.conns.keys()]) this.drop(id);
+    this.failedFile.clear();
     this.closeRetired();
   }
 }

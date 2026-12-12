@@ -85,16 +85,20 @@ The goal: a good Excel user, without writing code, builds a small data-entry app
 - Detection of network shares and synced folders (OneDrive, Dropbox…)
 - Tables: Design view (field types, keys, multi-field indexes, table validation rule, lossless changes), Table Fields tab from the Datasheet
 - Datasheet: entry, sorting, filters (including Filter by Form and Advanced Filter/Sort; a sort is kept with the table and a filter stays behind Toggle Filter), a Click to Add column, Find and Replace (with Access's wildcards), deletion, per-row save; Copy (with the names of the columns, as text and as an HTML table) and Paste of one or several rows from a spreadsheet or another datasheet (Paste Append, a table of the rows refused, one Undo for the whole paste); Access's keys for records (Ctrl+' Ctrl+; Ctrl+Alt+Space, Shift+Enter, Ctrl+Z, Ctrl+A, Ctrl+- Ctrl++, F5, F8, Shift+F2, Ctrl+H)
-- Field properties: Format, Default Value, Validation Rule and Validation Text, Input Mask, Lookup fields
+- Field properties: Format, Default Value, Validation Rule and Validation Text, Input Mask, Show Date Picker, Lookup fields
+- Hyperlink fields: a Hyperlink field type shown as a link in datasheets and forms, with Edit Hyperlink (Ctrl+K), Open, Copy and Remove; imported from and exported to Access
 - Relationships window with referential integrity and cascades; Expression Builder
 - Expression engine with Access semantics (parser, evaluator, SQLite generator, domain functions DLookup, DCount, DSum…)
 - Queries: QBE grid and SQL view (with Undo and Redo in Design view), over local tables, linked files and servers in one query, Select, Group By, Parameter and action queries (see [Queries for an Access user](docs/queries.md))
 - Forms: Design view, Property Sheet, controls, Single Form, Continuous Forms, Datasheet, master/detail subforms, AutoForm
+- Control wizards: drawing a combo box, list box, command button or option group opens its wizard, as in Access (see [docs/control-wizards.md](docs/control-wizards.md)); a form shown as a datasheet can be printed
+- Add data mode: the OpenTable and OpenQuery macro actions open a datasheet for adding records only (Data Mode: Add)
 - Reports: band designer, grouping and totals, Print Preview, PDF export and printing, AutoReport; control names in expressions, Running Sum, Hide Duplicates, Filter, Order By, page header and footer rules and the On Page, On Retreat and On Error events, as in Access (see [Reports](docs/reports.md))
 - Import: text files (delimited and fixed width) and Excel; a row with a bad value is kept and the value left empty, with a count; saved imports and saved exports. Export: text files, Excel, XML, PDF, Word RTF, HTML, dBASE, Word Merge, an ODBC database and one object to Access, from the External Data tab or the Navigation Pane. Cut, Copy and Paste of objects
 - Linked tables: link the tables of another BaseCraft file or a SQLite file, Linked Table Manager; a linked table opens in Design view read-only, after a warning (as in Access)
 - Linked Access databases (`.accdb`, `.mdb`, password-protected ones too): link their tables read-only, refreshed when the file changes
 - Access import without Microsoft Access ("File only": keys, indexes, field properties, protected files; limits in [docs/access-import.md](docs/access-import.md))
+- The Access import also carries the Navigation Pane's groups and the ODBC links of the file (see [docs/access-import.md](docs/access-import.md))
 - System tables (`bc_objects`, `bc_fields`... ) can be queried read only, like MSysObjects in Access (see [docs/system-tables.md](docs/system-tables.md))
 - Linked text files (CSV, delimited, fixed width) and Excel sheets (`.xlsx`): read-only, refreshed when the file changes (see [docs/linked-files.md](docs/linked-files.md))
 - Split database: Database Tools › Split Database moves the tables to a shared data file; several workstations enter data in it at the same time, with Access's Write Conflict dialog and refresh interval (see [Split database and shared data file](#split-database-and-shared-data-file))

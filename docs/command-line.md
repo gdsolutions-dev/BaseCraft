@@ -155,6 +155,7 @@ Field properties (in each entry of `fields`):
 | `calculated` | `string` | A calculated field: the canonical expression, naming the other stored fields of the table in square brackets; `type` is its result type; the field cannot be written. |
 | `format` | `string` | The display format (as in Access: "Currency", "dd/mm/yyyy", "#,##0.00"). |
 | `inputMask` | `string` | The input mask (as in Access: "000-0000"). |
+| `showDatePicker` | `forDates|never` | Date/Time: Show Date Picker, the calendar button of the datasheet and of the controls bound to the field (default forDates). |
 | `lookup` | `object` | The Lookup tab: { kind: "values", values: [...] } or { kind: "table", table } or { kind: "fieldList", table }, with limitToList and the other keys listed under lookup keys. |
 | `columnWidth` | `integer` | The datasheet column width in twips (0 hides it). |
 
@@ -426,9 +427,9 @@ Actions of the closed catalogue and their arguments (`args` of an `action` item;
 | `OnError` | `GoTo` (`next`, `macroName`, `fail`), `MacroName` |
 | `OpenForm` | `FormName` (required), `View` (`form`, `datasheet`, `design`), `WhereCondition`, `DataMode` (``, `add`, `edit`, `readOnly`), `WindowMode` (`normal`, `dialog`), `OpenArgs` |
 | `OpenModule` | `ModuleName` (required), `ProcedureName` |
-| `OpenQuery` | `QueryName` (required), `View` (`datasheet`, `design`), `DataMode` (``, `edit`, `readOnly`) |
+| `OpenQuery` | `QueryName` (required), `View` (`datasheet`, `design`), `DataMode` (``, `add`, `edit`, `readOnly`) |
 | `OpenReport` | `ReportName` (required), `View` (`preview`, `print`, `design`), `WhereCondition` |
-| `OpenTable` | `TableName` (required), `View` (`datasheet`, `design`), `DataMode` (``, `edit`, `readOnly`) |
+| `OpenTable` | `TableName` (required), `View` (`datasheet`, `design`), `DataMode` (``, `add`, `edit`, `readOnly`) |
 | `PrintObject` |  |
 | `PrintOut` | `PrintRange` (`all`, `selection`, `pages`), `PageFrom`, `PageTo`, `PrintQuality` (`high`, `medium`, `low`, `draft`), `Copies`, `CollateCopies` (`yes`, `no`) |
 | `PrintPreview` |  |

@@ -65,6 +65,13 @@ describe('coerce', () => {
     expect(coerce(f('T', 'shortText'), 12.5, fr)).toEqual({ ok: true, value: '12,5' })
     expect(coerce(f('T', 'shortText'), 12.5, en)).toEqual({ ok: true, value: '12.5' })
     expect(coerce(f('T', 'longText'), 1234567.25, de)).toEqual({ ok: true, value: '1234567,25' })
+    expect(coerce(f('T', 'hyperlink'), 'www.example.com', en)).toEqual({ ok: true, value: 'www.example.com' })   // not typed (import, conversion): as given
+    expect(coerce(f('T', 'hyperlink'), 'ana@example.com', en)).toEqual({ ok: true, value: 'ana@example.com' })
+    expect(coerce(f('T', 'hyperlink'), 'ana@example.com', en, 'leading')).toEqual({ ok: true, value: 'mailto:ana@example.com' })
+    expect(coerce(f('T', 'hyperlink'), 'Site#https://a.org#tip', en)).toEqual({ ok: true, value: 'Site#https://a.org#tip' })
+    expect(coerce(f('T', 'hyperlink'), 'www.example.com', en, 'leading')).toEqual({ ok: true, value: 'http://www.example.com' })
+    expect(coerce(f('T', 'hyperlink'), 'www.example.com', en, 'all')).toEqual({ ok: true, value: 'www.example.com' })   // the engine stores what it is given
+    expect(coerce(f('T', 'shortText'), 'www.example.com', en)).toEqual({ ok: true, value: 'www.example.com' })
     expect(coerce(f('T', 'hyperlink'), 1e21, en)).toEqual({ ok: true, value: '1000000000000000000000' })
     expect(coerce(f('T', 'shortText'), -1e-7, fr)).toEqual({ ok: true, value: '-0,0000001' })
     expect(coerce(f('T', 'shortText', { size: 3 }), 12.5, de)).toEqual({ ok: false, error: 'tooLong' })

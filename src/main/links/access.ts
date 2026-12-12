@@ -222,7 +222,7 @@ export function accessDesign(t: Table, jet3 = false, o?: { files: true }): { des
       continue;
     }
     const fd = fieldOf(c, jet3, attachments.has(c.name.toLowerCase()));
-    if (fd && o?.files && fd.props.type === 'longText' && special.hyperlink.has(c.name.toLowerCase())) fd.props.accessHyperlink = true; // the value stays Access's whole string; a later version can turn the field into links
+    if (fd && o?.files && fd.props.type === 'longText' && !fd.props.textFormat && special.hyperlink.has(c.name.toLowerCase())) fd.props.type = 'hyperlink'; // the value stays Access's whole string (text#address#subaddress#tip)
     if (fd) fields.push(fd); else skipped.push(c.name);
   }
   return { design: { name: t.name, fields }, skipped, multi };

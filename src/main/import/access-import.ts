@@ -25,6 +25,7 @@ import { recordKey } from './record-key';
 import { putAttachmentSet } from '../db/attachments';
 import type { QueryCatalog } from '../../shared/query/bind';
 import { accessLinkedTables, relinkTables } from './access-links';
+import { linkOdbcTables } from './access-odbc-link';
 import { loadBackEnds, takeBackEndPlan, withLocated } from './access-backend';
 import { importDesigns } from './access-designs';
 import { startupFromAccess } from './access-startup';
@@ -35,6 +36,8 @@ import { brokenEnv, buildVbaEnv, importModules, settleCalls, settleVba, type Vba
 import { multiLookup, multiTable, withKey, type MultiTable } from './access-multivalue';
 import { importQueries } from './access-queries';
 import { withStructure } from './access-structure';
+import { mapNavPane, readNavPane, withNavMapping } from './access-nav-groups';
+import { navOptions, saveNavOptions } from '../db/navigation';
 
 /** One row of MSysRelationships: one field pair of a relationship (szObject: the child table, szReferencedObject: the parent). */
 export interface MSysRelRow { szRelationship: string; grbit: number; ccolumn: number; icolumn: number;
@@ -362,7 +365,6 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           if (first) lines.push(...first.lines, { code: 'structureNotRead', object: name });
         }
         for (const c of skipped) lines.push({ code: 'fieldSkipped', object: name, part: c });
-        for (const f of plain.fields) if (f.props.accessHyperlink === true) lines.push({ code: 'hyperlinkKept', object: name, part: f.name });
         lines.push(...counted.shorts);
         for (const c of counted.unread) lines.push({ code: counted.damagedFields.has(c) ? 'fieldUnread' : 'fieldSkipped', object: name, part: c });
         multiLeft.push(...counted.unread);
@@ -406,7 +408,17 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           const l = inTransaction(d.front, () => relinkTables(d.front, d.relink!.frontEndPath, d.relink!.importedFile, linked, d.relink!.open));
           links = l.links; linkLines.push(...l.lines);
         } catch { // no link, and the tables stay: each linked table says so
-          for (const t of linked) linkLines.push({ code: 'tableLinked', object: t.name, reason: t.kind === 'access' ? 'cannotOpen' : 'otherSource' });
+          for (const t of linked) if (t.kind !== 'odbc') linkLines.push({ code: 'tableLinked', object: t.name, reason: t.kind === 'access' ? 'cannotOpen' : 'otherSource' });
+        }
+      }
+      if (d.relink) {
+        // the tables the file links by ODBC: link definitions only, nothing is contacted (access-odbc-link.ts); a savepoint of its own
+        const odbc = linked.flatMap((t) => (t.kind === 'odbc' ? [{ name: t.name, odbc: t.odbc }] : []));
+        if (odbc.length) {
+          try {
+            const l = inTransaction(d.front, () => linkOdbcTables(d.front, odbc));
+            links = [...links, ...l.links]; linkLines.push(...l.lines);
+          } catch { for (const t of odbc) linkLines.push({ code: 'tableLinked', object: t.name, reason: 'odbcInvalid' }); }
         }
       }
       const known = [...d.tables, ...links.map((l) => ({ remote: l.remote, name: l.name })), ...(mig?.known ?? [])];
@@ -512,6 +524,28 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
     lines.push(res.ok ? { code: 'relationCreated', object: res.relation.name } : { code: 'relationIgnored', object: access, reason: res.reason });
   }
   for (const s of skipped) lines.push({ code: 'relationIgnored', object: s.access, reason: s.reason });
+  // The custom groups of the Navigation Pane come with a whole-file import (tables aside, which may be picked): queries, forms and reports, macros all ticked
+  if (d.queries && d.designs && d.macros) {
+    const pane = readNavPane(d.r);
+    if (pane === 'damaged') lines.push({ code: 'navGroupsUnread' });
+    else if (pane) {
+      try {
+        const local = new Map<string, string>();
+        const put = (kind: string, l: { remote: string; name: string }[]) => { for (const x of l) local.set(`${kind}:${x.remote.toLowerCase()}`, x.name); };
+        put('table', [...d.tables, ...links, ...(mig?.known ?? [])]); put('query', queries); put('form', forms); put('report', reports); put('macro', macros); put('module', modules);
+        const o = navOptions(d.front);
+        const m = mapNavPane(pane.tables, local, o.categories, pane.shown, pane.cut);
+        if (m.touched) {
+          try {
+            inTransaction(d.front, () => saveNavOptions(d.front, withNavMapping(o, m)));
+            lines.push({ code: 'navGroupsImported', object: String(m.imported), part: String(m.groups), n: m.shortcuts, todo: m.dropped });
+            if (m.leftOut) lines.push({ code: 'navGroupsLeftOut', n: m.leftOut });
+            if (m.flagged) lines.push({ code: 'navGroupsShown', n: m.flagged });
+          } catch { lines.push({ code: 'navGroupsNotSaved' }); }   // a limit passed, a read-only base: the pane stays as it was
+        }
+      } catch { lines.push({ code: 'navGroupsNotSaved' }); }   // a pane description that cannot be understood never fails the import
+    }
+  }
   if (missing) lines.push({ code: 'structureNotRead' });
   const macrosRead = (d.macros !== undefined || !!d.modules) && (d.macros === undefined || macrosOk) && (!d.modules || modulesOk);
   const last = finalCodes({ macrosRead, designsRead, queriesRead });

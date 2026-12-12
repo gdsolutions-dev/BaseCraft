@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,9 @@ import { Session } from '../session';
 import { localeInfo } from '../../shared/locale-format';
 import { f, t } from '../../shared/test-fixtures';
 import { actionCount, runAction } from './action';
-import type { QueryRef } from './source';
+import { compileSelect } from './compile';
+import { cappedTimeout } from './pass-through';
+import { resolve, type QueryRef } from './source';
 import { seedSales, seedSalesRelation } from './test-db';
 
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:\\Users\\x', windowsDriveType: () => 3 };
@@ -62,6 +64,123 @@ it('an update reports its rows to the status bar every 500 rows, the total being
   const r = await runAction(db, sqlRef('UPDATE Gros SET N = N + 1'), {}, opts0, { ...ctx, tick: async (d, n) => { ticks.push([d, n]); } });
   expect(r).toEqual({ ok: true, count: 1200 });
   expect(ticks).toEqual([[500, 1200], [1000, 1200]]);
+});
+
+// An overall limit (a browser's call on the desktop's server): the rows are written one by one; once the time is spent the next row throws and the whole query is undone.
+// A window's query has none (its user has Cancel, which ends the data process and SQLite undoes the transaction), so a long update still finishes.
+const longUpdate = async (limitMs: number | undefined) => {
+  createTable(db, t('Gros', [f('N', 'number')]));
+  db.exec('BEGIN');
+  const ins = db.prepare('INSERT INTO "Gros" ("N") VALUES (?)');
+  for (let i = 0; i < 1200; i++) ins.run(i);
+  db.exec('COMMIT');
+  let at = 1_000_000;
+  const spy = vi.spyOn(performance, 'now').mockImplementation(() => at);
+  try {
+    const run = runAction(db, sqlRef('UPDATE Gros SET N = N + 1'), {}, limitMs === undefined ? opts0 : { ...opts0, limitMs }, { ...ctx, tick: async () => { at += 70_000; } });
+    return await run.then((r) => ({ r }), (e: Error) => ({ e }));
+  } finally { spy.mockRestore(); }
+};
+it('an action query past its overall limit stops between records and is undone as a whole', async () => {
+  const o = await longUpdate(60_000);
+  expect((o as { e: Error }).e.message).toBe('bc:serverError|timeout|The server took too long to answer');
+  expect(rowsOf('Gros').map((r) => r[0]).slice(0, 3)).toEqual([0, 1, 2]);   // nothing of the 500 rows written before is left
+  expect(rowsOf('Gros').filter((r, i) => r[0] !== i)).toEqual([]);
+});
+it('a hostile read (a cross join of three tables) ends at the limit, nothing written', async () => {
+  createTable(db, t('Gros', [f('N', 'number')]));
+  db.exec('BEGIN');
+  const ins = db.prepare('INSERT INTO "Gros" ("N") VALUES (?)');
+  for (let i = 0; i < 3000; i++) ins.run(i);
+  db.exec('COMMIT');
+  const started = performance.now();
+  const e = await runAction(db, sqlRef('UPDATE Gros AS A, Gros AS B, Gros AS C SET A.N = A.N + 1'), {}, { ...opts0, limitMs: 200 }, ctx).then(() => null, (x: Error) => x);
+  expect(e?.message).toBe('bc:serverError|timeout|The server took too long to answer');
+  expect(performance.now() - started).toBeLessThan(5000);
+  expect(rowsOf('Gros').slice(0, 3).map((r) => r[0])).toEqual([0, 1, 2]);
+});
+it('a read whose rejecting term is over fewer tables than the join still ends at the limit', async () => {
+  createTable(db, t('Gros', [f('N', 'number')]));
+  db.exec('BEGIN');
+  const ins = db.prepare('INSERT INTO "Gros" ("N") VALUES (?)');
+  for (let i = 0; i < 600; i++) ins.run(i);
+  db.exec('COMMIT');
+  const started = performance.now();
+  const e = await runAction(db, sqlRef('UPDATE Gros AS A, Gros AS B, Gros AS C, Gros AS D SET A.N = A.N + 1 WHERE A.N + B.N + C.N < 0'), {}, { ...opts0, limitMs: 200 }, ctx).then(() => null, (x: Error) => x);
+  expect(e?.message).toBe('bc:serverError|timeout|The server took too long to answer');
+  expect(performance.now() - started).toBeLessThan(5000);
+});
+it('the rows changed and their order are the same with and without a limit, whatever the shape of the query', async () => {
+  const queries = [
+    'UPDATE Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client SET Clients.Ville = Clients.Ville & "!"',
+    'DELETE FROM Commandes WHERE Client IN (SELECT [N°] FROM Clients WHERE Ville = "Lyon")',
+    'INSERT INTO Archive (N, M) SELECT Client, Sum(Montant) FROM Commandes GROUP BY Client',
+    'INSERT INTO Archive (N, M) SELECT Client, Montant FROM Commandes UNION SELECT [N°], 0 FROM Clients',
+    'SELECT Nom, Ville INTO R2 FROM Clients ORDER BY Nom DESC',
+  ];
+  const play = async (limitMs: number | undefined) => {
+    session.close();
+    fs.rmSync(path.join(dir, 'test.basecraft'), { force: true });
+    session = Session.create(path.join(dir, 'test.basecraft'), { appVersion: '0.0.0', region: 'fr-FR', probe, sessionId: 'a' });
+    db = (session as unknown as { db: DatabaseSync }).db;
+    seedSales(db);
+    createTable(db, t('Archive', [f('N', 'number'), f('M', 'number')]));
+    const out: unknown[] = [];
+    for (const sql of queries) {
+      out.push(await runAction(db, sqlRef(sql), {}, limitMs === undefined ? opts0 : { ...opts0, limitMs }, ctx).catch((e: Error) => e.message));
+      for (const tb of ['Clients', 'Commandes', 'Archive', 'R2']) out.push(listTableNames().includes(tb) ? rowsOf(tb) : null);
+    }
+    return out;
+  };
+  const without = await play(undefined);
+  expect(await play(600_000)).toEqual(without);
+  expect(without.some((x) => typeof x === 'object' && x !== null && 'ok' in x && (x as { ok: boolean }).ok)).toBe(true);
+});
+it('the SQL of a statement with no limit is the one it always was: tick: true keeps its one term, only a limit asks one term per source', () => {
+  const sql = (tick?: boolean | 'each') => compileSelect(resolve(db, sqlRef('SELECT Clients.Nom, Commandes.Montant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client')), {}, { locale: 'fr-FR', ...(tick !== undefined && { tick }) }).sql;
+  expect(sql()).not.toContain('bc_tick');
+  expect(sql(false)).toBe(sql());
+  expect(sql(true)).toMatch(/ WHERE bc_tick\("[^"]+"\.rowid, "[^"]+"\.rowid\)$/);   // the single variadic term of main
+  expect(sql(true).replace(/ WHERE bc_tick\([^)]*\)$/, '')).toBe(sql());   // nothing else differs
+  expect(sql('each').match(/bc_tick\(/g)).toHaveLength(2);
+});
+it('the rows written and their order are the same with and without a limit over left joins, three tables and an unsorted INSERT ... SELECT on thousands of rows', async () => {
+  for (const n of ['Ga', 'Gb', 'Gc']) createTable(db, t(n, [f('K', 'number'), f('V', 'number')]));
+  createTable(db, t('Out', [f('A', 'number'), f('B', 'number'), f('C', 'number')]));
+  db.exec('BEGIN');
+  for (const n of ['Ga', 'Gb', 'Gc']) { const ins = db.prepare(`INSERT INTO "${n}" ("K", "V") VALUES (?, ?)`); for (let i = 0; i < 1500; i++) ins.run((i * 7) % 750, i); }
+  db.exec('COMMIT');
+  for (const sql of [
+    'INSERT INTO Out (A, B, C) SELECT Ga.V, Gb.V, Gc.V FROM (Ga INNER JOIN Gb ON Ga.K = Gb.K) INNER JOIN Gc ON Gb.K = Gc.K',
+    'INSERT INTO Out (A, B) SELECT Ga.V, Gb.V FROM Ga LEFT JOIN Gb ON Ga.K = Gb.K AND Gb.V < 300',
+    'INSERT INTO Out (A, B, C) SELECT Ga.V, Gb.V, Gc.V FROM (Ga LEFT JOIN Gb ON Ga.K = Gb.K) LEFT JOIN Gc ON Gb.K = Gc.K AND Gc.V > 1000',
+    'UPDATE Ga INNER JOIN Gb ON Ga.K = Gb.K SET Ga.V = Gb.V WHERE Gb.V > 700',
+  ]) {
+    const snap = () => rowsOf('Out').concat(rowsOf('Ga'));
+    const base = snap();
+    const without = await runAction(db, sqlRef(sql), {}, opts0, ctx);
+    const a = snap();
+    db.exec('DELETE FROM Out'); db.exec('DELETE FROM Ga'); db.exec('BEGIN');
+    const ins = db.prepare('INSERT INTO "Ga" ("K", "V") VALUES (?, ?)'); for (let i = 0; i < 1500; i++) ins.run((i * 7) % 750, i);
+    db.exec('COMMIT');
+    expect(snap()).toEqual(base);
+    expect(await runAction(db, sqlRef(sql), {}, { ...opts0, limitMs: 600_000 }, ctx)).toEqual(without);
+    expect(snap()).toEqual(a);
+    expect(a.length).toBeGreaterThan(base.length - 1);
+    db.exec('DELETE FROM Out');
+  }
+});
+it('a served pass-through statement ends at the smaller of the sheet timeout and what is left of the call, never none', () => {
+  expect([cappedTimeout(60, 30_000), cappedTimeout(10, 30_000), cappedTimeout(0, 30_000), cappedTimeout(0, 1)]).toEqual([30, 10, 30, 1]);
+});
+it('a limit of 0 is already spent, not no limit', async () => {
+  createTable(db, t('Gros', [f('N', 'number')]));
+  db.prepare('INSERT INTO "Gros" ("N") VALUES (1)').run();
+  const e = await runAction(db, sqlRef('UPDATE Gros SET N = N + 1'), {}, { ...opts0, limitMs: 0 }, ctx).then(() => null, (x: Error) => x);
+  expect(e?.message).toBe('bc:serverError|timeout|The server took too long to answer');
+});
+it('with no limit a long update finishes, whatever the clock says', async () => {
+  expect(await longUpdate(undefined)).toEqual({ r: { ok: true, count: 1200 } });
 });
 
 it('masks are not enforced by action queries', async () => {

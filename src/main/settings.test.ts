@@ -136,6 +136,11 @@ describe('O4 settings', () => {
     expect(readSettings({ propertyUpdateOptions: 'off' }).propertyUpdateOptions).toBe(true);
     expect(readSettings({ propertyUpdateOptions: false }).propertyUpdateOptions).toBe(false);
   });
+  it('reads controlWizards: on by default, off once the user turned it off', () => {
+    expect(readSettings({}).controlWizards).toBe(true);
+    expect(readSettings({ controlWizards: 'no' }).controlWizards).toBe(true);
+    expect(readSettings({ controlWizards: false }).controlWizards).toBe(false);
+  });
 });
 
 describe('ScreenTips and Quick Access Toolbar settings', () => {

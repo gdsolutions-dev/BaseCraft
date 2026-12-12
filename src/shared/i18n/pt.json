@@ -139,6 +139,7 @@
       "cut": "Recortar",
       "copy": "Copiar",
       "formatPainter": "Pincel de Formatação",
+      "useControlWizards": "Usar Assistentes de Controle",
       "showClipboard": "Área de Transferência",
       "filter": "Filtrar",
       "filterSelection": "Seleção",
@@ -864,6 +865,7 @@
       "pythonFunctionAmbiguous": "Vários módulos têm uma função {{name}}: {{detail}}.",
       "badArgument": "Argumento inválido: {{name}}",
       "notUpdatable": "Esta origem não é atualizável: os seus registros não podem ser adicionados, alterados nem excluídos.",
+      "addModeUnavailable": "O modo Adicionar não está disponível para esta origem.",
       "runSqlSelect": "RunSQL espera uma consulta de ação (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1279,6 +1281,8 @@
     "allowZeroLength": "Permitir Comprimento Zero",
     "textFormat": "Formato de texto",
     "textFormats": { "plain": "Texto sem formatação", "rich": "Texto Rich" },
+    "showDatePicker": "Mostrar Seletor de Data",
+    "showDatePickerValues": { "forDates": "Para datas", "never": "Nunca" },
     "indexed": "Indexado",
     "auto": "Automático",
     "numberSizes": {
@@ -1444,6 +1448,7 @@
       "changed": "O registro foi alterado por outro usuário.",
       "progress": "Colando… {{done}} de {{total}}",
       "webLimit": "No navegador, uma colagem é limitada a {{count}} registros por vez: o servidor é consultado para cada registro. Nada foi colado.",
+      "addCeiling": "Apenas os primeiros {{count}} registros adicionados desde a abertura desta janela são listados. Os demais foram salvos: reabra a tabela para vê-los todos.",
       "undoTitle": "Desfazer colagem",
       "undoSummary": "Registros restaurados: {{count}}. Registros deixados como estão: {{failed}}. Foram alterados ou excluídos desde a colagem (referência do registro na primeira coluna):",
       "undoRefused": "O registro recusa os valores antigos.",
@@ -1553,6 +1558,11 @@
       "cancel": "Cancelar"
     },
     "cellMenu": {
+      "hyperlink": "Hiperlink",
+      "hyperlinkEdit": "Editar hiperlink",
+      "hyperlinkOpen": "Abrir hiperlink",
+      "hyperlinkCopy": "Copiar hiperlink",
+      "hyperlinkRemove": "Remover hiperlink",
       "cut": "Reco&rtar",
       "copy": "&Copiar",
       "paste": "Co&lar",
@@ -3674,6 +3684,7 @@
     "warnUnmappable_other": "{{count}} caracteres ausentes da codificação escolhida foram substituídos por “?”.",
     "warnRemoved_one": "{{count}} caractere de controle que o XML não pode conter foi omitido.",
     "warnRemoved_other": "{{count}} caracteres de controle que o XML não pode conter foram omitidos.",
+    "warnLinksDropped": "O Excel mantém no máximo {{limit}} links por planilha: mais {{dropped}} links foram gravados como texto simples.",
     "warnRenamed": "Nomes de campo alterados para caber no formato: {{count}}.",
     "warnTimes": "Horas descartadas (as datas do dBASE não têm hora): {{count}}.",
     "warnRounded": "Números arredondados ou deixados vazios (longos demais para o campo): {{count}}.",
@@ -3899,7 +3910,7 @@
   },
   "clipboard": { "empty": "A área de transferência do sistema não contém texto.", "content": "{{text}}" },
   "attachments": {"title": "Anexos", "add": "Adicionar…", "remove": "Remover", "open": "Abrir", "saveAs": "Salvar como…", "saveAll": "Salvar tudo…", "none": "Sem anexos.", "previous": "Anexo anterior", "next": "Próximo anexo", "manage": "Clique duas vezes para gerenciar os anexos", "openConfirm": "Abrir “{{name}}”? Um arquivo de um banco de dados pode conter código malicioso: abra-o apenas se confiar neste banco de dados.", "openConfirmRunnable": "“{{name}}” é um programa ou script: ao abri-lo, você o executa neste computador. Abra-o apenas se confiar neste banco de dados e em seu autor."},
-  "hyperlink": { "address": "Endereço (https://, http:// ou mailto:)", "text": "Texto a exibir", "invalid": "O endereço precisa começar com https://, http:// ou mailto:.", "open": "Abrir {{url}}?" },
+  "hyperlink": { "text": "Texto a exibir", "invalid": "O endereço precisa começar com https://, http:// ou mailto:.", "open": "Abrir {{url}}?", "editTitle": "Editar hiperlink", "addr": "Endereço", "tip": "Dica de tela", "sub": "Subendereço", "removeLink": "Remover link" },
   "migrate": {
     "title": "Assistente para Mover para um Servidor",
     "intro": "Este assistente move todas as tabelas locais do banco de dados atual para um banco de dados PostgreSQL ou SQL Server, com seus dados, chaves, índices e relacionamentos, e depois as substitui por tabelas vinculadas com os mesmos nomes. Primeiro é feito um backup do banco de dados. As regras de validação e os valores padrão calculados ficam no aplicativo, que passa a ser um aplicativo front-end.",
@@ -4381,6 +4392,7 @@
       "findWhatTooLong": "O texto a localizar tem mais de 255 caracteres.",
       "saveDuringEvent": "O registro não pode ser salvo nem alterado enquanto este evento (Antes de Atualizar, Antes de Inserir) está em execução.",
       "commandUnavailable": "O comando ou a ação não está disponível neste momento.",
+      "printTooMany": "A folha de dados tem mais de {{name}} registos e não pode ser impressa de uma só vez. Filtre-a para reduzir os registos ou imprima um relatório.",
       "folderMissing": "A pasta do arquivo de saída não existe.",
       "writeFailed": "Não foi possível gravar o arquivo de saída. Ele pode estar aberto em outro programa.",
       "mailUnavailable": "Não foi possível abrir nenhum programa de email. O PDF está na pasta exibida.",
@@ -4820,9 +4832,14 @@
       "queriesNote": "Uma consulta que o SQL do BaseCraft não lê é mantida como texto e listada no relatório.",
       "designs": "Formulários e relatórios",
       "designsNote": "As posições, os tamanhos, as fontes de dados, as imagens, os layouts e os eventos são mantidos. Com “Macros e módulos”, o código de cada formulário e relatório é convertido em Python. O que não pode ser mantido (um controle sem equivalente, uma expressão não compreendida) é listado no relatório.",
+      "navGroupsNote": "Este arquivo tem grupos personalizados no painel de navegação. Eles só vêm quando todas as consultas, formulários e relatórios, e macros e módulos são importados.",
       "macros": "Macros e módulos",
       "relink": "Revincular as tabelas vinculadas ({{n}})",
       "relinkNote": "Permanecem no seu arquivo Access e aqui são só de leitura.",
+      "odbcNote": "{{n}} delas são vinculadas por ODBC (um servidor ou uma fonte de dados). Nada é contatado agora.",
+      "odbcNoteLogin": "Um vínculo com usuário pede o login no primeiro uso. Um vínculo sem usuário conecta sem perguntar quando o conteúdo do banco está habilitado; fora de uma pasta confiável, o conteúdo fica desabilitado após a importação até você habilitá-lo.",
+      "odbcNoteMigrate": "{{n}} delas são vinculadas por ODBC e continuam vinculadas: os dados não são copiados (isso contataria o servidor). Nada é contatado agora.",
+      "odbcNoteNone": "{{n}} delas são vinculadas por ODBC: ficam de fora.",
       "backEnd": "Tabelas vinculadas ({{n}})",
       "backEndMigrate": "Trazer os dados do back-end para este banco de dados",
       "backEndMigrateNote": "Tabelas, registros, chaves, índices e relacionamentos são copiados: os formulários e as consultas continuam funcionando, em tabelas editáveis. Isto é uma cópia: o que for digitado depois no aplicativo Access não aparecerá aqui. Escolha “Revincular as tabelas vinculadas” se outras pessoas continuarem a usá-lo.",
@@ -4885,6 +4902,11 @@
       "line": {
         "tableImported": "Tabela “{{object}}”: linhas importadas: {{n}}.",
         "relationCreated": "Relacionamento “{{object}}” criada.",
+        "navGroupsImported": "Painel de navegação: {{object}} categoria(s) personalizada(s) com {{part}} grupo(s) e {{n}} atalho(s) trazidos; {{todo}} atalho(s) descartado(s) porque o objeto não foi importado.",
+        "navGroupsShown": "Painel de navegação: {{n}} grupo(s) ou atalho(s) podem ter sido ocultados no Access e são mostrados aqui. Oculte-os novamente no painel de navegação, se quiser.",
+        "navGroupsLeftOut": "Painel de navegação: {{n}} categorias, grupos ou atalhos foram deixados de fora porque um limite foi atingido.",
+        "navGroupsNotSaved": "Painel de navegação: não foi possível salvar os grupos personalizados; o painel continua como estava.",
+        "navGroupsUnread": "O arquivo está danificado: as tabelas do seu painel de navegação não puderam ser lidas por inteiro, por isso podem faltar grupos personalizados na cópia.",
         "keyAssumed": "Tabela “{{object}}”: o campo AutoNumeração “{{part}}” é tomado como chave primária.",
         "keyNotRead": "Tabela “{{object}}”: sem campo AutoNumeração, importada sem chave primária.",
         "relationNotEnforced": "Relacionamento “{{object}}” criada sem integridade referencial. {{reason}}",
@@ -4915,6 +4937,9 @@
         "tableUnsupported": "Tabela “{{object}}” não importada. {{reason}}",
         "tableLinked": "A tabela “{{object}}” é uma tabela vinculada do arquivo Access: não é importada.",
         "tableRelinked": "Tabela “{{object}}” vinculada a {{part}}.",
+        "tableOdbcLinked": "Tabela “{{object}}” vinculada à origem ODBC {{part}}. Ela pede o login no primeiro uso.",
+        "tableOdbcLinked_password": "Tabela “{{object}}” vinculada à origem ODBC {{part}}. O arquivo continha uma senha: ela foi omitida e será pedida no primeiro uso.",
+        "odbcLinksNote": "Vínculos ODBC foram criados. Nada foi contatado durante a importação: o BaseCraft pede que você se conecte na primeira vez que abrir um.",
         "backEndMigrated_one": "Back-end «{{object}}» migrado: {{n}} tabela copiada para este banco de dados.",
         "backEndMigrated_other": "Back-end «{{object}}» migrado: {{n}} tabelas copiadas para este banco de dados.",
         "dataFileSplit": "Os dados passaram para o arquivo de dados BaseCraft «{{object}}».",
@@ -4926,6 +4951,8 @@
         "tableLinked_notInFile": "Tabela vinculada “{{object}}” não revinculada: seu arquivo Access não contém mais essa tabela.",
         "tableLinked_cannotOpen": "Tabela vinculada “{{object}}” não revinculada: não foi possível ler seu arquivo Access.",
         "tableLinked_sameFile": "Tabela vinculada “{{object}}” não revinculada: ela aponta para o arquivo que está sendo importado.",
+        "tableLinked_odbcInvalid": "Tabela vinculada “{{object}}” não vinculada: sua conexão ODBC não pôde ser lida.",
+        "tableLinked_odbcUnsafe": "Tabela vinculada “{{object}}” não vinculada: sua conexão ODBC contém uma configuração que o BaseCraft não aceita de um arquivo (um caminho de arquivo, uma biblioteca de driver ou uma configuração repetida).",
         "relationIgnored": "Relacionamento “{{object}}” do arquivo Access não importada. {{reason}}",
         "tablesOnly": "As consultas, formulários, relatórios, macros e módulos não são importados.",
         "queryImported": "Consulta “{{object}}” importada.",
@@ -5023,7 +5050,6 @@
         "dataMacroActionLeft": "Tabela “{{object}}”: a ação {{part}} não existe aqui; foi mantida como comentário.",
         "propertyRelaxed": "Tabela “{{object}}”, campo “{{part}}”: o registro {{n}} do arquivo contradiz uma propriedade do campo. {{reason}} A propriedade foi flexibilizada para que a tabela mantenha chave, índices, regras e legendas; corrija o registro e defina a propriedade novamente.",
         "currencyRounded": "Tabela “{{object}}”, campo “{{part}}”: {{n}} valor(es) perderam as últimas casas decimais. Um campo Moeda é armazenado como um número que guarda cerca de 15 algarismos significativos.",
-        "hyperlinkKept": "Tabela “{{object}}”, campo “{{part}}”: um campo Hiperligação importado como Texto longo, com o endereço mantido (texto#endereço#subendereço#dica). As ligações chegarão numa versão posterior.",
         "relationsUnread": "Não foi possível ler os relacionamentos do arquivo, portanto nenhum foi criado. O arquivo parece danificado.",
         "fieldUnread": "Tabela “{{object}}”: não foi possível ler os valores do campo “{{part}}”. O arquivo parece danificado.",
         "rowsUnread": "Tabela “{{object}}”: uma parte dos registros não pôde ser lida ({{n}} lidos). O arquivo parece danificado e os outros registros não estão na cópia. Restaure um backup ou repare o arquivo com o Access (Compactar e Reparar) e importe-o novamente.",
@@ -5810,5 +5836,112 @@
       "contentDisabled": "Esta base contém conteúdo ativo (macros, código) que não está habilitado aqui. Habilite primeiro o conteúdo na barra de mensagens: os navegadores o executariam.",
       "failed": "Não foi possível iniciar o servidor:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Assistente de Caixa de Combinação",
+      "listBox": "Assistente de Caixa de Listagem",
+      "commandButton": "Assistente de Botão de Comando",
+      "optionGroup": "Assistente de Grupo de Opções"
+    },
+    "list": {
+      "mode": {
+        "question": "Como você deseja que a lista obtenha os valores?",
+        "source": "Quero que a lista obtenha os valores de outra tabela ou consulta.",
+        "values": "Digitarei os valores desejados.",
+        "find": "Localizar um registro no meu formulário com base no valor selecionado na lista."
+      },
+      "sourceQuestion": "Qual tabela ou consulta deve fornecer os valores da lista?",
+      "kind": {
+        "table": "Tabelas",
+        "query": "Consultas",
+        "both": "Ambos"
+      },
+      "fieldsQuestion": "Quais campos contêm os valores que você deseja incluir na lista? Os campos selecionados se tornam colunas da lista.",
+      "sortQuestion": "Em que ordem você deseja classificar os itens da lista? Você pode classificar por até quatro campos, em ordem crescente ou decrescente.",
+      "sortField": "Campo de classificação {{n}}",
+      "descending": "Decrescente",
+      "widthsQuestion": "Qual largura você deseja para as colunas da lista?",
+      "width": "Largura de {{field}} (cm)",
+      "hideKey": "Ocultar coluna de chave (recomendado)",
+      "valuesQuestion": "Quantas colunas você deseja na lista? Digite os valores desejados em cada célula.",
+      "columns": "Número de colunas",
+      "cell": "Linha {{row}}, coluna {{column}}",
+      "addRow": "Adicionar uma linha",
+      "rememberQuestion": "O que você deseja fazer com o valor escolhido na lista?",
+      "rememberLater": "Lembrar o valor para uso posterior.",
+      "rememberStore": "Armazenar o valor neste campo:",
+      "findQuestion": "Com qual campo do formulário o valor da coluna {{column}} deve ser comparado?",
+      "labelQuestion": "Qual rótulo você deseja para a lista?",
+      "groupLabel": "Opções"
+    },
+    "button": {
+      "question": "Que ação deve ocorrer quando o botão for clicado?",
+      "categories": "Categorias",
+      "actions": "Ações",
+      "category": {
+        "recordNavigation": "Navegação de Registros",
+        "recordOperations": "Operações com Registros",
+        "formOperations": "Operações com Formulários",
+        "reportOperations": "Operações com Relatórios",
+        "application": "Aplicativo",
+        "miscellaneous": "Diversos"
+      },
+      "action": {
+        "firstRecord": "Ir para o Primeiro Registro",
+        "lastRecord": "Ir para o Último Registro",
+        "nextRecord": "Ir para o Próximo Registro",
+        "previousRecord": "Ir para o Registro Anterior",
+        "addRecord": "Adicionar Novo Registro",
+        "deleteRecord": "Excluir Registro",
+        "duplicateRecord": "Duplicar Registro",
+        "saveRecord": "Salvar Registro",
+        "undoRecord": "Desfazer Registro",
+        "printRecord": "Imprimir Registro",
+        "closeForm": "Fechar Formulário",
+        "openForm": "Abrir Formulário",
+        "previewReport": "Visualizar Relatório",
+        "printReport": "Imprimir Relatório",
+        "quit": "Sair do Aplicativo",
+        "runMacro": "Executar Macro",
+        "runQuery": "Executar Consulta",
+        "findNext": "Localizar Próximo Registro",
+        "printForm": "Imprimir Formulário Atual",
+        "refreshForm": "Atualizar Dados do Formulário",
+        "removeFilter": "Remover Filtro"
+      },
+      "object": {
+        "form": "Qual formulário o botão deve abrir?",
+        "report": "Qual relatório o botão deve usar?",
+        "macro": "Qual macro o botão deve executar?",
+        "query": "Qual consulta o botão deve executar?"
+      },
+      "textQuestion": "Texto a ser exibido no botão:",
+      "nameQuestion": "Nome do botão:",
+      "link": {
+        "question": "O formulário aberto pelo botão deve mostrar dados específicos?",
+        "all": "Abrir o formulário e mostrar todos os registros.",
+        "specific": "Abrir o formulário e localizar dados específicos para exibir.",
+        "thisField": "Campo deste formulário:",
+        "thatField": "Campo do formulário a abrir:",
+        "none": "O formulário a abrir não tem campos para vincular, por isso é aberto com todos os registros."
+      },
+      "none": "Não há nada deste tipo no banco de dados."
+    },
+    "option": {
+      "labelsQuestion": "Que rótulo você quer para cada opção?",
+      "labelRow": "Nome do rótulo {{n}}",
+      "defaultQuestion": "Você quer que uma opção seja a escolha padrão?",
+      "defaultNone": "Não, não quero uma escolha padrão.",
+      "valuesQuestion": "Que valor você quer atribuir a cada opção?",
+      "typeQuestion": "Que tipo de controle você quer no grupo de opções?",
+      "type": {
+        "optionButton": "Botões de opção",
+        "checkBox": "Caixas de seleção",
+        "toggleButton": "Botões de alternância"
+      },
+      "captionQuestion": "Legenda do grupo de opções:"
+    },
+    "fieldsUnknown": "Não foi possível ler os campos do formulário, por isso as opções que dependem deles não são oferecidas."
   }
 }

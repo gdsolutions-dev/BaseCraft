@@ -49,7 +49,7 @@ export const SETTING_CHECKS: { [K in keyof AppSettings]: (v: unknown) => v is Ap
   defaultTextSize: intIn(1, 255), defaultNumberSize: oneOf('byte', 'integer', 'longInteger', 'single', 'double', 'decimal'),
   // No control character: the list is shown in an input and split on ';'.
   autoIndex: (v): v is string | null => v === null || (typeof v === 'string' && v.length <= 255 && !CONTROL.test(v)),
-  propertyUpdateOptions: bool,
+  propertyUpdateOptions: bool, controlWizards: bool,
   showTableNames: bool, outputAllFields: bool, autoJoin: bool,
   // The name goes into a CSS font-family: nothing that could close the string or the rule.
   queryFontName: (v): v is string => typeof v === 'string' && v.length >= 1 && v.length <= 64 && !/["\\;{}<>]/.test(v) && !CONTROL.test(v),

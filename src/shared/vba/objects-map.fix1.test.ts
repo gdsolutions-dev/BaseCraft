@@ -22,6 +22,10 @@ describe('Task 6 fix round 1', () => {
       'docmd.go_to_record(record="goTo")', 'docmd.set_warnings(warnings_on=True)', 'docmd.open_query(query_name="Q", data_mode="edit")',
       'docmd.open_table(table_name="T", data_mode="edit")'])
   })
+  it('2: DoCmd.OpenQuery / OpenTable with acAdd (0) carry the Add data mode', () => {
+    expect(body('DoCmd.OpenQuery "Q", acViewNormal, acAdd\nDoCmd.OpenTable "T", acViewNormal, acReadOnly')).toEqual([
+      'docmd.open_query(query_name="Q", data_mode="add")', 'docmd.open_table(table_name="T", data_mode="readOnly")'])
+  })
   it('2: OutputTo / SendObject without the object type or format are not guessed', () => {
     expect(body('DoCmd.OutputTo , "Q"\nDoCmd.SendObject acSendReport, "R"')).toEqual([
       '# TODO VBA (line 2, approx): DoCmd.OutputTo , "Q"', '# TODO VBA (line 3, approx): DoCmd.SendObject acSendReport, "R"', 'pass'])

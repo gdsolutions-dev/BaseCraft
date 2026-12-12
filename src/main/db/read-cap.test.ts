@@ -2,6 +2,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { RowCap, capped, readAll, sizeOf } from './read-cap';
 import { inHalves } from '../../web/transport';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { defaultProps } from '../../shared/field-types';
+import { createBaseFile, openBaseFile } from './file-format';
+import { readRowsAmong } from './rows';
+import { createTable, tableDesign } from './schema';
 
 describe('the size of an answer, counted where the rows are read', () => {
   it('weighs strings, binary and nested values, and stops counting past the limit', () => {
@@ -24,6 +31,23 @@ describe('the size of an answer, counted where the rows are read', () => {
     expect(() => capped(10, { rows: ['x'.repeat(20), 'y'.repeat(20)] })).toThrow('bc:tooLarge');
     expect(capped(10, { rows: ['x'.repeat(20)] }).rows).toHaveLength(1);
     expect(capped(undefined, { rows: ['x'.repeat(20), 'y'] }).rows).toHaveLength(2);
+  });
+});
+
+describe('an Add-mode (among) read of a table counts the rows as it reads them', () => {
+  it('over the cap with more than one row it is bc:tooLarge, one row alone never, no cap reads all', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcamong-'));
+    try {
+      createBaseFile(path.join(dir, 'a.basecraft'), '0.0.0');
+      const db = openBaseFile(path.join(dir, 'a.basecraft'), 'write', '0.0.0').db;
+      createTable(db, { name: 'T', fields: [{ name: 'Id', props: defaultProps('autoNumber') }, { name: 'M', props: defaultProps('longText') }] });
+      for (let i = 0; i < 20; i++) db.prepare('INSERT INTO T (M) VALUES (?)').run('y'.repeat(10_000));
+      const d = tableDesign(db, 'T'), ids = Array.from({ length: 20 }, (_, i) => i + 1), req = { offset: 0, limit: 20 };
+      expect(() => readRowsAmong(db, d, ids, req, 'en-US', [], 50_000)).toThrow('bc:tooLarge');
+      expect(readRowsAmong(db, d, ids, { offset: 0, limit: 1 }, 'en-US', [], 50).rows).toHaveLength(1);
+      expect(readRowsAmong(db, d, ids, req, 'en-US', []).rows).toHaveLength(20);
+      db.close();
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
 
@@ -52,5 +76,17 @@ describe('the browser asks a page again in halves', () => {
     const pictures = async (_ch: string, a: unknown[]) => { const l = a[0] as string[]; few(l); return Object.fromEntries(l.filter((n) => n !== 'p5').map((n) => [n, `data:${n}`])); };
     expect(await inHalves(pictures, 'resourcesGet', [names])).toEqual(Object.fromEntries(names.filter((n) => n !== 'p5').map((n) => [n, `data:${n}`])));
     await expect(inHalves(async () => { throw new Error('bc:tooLarge'); }, 'resourcesGet', [['p1']])).rejects.toThrow('bc:tooLarge');
+  });
+  it('an Add-mode (among) page too large is cut by offset and limit only: its list of keys is never split, so the pages stay the right ones', async () => {
+    const ids = Array.from({ length: 20 }, (_, i) => 100 + i), seen: unknown[][] = [];
+    const send = async (_ch: string, a: unknown[]) => {
+      const r = a[1] as { offset: number; limit: number; rowids: number[]; among?: boolean };
+      seen.push(r.rowids);
+      if (r.limit > 3) throw new Error('bc:tooLarge');
+      return { rows: ids.slice(r.offset, r.offset + r.limit).map((x) => [x]), rowids: ids.slice(r.offset, r.offset + r.limit) };
+    };
+    const got = (await inHalves(send, 'sourcesPage', [{ kind: 'table', name: 'T' }, { offset: 4, limit: 10, rowids: ids, among: true }])) as { rows: unknown[][] };
+    expect(got.rows.map((x) => x[0])).toEqual(ids.slice(4, 14));
+    expect(seen.every((x) => x.length === ids.length)).toBe(true);
   });
 });

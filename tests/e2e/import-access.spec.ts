@@ -207,6 +207,8 @@ test('the file alone brings its forms and reports, read from the file itself', a
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('report-carried').getByTestId('report-line-formImported')).toHaveCount(2);
     await expect(page.getByTestId('report-carried').getByTestId('report-line-reportImported')).toHaveCount(1);
+    // the custom category of the Navigation Pane and its group come along, said in one line
+    await expect(page.getByTestId('report-carried').getByTestId('report-line-navGroupsImported')).toContainText('1 catégorie(s) personnalisée(s) avec 1 groupe(s)');
     // no kind of object is left out, and nothing speaks of an export folder
     for (const id of ['tablesOnly', 'formsOnly', 'designsOnly', 'macrosOnly', 'designSkipped']) await expect(page.getByTestId(`report-line-${id}`), id).toHaveCount(0);
     await expect(page.getByTestId('import-report')).not.toContainText(fr.import.report.reason.unreadable);

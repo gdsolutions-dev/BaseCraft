@@ -1120,7 +1120,7 @@ describe('ribbon catalog (C11: every Access tab, group and command; placeholders
         "formDesign": [
           "view: viewForm viewDatasheet viewLayout viewDesign",
           "themes: themes themeColors themeFonts",
-          "controls: select textBox label button tabControl hyperlink navigationControl optionGroup insertPageBreak comboBox line toggleButton listBox rectangle checkBox unboundObjectFrame attachment optionButton subform boundObjectFrame image webBrowser chart insertImage insertModernChart",
+          "controls: select textBox label button tabControl hyperlink navigationControl optionGroup insertPageBreak comboBox line toggleButton listBox rectangle checkBox unboundObjectFrame attachment optionButton subform boundObjectFrame image webBrowser chart insertImage insertModernChart useControlWizards",
           "headerFooter: logo title dateTime",
           "tools: addExistingFields propertySheet tabOrder chartSettings subformInNewWindow viewCode convertMacros",
         ],

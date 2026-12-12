@@ -306,15 +306,15 @@ describe('review: argument forms measured on real Access macro text', () => {
     expect(one('OpenForm', 'F', '0', '', '', '-1', '0').def.items).toEqual([{ k: 'action', action: 'OpenForm', args: { FormName: 'F', View: 'form', WindowMode: 'normal' } }]);
     expect(one('OpenForm', 'F', '0', '', '', '1', '0').def.items).toEqual([{ k: 'action', action: 'OpenForm', args: { FormName: 'F', View: 'form', DataMode: 'edit', WindowMode: 'normal' } }]);
   });
-  it('OpenQuery/OpenTable data mode: 1 or empty no note, 2 is readOnly, 0 is mapped with argumentDropped', () => {
+  it('OpenQuery/OpenTable data mode: 1 or empty no note, 2 is readOnly, 0 is add', () => {
     expect(one('OpenQuery', 'Q', '0', '1').notes).toEqual([]);
     expect(one('OpenTable', 'T', '0').notes).toEqual([]);
     const q = one('OpenQuery', 'Q', '0', '2'), t = one('OpenTable', 'T', '0', '0');
     expect(one('OpenTable', 'T', '0', '2').def.items).toEqual([{ k: 'action', action: 'OpenTable', args: { TableName: 'T', View: 'datasheet', DataMode: 'readOnly' } }]);
     expect(q.def.items).toEqual([{ k: 'action', action: 'OpenQuery', args: { QueryName: 'Q', View: 'datasheet', DataMode: 'readOnly' } }]);
     expect(q.notes).toEqual([]);
-    expect(t.def.items).toEqual([{ k: 'action', action: 'OpenTable', args: { TableName: 'T', View: 'datasheet' } }]);
-    expect(t.notes).toEqual([{ code: 'argumentDropped', part: 'OpenTable.DataMode' }]);
+    expect(t.def.items).toEqual([{ k: 'action', action: 'OpenTable', args: { TableName: 'T', View: 'datasheet', DataMode: 'add' } }]);
+    expect(t.notes).toEqual([]);
   });
   it('SendObject of a report as a PDF: EMailDatabaseObject with the five fields; Edit Message No and a template are noted; any other object or format is a comment', () => {
     const send = (...r: string[]) => one('SendObject', ...r);

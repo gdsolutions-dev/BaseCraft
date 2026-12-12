@@ -139,7 +139,7 @@ const api: BasecraftApi = {
     setSortOrder: (id) => ipcRenderer.invoke(CH.baseSetSortOrder, id),
     navOptions: () => ipcRenderer.invoke(CH.baseNavOptions),
     dataSequence: () => ipcRenderer.invoke(CH.baseDataSequence),
-    saveNavOptions: (o) => ipcRenderer.invoke(CH.baseSaveNavOptions, o),
+    saveNavOptions: (o, base) => ipcRenderer.invoke(CH.baseSaveNavOptions, o, base),
   },
   theme: {
     get: () => ipcRenderer.invoke(CH.baseTheme),

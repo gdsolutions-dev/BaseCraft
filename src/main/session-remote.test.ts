@@ -196,6 +196,41 @@ describe('remote reads through a connector', () => {
     expect((await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values[0])).toEqual([2, 101, 103]);
   });
 
+  it('an action query on a server table stops at the overall limit of a served call and the server transaction is undone', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint);
+    const before = (await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values);
+    let at = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => (at += 70_000));   // each look at the clock is 70 s later
+    try {
+      for (const sql of ['UPDATE Clients SET Ville = "X"', 'DELETE FROM Clients WHERE Ville = "Lyon"', 'INSERT INTO Clients (id, Nom, Ville) SELECT id + 100, Nom, "Nice" FROM Clients']) {
+        await expect(s.runAction({ kind: 'sql', sql }, {}, { ...opts, limitMs: 60_000 })).rejects.toThrow('bc:serverError|timeout|');
+      }
+    } finally { spy.mockRestore(); }
+    expect((await s.page('Clients', { offset: 0, limit: 20 })).rows.map((r) => r.values)).toEqual(before);
+  });
+
+  it('a served call sets the statement limit of the server connection for its run and gives the link back after; one clock: the pull and the run share it', async () => {
+    s.setContentEnabled(s.activeContent().fingerprint);
+    fake.log.length = 0;
+    expect(await s.runAction({ kind: 'sql', sql: 'UPDATE Clients SET Ville = "Y" WHERE id = 1' }, {}, { ...opts, limitMs: 600_000 })).toMatchObject({ ok: true });
+    expect(fake.log.filter((x) => x.startsWith('limit:'))).toEqual(['limit:set', 'limit:null']);
+    fake.log.length = 0;
+    await s.runAction({ kind: 'sql', sql: 'UPDATE Clients SET Ville = "Z" WHERE id = 1' }, {}, opts);   // a window: no limit set
+    expect(fake.log.filter((x) => x.startsWith('limit:'))).toEqual([]);
+  });
+
+  it('a delete of thousands of server rows is one statement with no limit and chunks of a thousand under a limit', async () => {
+    for (const [extra, expected] of [[{}, ['delete']], [{ limitMs: 600_000 }, ['limit:set', 'delete', 'delete', 'delete', 'limit:null']]] as const) {
+      const many = testConnector({ tables: [clients, vue, villes], rows: { Clients: Array.from({ length: 2500 }, (_, i) => [i + 1, 'N' + i, 'Lyon']), Vue: [['Lyon', 2]] } });
+      const s2 = open({ connectors: { postgresql: many } });
+      s2.setCredential(KEY, 'ana', 'secret');
+      s2.setContentEnabled(s2.activeContent().fingerprint);
+      many.log.length = 0;
+      expect(await s2.runAction({ kind: 'sql', sql: 'DELETE FROM Clients' }, {}, { ...opts, ...extra })).toEqual({ ok: true, count: 2500 });
+      expect(many.log.filter((x) => x === 'delete' || x.startsWith('limit:'))).toEqual(expected);
+    }
+  });
+
   it('an UPDATE through a join that reaches a server record again with other values is refused, never written with the first row alone', async () => {
     s.setContentEnabled(s.activeContent().fingerprint);
     await s.runAction({ kind: 'sql', sql: 'DELETE FROM Notes' }, {}, opts);
@@ -610,7 +645,9 @@ describe('BaseCraft metadata on server links: rules, lists and defaults (C7 R11,
   it('a server link keeps its datasheet column widths in the front-end', () => {
     m.saveColumnWidths('Commandes', { Montant: 2400 });
     expect(m.tableDesign('Commandes').fields.find((x) => x.name === 'Montant')!.props.columnWidth).toBe(2400);
-    m.saveSheetLayout('Commandes', { rowHeight: 400 }); // ignored, no error
+    m.saveSheetLayout('Commandes', { rowHeight: 400, frozen: ['Montant'] }); // kept in the front-end too, with the widths
+    expect(m.tableDesign('Commandes').extra?.sheetLayout).toEqual({ rowHeight: 400, frozen: ['Montant'] });
+    expect(m.tableDesign('Commandes').fields.find((x) => x.name === 'Montant')!.props.columnWidth).toBe(2400);
   });
 
   it('the datasheet list of a server link\'s lookup field', async () => {
@@ -698,6 +735,29 @@ describe('BaseCraft metadata on server links: rules, lists and defaults (C7 R11,
       expect(lastTransaction()).toEqual(['begin', 'insert', 'commit']);
       expect(mf.log).not.toContain('plan');
       expect(await rows()).toEqual([[1, 2, 10], [2, 1, 5]]);
+    });
+
+    it('a served call sends the statements a desktop call sends: a refused row goes on, a timeout is a plain rollback, nothing is left on the connection', async () => {
+      const served = { limitMs: 600_000 };
+      const sent = () => mf.log.filter((x) => !x.startsWith('limit:'));
+      const desktop = async (text: string, o = anyway) => { mf.log.length = 0; const r = await m.runAction(sql(text), {}, o); return { r, log: sent(), rows: await rows() }; };
+      // a row the rules refuse, skipped: same result, same statements, same rows, with and without a limit
+      await desktop('UPDATE Commandes SET Montant = 2000');   // the connection is open from here on
+      const a = await desktop('UPDATE Commandes SET Montant = 2000');
+      const b = await desktop('UPDATE Commandes SET Montant = 2000', { ...anyway, ...served });
+      expect(b).toEqual(a);
+      // a timeout: the transaction ends with a plain rollback, the rows are as before, the connection serves the next call
+      const before = await rows();
+      let at = 1000;
+      const spy = vi.spyOn(performance, 'now').mockImplementation(() => (at += 70_000));
+      mf.log.length = 0;
+      try { await expect(m.runAction(sql('UPDATE Commandes SET Montant = 7'), {}, { ...opts, limitMs: 60_000 })).rejects.toThrow('bc:serverError|timeout|'); } finally { spy.mockRestore(); }
+      expect(mf.log.filter((x) => x === 'begin' || x === 'commit' || x === 'rollback' || x.startsWith('limit:'))).toEqual(['limit:set', 'begin', 'rollback', 'limit:null']);   // a plain rollback, then the link is given back
+      expect(await rows()).toEqual(before);
+      // after a served call, a desktop call carries no limit and sends what it sent before
+      const c = await desktop('UPDATE Commandes SET Montant = 2000');
+      expect(c).toEqual(a);
+      expect(mf.log.some((x) => x.startsWith('limit:'))).toBe(false);
     });
 
     it('a front-end rule refusal counts by cause; run anyway skips it', async () => {

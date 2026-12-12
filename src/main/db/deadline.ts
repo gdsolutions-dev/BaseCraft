@@ -25,6 +25,25 @@ export function endDeadline(db: DatabaseSync): void {
   if (i >= 0) active.splice(i, 1);
   (db as Clocked)[CLOCK] = undefined;
 }
+// An overall limit for a whole served call (an action query a browser publishes): apart from the per-record clock above, which it neither starts, disables nor resets.
+// Monotonic (performance.now). Read by bc_tick, so a statement compiled with tick (a cross join) ends too, and by `check`, which the row loops call.
+const LIMIT = Symbol('bc.limit');
+type Limited = { [LIMIT]?: number };
+/** The time left of a call's one clock (never 0: a spent limit is 1 ms), undefined: no limit. */
+export const remaining = (o: { limitMs?: number; limitUntil?: number }): number | undefined =>
+  o.limitUntil !== undefined ? Math.max(1, o.limitUntil - performance.now()) : o.limitMs;
+/** The end of a call's one clock as a performance.now() value, undefined: no limit. */
+export const limitEnd = (o: { limitMs?: number; limitUntil?: number }): number | undefined =>
+  o.limitUntil ?? (o.limitMs !== undefined ? performance.now() + o.limitMs : undefined);
+export const LIMIT_ERROR = 'bc:serverError|timeout|The server took too long to answer';
+/** `ms` undefined: no limit (check does nothing). Else `dbs` carry it (unless one already does) until `end`. */
+export function startLimit(ms: number | undefined, ...dbs: DatabaseSync[]): { check(): void; end(): void } {
+  if (ms === undefined) return { check() {}, end() {} };
+  const until = performance.now() + ms;
+  const mine = dbs.filter((d) => (d as Limited)[LIMIT] === undefined);
+  for (const d of mine) (d as Limited)[LIMIT] = until;
+  return { check() { if (performance.now() > until) throw new Error(LIMIT_ERROR); }, end() { for (const d of mine) (d as Limited)[LIMIT] = undefined; } };
+}
 /** Throws MacroRunaway when the clock is spent. */
 export function checkDeadline(db: DatabaseSync): void {
   const d = (db as Clocked)[CLOCK] ?? (active.length ? Math.max(...active) : undefined);   // the latest: none left that is not spent
@@ -33,5 +52,5 @@ export function checkDeadline(db: DatabaseSync): void {
 /** `bc_tick(...)`: 1, and an error once the write's time is spent (the clock is read every 16th row: a row costs less than a microsecond). */
 export function registerTick(db: DatabaseSync): void {
   let n = 0;
-  db.function('bc_tick', { deterministic: false, directOnly: true, varargs: true }, () => { if ((++n & 15) === 0) checkDeadline(db); return 1; });
+  db.function('bc_tick', { deterministic: false, directOnly: true, varargs: true }, () => { if ((++n & 15) === 0) { const l = (db as Limited)[LIMIT]; if (l !== undefined && performance.now() > l) throw new Error(LIMIT_ERROR); checkDeadline(db); } return 1; });
 }

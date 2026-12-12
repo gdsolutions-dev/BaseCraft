@@ -878,6 +878,8 @@ function simpleOperand(x: Expr, ctx: SqlCompileCtx): SqlFragment | null {
   if (x.k === 'str') return { sql: '?, ?', params: [null, x.v] };
   if (x.k === 'num') { const v = numLiteral(x.v); return v !== null && v.t === 'num' && v.d !== undefined ? null : { sql: '?, ?', params: [null, Number(x.v)] }; } // a Decimal literal goes through compileValue
   if (x.k === 'subject') {
+    const r = ctx.subject === undefined ? undefined : ctx.ref?.({ name: ctx.subject });
+    if (r) return { sql: `?, ${r.sql}`, params: [r.type, ...r.params] };
     const f = ctx.subject === undefined ? undefined : ctx.fields.find((y) => sameName(y.name, ctx.subject!));
     return f ? { sql: `?, ${quoteIdent(f.name)}`, params: [f.type] } : null;
   }

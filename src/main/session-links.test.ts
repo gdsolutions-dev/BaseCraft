@@ -5,7 +5,7 @@ import { join, posix } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createBaseFile, openBaseFile } from './db/file-format';
 import type { RiskProbe } from './db/location-risk';
-import { createTable } from './db/schema';
+import { createTable, setSheetLayout } from './db/schema';
 import { presenceEntry } from './db/presence';
 import { saveStartupOptions } from './db/startup';
 import { addLinks } from './links/store';
@@ -75,6 +75,41 @@ beforeEach(() => {
 afterEach(() => {
   for (const x of opened.splice(0)) x.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('the datasheet look of a link to a file that has its own layout', () => {
+  it('a width saved in the front-end keeps the file\'s layout; a layout saved there replaces it', () => {
+    const names = s.tableDesign('Clients').fields.map((x) => x.name);
+    const d = openBaseFile(data, 'write', '0.0.0').db;
+    try { setSheetLayout(d, 'Clients', { frozen: [names[0]!], orderBy: `[Clients].[${names[1]}]`, rowHeight: 30 }); } finally { d.close(); }
+    s.saveColumnWidths('Clients', { [names[1]!]: 1800 });
+    s.close(); opened.length = 0;
+    let r = open(fe);
+    expect(r.tableDesign('Clients').extra?.sheetLayout).toEqual({ frozen: [names[0]], orderBy: `[Clients].[${names[1]}]`, rowHeight: 30 });
+    expect(r.tableDesign('Clients').fields[1]!.props.columnWidth).toBe(1800);
+    r.saveSheetLayout('Clients', { rowHeight: 40 });
+    r.close(); opened.length = 0;
+    r = open(fe);
+    expect(r.tableDesign('Clients').extra?.sheetLayout).toEqual({ rowHeight: 40 });
+  });
+});
+
+describe('the datasheet look of a linked table (BaseCraft file, SQLite file)', () => {
+  it('is kept in the front-end across a reopening, and never written into the linked file', () => {
+    const before = readBack(data, `SELECT count(*) FROM bc_fields WHERE props LIKE '%columnWidth%'`);
+    const names = s.tableDesign('Clients').fields.map((x) => x.name);
+    s.saveColumnWidths('Clients', { [names[0]!]: 2100, [names[1]!]: 0 });
+    s.saveSheetLayout('Clients', { frozen: [names[1]!], order: [names[1]!, names[0]!] });
+    s.saveColumnWidths('T', { n: 1800 });
+    s.close();
+    opened.length = 0;
+    const r = open(fe);
+    const d = r.tableDesign('Clients');
+    expect([d.fields[0]!.props.columnWidth, d.fields[1]!.props.columnWidth]).toEqual([2100, 0]);
+    expect(d.extra?.sheetLayout).toEqual({ frozen: [names[1]], order: [names[1], names[0]] });
+    expect(r.tableDesign('T').fields.find((x) => x.name === 'n')!.props.columnWidth).toBe(1800);
+    expect(readBack(data, `SELECT count(*) FROM bc_fields WHERE props LIKE '%columnWidth%'`)).toBe(before);
+  });
 });
 
 describe('linked tables in the session (C1 Task 3)', () => {

@@ -61,6 +61,7 @@ export async function exportObject(env: { modal: ModalApi; region: LocaleInfo },
     if (r.warnings.ambiguous) lines.push(t('exchange.warnAmbiguous', { count: r.warnings.ambiguous }));
     if (r.warnings.truncated) lines.push(t('exchange.truncated', { count: r.warnings.truncated }));
     if (r.warnings.removed) lines.push(t('exchange.warnRemoved', { count: r.warnings.removed }));
+    if (r.warnings.linksDropped) lines.push(t('exchange.warnLinksDropped', { limit: 65530, dropped: r.warnings.linksDropped }));
     if (r.warnings.renamed) lines.push(t('exchange.warnRenamed', { count: r.warnings.renamed }));
     if (r.warnings.timesDropped) lines.push(t('exchange.warnTimes', { count: r.warnings.timesDropped }));
     if (r.warnings.rounded) lines.push(t('exchange.warnRounded', { count: r.warnings.rounded }));

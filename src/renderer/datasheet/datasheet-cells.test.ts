@@ -31,6 +31,14 @@ describe('datasheet cells', () => {
     expect(toCell(f('D', 'shortText', { inputMask: '99-00' }), '1 23', ctx)).toMatchObject({ displayData: '1 -23', data: '1 23' });
   });
 
+  it('a Hyperlink shows its display text as a link, edits and copies the stored four parts', () => {
+    const h = f('Site', 'hyperlink');
+    expect(toCell(h, 'Home#https://a.org/p#s#tip', ctx)).toMatchObject({ kind: GridCellKind.Text, displayData: 'Home', data: 'Home#https://a.org/p#s#tip', copyData: 'Home#https://a.org/p#s#tip', link: true });
+    expect(toCell(h, 'https://a.org', ctx)).toMatchObject({ displayData: 'https://a.org', data: 'https://a.org', link: true });
+    expect(toCell(h, null, ctx)).not.toHaveProperty('link');
+    expect(toCell(f('T', 'shortText'), 'x#y#', ctx)).not.toHaveProperty('link');
+  });
+
   it('yes/no reads the stored integer', () => {
     expect(toCell(f('A', 'yesNo'), 1, ctx)).toMatchObject({ data: true, readonly: false });
     expect(toCell(f('A', 'yesNo'), 0, ctx)).toMatchObject({ data: false });

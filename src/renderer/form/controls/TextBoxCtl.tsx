@@ -1,18 +1,22 @@
 // Zone de texte : <input>, ou <textarea> au-delà de deux lignes, sur un champ Texte long ou quand Entrée y fait une nouvelle ligne (Enter Key Behavior). Liée : texte affiché, ou modifiable
 // pendant la saisie ; calculée : son résultat (#Erreur, #Nom?) ; liée à un champ inconnu : #Nom?.
 import { CalendarDays } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKey } from 'react';
 import { entryCaret } from '../../datasheet/edit-keys';
 import { currentSettings } from '../../settings-store';
 import { typedValue } from '../calc';
 import { checkMasked, maskFills, renderMask } from '../../../shared/expr/input-mask';
 import { controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from '../control-values';
-import { isTimeFormat, pickedText, pickerDay, showsDatePicker } from '../date-picker';
+import { datePickerSetting, isTimeFormat, pickedText, pickerDay, showsDatePicker } from '../date-picker';
 import { controlEnabled, prop } from '../run-model';
 import { RichTextCtl } from './RichTextCtl';
 import { ctlAttrs, fieldOf, unboundText, type CtlProps } from './run-ctx';
 import { useMaskedInput } from './use-masked-input';
 import { useDataBar } from '../data-bar';
+import { useModal } from '../../shell/Modal';
+import { linkText } from '../../../shared/hyperlink';
+import { editBoundLink, openLinkValue, typedOverLink } from '../open-link';
+import { LINK_LOOK } from '../run-model';
 
 /** A box on a Rich Text field is the rich editor (the choice is the field's, so it never changes under a mounted box). */
 export function TextBoxCtl(p: CtlProps) {
@@ -28,6 +32,10 @@ function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
   const el = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const date = useRef<HTMLInputElement>(null);
   const clicked = useRef(false);   // the focus came from a click: the caret stays where it landed
+  const modal = useModal();
+  const [editingLink, setEditingLink] = useState(false);   // a Hyperlink box shows its display text as a link until F2, a typed key or a double click makes it an editor of the stored string
+  const link = !!b && !unbound && b.f.type === 'hyperlink' && !(typeof src === 'string' && src.startsWith('='));
+  const stored = link && b ? String(b.pending ?? b.stored ?? '') : '';
   let value = '';
   if (unbound) {
     value = unboundText(c, x);
@@ -50,9 +58,12 @@ function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
     clicked.current = false;
   }, [focused]);
   const { disabled, readOnly } = controlEnabled(c, x.snap, b?.f ?? null);
+  useLayoutEffect(() => { if (!focused) setEditingLink(false); }, [focused]);
+  const linkShown = link && !editingLink && x.snap.status === 'ready' && value !== '';
+  if (linkShown) value = linkText(stored);
   // data bars (Compare to other records): over the box's own look
   const bar = useDataBar(c, x, !unbound && b ? b.f.name : null, !unbound && b && typeof b.stored === 'number' ? b.stored : null, focused);
-  const style: CSSProperties | undefined = bar ? { ...ownStyle, ...(ownStyle?.background !== undefined ? { background: undefined, backgroundColor: String(ownStyle.background) } : {}), ...bar.style, ...(bar.hideText ? { color: 'transparent' } : {}) } : ownStyle;
+  const style: CSSProperties | undefined = linkShown && !bar ? { ...ownStyle, ...LINK_LOOK, cursor: 'pointer' } : bar ? { ...ownStyle, ...(ownStyle?.background !== undefined ? { background: undefined, backgroundColor: String(ownStyle.background) } : {}), ...bar.style, ...(bar.hideText ? { color: 'transparent' } : {}) } : ownStyle;
   // Input Mask: while the box is edited it shows the mask (literals, placeholders) and types slot by slot
   const maskText = prop(c, 'InputMask'), maskType = b?.f.type;
   const mask = useMemo(() => controlMask(c, b?.f ?? null), [maskText, maskType]);
@@ -77,8 +88,31 @@ function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
   const lines = (Number(prop(c, 'FontSize')) || 10) * 20 * 1.2;   // a line of text, in twips
   const attrs = ctlAttrs(c, x);
   const props = {
-    ...attrs, ref: el, className: 'frun-text', style, value, disabled, readOnly,
+    ...attrs, ref: el, className: 'frun-text', style, value, disabled, readOnly: readOnly || linkShown,   // a displayed link takes no paste, cut or IME text of its own: they act on the stored string below
     onMouseDown: (e: { target: EventTarget | null }) => { clicked.current = true; attrs.onMouseDown?.(e); },
+    ...(link ? {
+      onClick: (e?: { detail: number }) => { attrs.onClick?.(e); if (linkShown && (e?.detail ?? 1) === 1) void openLinkValue(modal, stored); },
+      onDoubleClick: () => setEditingLink(true),
+      // what a paste replaces or a cut empties is the whole link (as a typed key does); the editor, after F2, holds the stored string
+      onPaste: (e: { preventDefault(): void; clipboardData: DataTransfer }) => {
+        if (!linkShown || !b || disabled || readOnly) return;
+        e.preventDefault(); setEditingLink(true); x.edit(b.f, e.clipboardData.getData('text')); x.input(c);
+      },
+      onCut: (e: { preventDefault(): void; clipboardData: DataTransfer }) => {
+        if (!linkShown || !b || disabled || readOnly) return;
+        e.preventDefault(); e.clipboardData.setData('text/plain', value); x.edit(b.f, ''); x.input(c);
+      },
+      onKeyDown: (e: ReactKey) => {
+        if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'k' && b) { e.preventDefault(); void editBoundLink(modal, stored, (t) => { x.edit(b.f, t); x.input(c); }, { disabled, readOnly }); return; }
+        if (linkShown && b && !disabled && !readOnly) {   // the box shows the display text: what is typed replaces the stored string, F2 edits it
+          if (e.key === 'F2') { e.preventDefault(); setEditingLink(true); return; }
+          const typed = typedOverLink(e);
+          if (typed !== null) { e.preventDefault(); setEditingLink(true); x.edit(b.f, typed); x.input(c); return; }
+          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); x.edit(b.f, ''); x.input(c); return; }
+        }
+        attrs.onKeyDown?.(e);
+      },
+    } : {}),
     onChange: (e: { target: { value: string } }) => {
       if (readOnly || masking) return;   // a masked box is written by useMaskedInput alone
       if (unbound) x.editUnbound(c, typedValue(e.target.value, x.display.locale), e.target.value);
@@ -87,8 +121,8 @@ function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
       autoTab(e.target.value, !!b && b.f.type === 'shortText' && [...e.target.value].length >= (b.f.props.size ?? 255));
     },
   };
-  const calendar = !!b && !unbound && showsDatePicker({ format: (typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format, type: b.f.type, setting: prop(c, 'ShowDatePicker'), disabled: !!disabled, readOnly: !!readOnly, other: !!x.other, focused });
-  if (b && !unbound && b.f.type === 'dateTime' && prop(c, 'ShowDatePicker') !== 'never' && !isTimeFormat((typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format)) {   // always wrapped, so the input is never remounted when the button appears
+  const calendar = !!b && !unbound && showsDatePicker({ format: (typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format, type: b.f.type, setting: datePickerSetting(c.props.ShowDatePicker, b.f.props), disabled: !!disabled, readOnly: !!readOnly, other: !!x.other, focused });
+  if (b && !unbound && b.f.type === 'dateTime' && datePickerSetting(c.props.ShowDatePicker, b.f.props) !== 'never' && !isTimeFormat((typeof c.props.Format === 'string' && c.props.Format) || b.f.props.format)) {   // always wrapped, so the input is never remounted when the button appears
     const loc = x.display.locale;
     const id = `form-ctl-${c.name}`;
     return (

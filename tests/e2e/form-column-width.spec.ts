@@ -37,6 +37,7 @@ async function drag(page: Page, dx: number) {
   const b = (await shown(page, 'form-datasheet').getByTestId('data-grid-canvas').boundingBox())!;
   const w = await width(page, 0);
   await page.mouse.move(b.x + MARKER + w - 2, b.y + HEADER / 2);
+  await expect(shown(page, 'form-datasheet').getByTestId('data-grid-canvas')).toHaveCSS('cursor', 'col-resize');   // Glide finds the resize edge under the pointer at a move, not at the press: pressed before it did, the drag is lost (4x CPU throttling)
   await page.mouse.down();
   await page.mouse.move(b.x + MARKER + w + dx, b.y + HEADER / 2, { steps: 5 });
   await page.mouse.up();

@@ -19,7 +19,7 @@ import { rowTest, searchStart } from './search-record';
 import { copiedRecord, copyRecord, pasteTargets } from './record-clipboard';
 import { FormRecords } from './record-controller';
 import { prop } from './run-model';
-import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
+import { MAX_SHEET_RECORDS, PRINT_ALL, printAllRows, withPrintMarks } from './print-record';
 import type { FormEvents, FormOps } from './form-events';
 type Ref<T> = { current: T };
 type Setter<T> = (v: T | ((p: T) => T)) => void;
@@ -49,6 +49,13 @@ export function buildFormActions(d: ActionDeps): FormOps {
     }
     return null;
   };
+  /** The print-only block (PrintAllRows, FormDatasheet's table) rendering `rows`, laid out (images, charts), then printed with the "all" mark. */
+  const printRows = async (rows: number[]) => {
+    flushSync(() => setPrintRows(rows));
+    await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+    await withPrintMarks(root.current, () => api.forms.printRecord(), document.documentElement, PRINT_ALL);
+  };
+  const printSheet = async (rows: number[]) => { try { await printRows(rows); } finally { setPrintRows(null); } };
   return {
     setValue: async (n, v) => {
       const c = all.find((x) => sameName(x.name, n));
@@ -192,25 +199,27 @@ export function buildFormActions(d: ActionDeps): FormOps {
       setCalcTick((k) => k + 1);
     },
     // the print CSS (form.css) shows only the marked form; the marks go in a finally, whatever happens (a second print while one runs is refused)
-    // Datasheet view: refused (Access prints the datasheet selection; deliberate deviation)
+    // Datasheet view: the current row, printed as the datasheet (Access's Selected Record(s)), by the print-only block of FormDatasheet
     printRecord: async () => {
-      refuseDatasheet(view);
+      if (view === 'datasheet') {   // the new-record row has no record to print (never another record's data)
+        const s = records.snapshot;
+        if (s.info && (s.isNew || s.total === 0)) throw new Error('bc:commandUnavailable');   // no record: not a blank row
+        return printSheet([Math.max(0, s.index)]);
+      }
       await withPrintMarks(root.current, () => api.forms.printRecord());
     },
     // every record: a print-only block (PrintAllRows) renders the detail once per record, its rows read first; it goes with the marks, in the same finally
     printAll: async () => {
-      refuseDatasheet(view);
+      if (view === 'datasheet' && (!records.snapshot.info || records.source === null)) return printSheet([0]);   // unbound: its one row
       if (!records.snapshot.info || records.source === null) return withPrintMarks(root.current, () => api.forms.printRecord());   // unbound: the form as it is
       if (printingAll.current) throw new Error('bc:commandUnavailable');
       printingAll.current = true;
       try {
         await records.find(() => true, { from: -1, dir: 'down' });   // the count, read with the first page (nothing is rendered yet)
-        const rows = printAllRows(records.snapshot.total);   // the ceiling, before the other pages are read
+        const rows = view === 'datasheet' ? printAllRows(records.snapshot.total, MAX_SHEET_RECORDS, 'printTooMany') : printAllRows(records.snapshot.total);   // the ceiling, before the other pages are read
         await records.find(() => false, { from: -1, dir: 'down' });   // reads every page
         if (rows.some((i) => !records.row(i))) throw new Error('bc:actionNotRun');   // a row missing from the cache: never blank records on paper
-        flushSync(() => setPrintRows(rows));
-        await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));   // laid out (images, charts) before the print
-        await withPrintMarks(root.current, () => api.forms.printRecord(), document.documentElement, PRINT_ALL);
+        await printRows(rows);
       } finally {
         printingAll.current = false;
         setPrintRows(null);

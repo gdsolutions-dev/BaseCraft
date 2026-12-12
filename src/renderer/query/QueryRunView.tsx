@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CellInput } from '../../shared/coerce';
 import { localeInfo } from '../../shared/locale-format';
 import { api } from '../bridge';
+import { probeByKey } from '../datasheet/add-mode';
 import { DatasheetView } from '../datasheet/DatasheetView';
 import type { DocViewProps } from '../shell/DocumentTabs';
 import { bcErrorCode, useErrorDialog, useModal } from '../shell/Modal';
@@ -54,6 +55,10 @@ export function QueryRunView(p: DocViewProps & { sql?: string }) {
         // run up to its first row (its errors, and Stop, before the sheet), a pass-through's snapshot taken; not counted: the
         // sheet counts once idle
         await api.sources.page(source, { offset: 0, limit: 1, params: values, fresh: true, count: false });
+        // Add mode: the parameters known, the query must be readable by key (the up-front probe could not run it): refused before the sheet
+        if (p.tab.openArgs?.dataMode === 'add') {
+          await probeByKey(() => api.sources.page(source, { offset: 0, limit: 0, params: values, rowids: [], among: true, count: false }));
+        }
         if (started.current === token) setParams({ values, token });
       } catch (e) {
         if (started.current !== token) return;

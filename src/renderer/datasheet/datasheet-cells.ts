@@ -1,8 +1,9 @@
 // Valeur stockée ↔ cellule de Glide. Affichage selon la région ; texte modifiable que la couche d'écriture relit.
-import { GridCellKind, type EditableGridCell, type GridCell, type TextCell } from '@glideapps/glide-data-grid';
+import { GridCellKind, type DrawCellCallback, type EditableGridCell, type GridCell, type TextCell } from '@glideapps/glide-data-grid';
 import type { LookupData } from '../../shared/api';
 import { coerce, type CellInput, type SqlValue } from '../../shared/coerce';
 import type { FieldDef, LookupProps } from '../../shared/field-types';
+import { linkText } from '../../shared/hyperlink';
 
 export { defaultValues } from './default-values';
 export { editText, texts } from './cell-texts';
@@ -27,6 +28,27 @@ export type LookupCell = TextCell & { bound: SqlValue };
 const lookupCell = (shown: string, bound: SqlValue, readonly: boolean): LookupCell =>
   ({ kind: GridCellKind.Text, data: shown, displayData: shown, allowOverlay: true, readonly, bound });
 
+/** A Hyperlink field's cell: it shows the display text, `data` and `copyData` are the stored string; `link` makes the grid draw it as a link. */
+export type LinkCell = TextCell & { link: true };
+export const isLinkCell = (c: GridCell): c is LinkCell => (c as Partial<LinkCell>).link === true;
+
+/** A 1 px line under the text of a Text cell (`halfFont`: half the font's height, in px), in the text colour; the one underline of the datasheets. */
+export function underlineText(ctx: CanvasRenderingContext2D, cell: GridCell, th: { baseFontStyle: string; fontFamily: string; cellHorizontalPadding: number; textDark: string }, rect: { x: number; y: number; width: number; height: number }, halfFont: number): void {
+  if (cell.kind !== GridCellKind.Text || !cell.displayData) return;
+  ctx.font = `${th.baseFontStyle} ${th.fontFamily}`;
+  const w = Math.min(ctx.measureText(cell.displayData).width, rect.width - 2 * th.cellHorizontalPadding);
+  const x = cell.contentAlign === 'right' ? rect.x + rect.width - th.cellHorizontalPadding - w
+    : cell.contentAlign === 'center' ? rect.x + (rect.width - w) / 2 : rect.x + th.cellHorizontalPadding;
+  ctx.fillStyle = th.textDark;
+  ctx.fillRect(Math.round(x), Math.round(rect.y + rect.height / 2 + halfFont), Math.round(w), 1);
+}
+
+/** Glide's drawCell for a grid without the datasheet's look: the text of a link cell, underlined. */
+export const drawLinkUnderline: DrawCellCallback = ({ ctx, cell, theme: th, rect }, draw) => {
+  draw();
+  if (isLinkCell(cell)) underlineText(ctx, cell, th, rect, 8);
+};
+
 /** `lookup`: the field's list (given only for a Lookup field): the cell shows the list text, or the raw value when absent. */
 export function toCell(field: FieldDef, value: SqlValue, ctx: { locale: string; lang?: 'fr' | 'en'; fourDigitYear?: boolean; readOnly: boolean; lookup?: LookupList }): GridCell {
   const readonly = ctx.readOnly || field.props.type === 'autoNumber';
@@ -39,6 +61,7 @@ export function toCell(field: FieldDef, value: SqlValue, ctx: { locale: string; 
     return { kind: GridCellKind.Boolean, data: value !== null && Number(value) !== 0, allowOverlay: false, readonly };
   }
   const [displayData, data] = texts(field, value, ctx);
+  if (field.props.type === 'hyperlink' && data !== '') return { kind: GridCellKind.Text, data, displayData: linkText(data), copyData: data, allowOverlay: !readonly, readonly, link: true } as LinkCell;   // shown as a link, edited and copied whole
   const numeric = ['autoNumber', 'number', 'currency'].includes(field.props.type);
   return { kind: GridCellKind.Text, data, displayData, allowOverlay: true, readonly, ...(numeric ? { contentAlign: 'right' as const } : {}) };
 }

@@ -168,3 +168,45 @@ export function navTargets(o: NavOptions): NavTarget[] {
   return [{ id: 'type', key: 'nav.category.type', groups: KINDS.map((k) => ({ id: k, key: KIND_LABEL[k] })) }, { id: 'related', key: 'nav.category.related', groups: [] },
     dated('created'), dated('modified'), ...custom];
 }
+
+// ----- merging the options of a workstation into a shared base (main: at save; renderer: after a save in flight) -----
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Three-way merge of one value: what this workstation changed since it loaded (`base`) wins, otherwise what is in the file (`theirs`). */
+const pick = <T>(base: T, mine: T, theirs: T): T => (same(base, mine) ? theirs : mine);
+/** A list of keys as a set: the file's list, plus what this workstation added, minus what it removed. */
+function mergeSet(base: string[], mine: string[], theirs: string[]): string[] {
+  const added = mine.filter((k) => !base.includes(k)), removed = new Set(base.filter((k) => !mine.includes(k)));
+  return [...new Set([...theirs, ...added])].filter((k) => !removed.has(k));
+}
+/** Items (categories, groups) by id: added by either side stay, removed by either side go, the rest is merged by `each`; order: the file's, or this workstation's when it moved them. */
+function mergeById<T extends { id: string }>(base: T[], mine: T[], theirs: T[], each: (b: T, m: T, t: T) => T): T[] {
+  const inB = (l: T[], id: string) => l.find((x) => x.id === id);
+  const kept = theirs.flatMap((t) => { const b = inB(base, t.id), m = inB(mine, t.id); return !b ? [t] : m ? [each(b, m, t)] : []; });
+  const added = mine.filter((m) => !inB(base, m.id) && !inB(theirs, m.id));
+  const moved = !same(base.filter((b) => inB(mine, b.id)).map((b) => b.id), mine.filter((m) => inB(base, m.id)).map((m) => m.id));
+  const ordered = moved ? [...mine.flatMap((m) => kept.filter((k) => k.id === m.id)), ...kept.filter((k) => !inB(mine, k.id))] : kept;
+  return [...ordered, ...added];
+}
+
+/** The options of this workstation merged into what the file holds now. `base` is what it loaded before editing: only the differences
+ *  between `base` and `mine` are applied, so what another workstation added meanwhile stays, and what this one deleted or renamed
+ *  really goes. A merge by difference needs no tombstones; ids of categories and groups are stable, so a rename never loses an addition. */
+export function mergeNavOptions(base: NavOptions, mine: NavOptions, theirs: NavOptions): NavOptions {
+  const out: NavOptions = { ...theirs };
+  for (const k of ['category', 'filterGroup', 'sort', 'viewBy', 'searchBar', 'singleClick', 'showHidden', 'showSystem'] as const) (out[k] as unknown) = pick(base[k], mine[k], theirs[k]);
+  out.hidden = mergeSet(base.hidden, mine.hidden, theirs.hidden);
+  out.hiddenIn = mergeSet(base.hiddenIn, mine.hiddenIn, theirs.hiddenIn);
+  out.hiddenCategories = mergeSet(base.hiddenCategories, mine.hiddenCategories, theirs.hiddenCategories);
+  out.hiddenGroups = Object.fromEntries([...new Set([...Object.keys(base.hiddenGroups), ...Object.keys(mine.hiddenGroups), ...Object.keys(theirs.hiddenGroups)])]
+    .map((c) => [c, mergeSet(base.hiddenGroups[c] ?? [], mine.hiddenGroups[c] ?? [], theirs.hiddenGroups[c] ?? [])] as const).filter(([, l]) => l.length));
+  out.categories = mergeById(base.categories, mine.categories, theirs.categories, (b, m, t) => ({
+    ...t, name: pick(b.name, m.name, t.name),
+    groups: mergeById(b.groups, m.groups, t.groups, (bg, mg, tg) => ({ ...tg, name: pick(bg.name, mg.name, tg.name), items: mergeSet(bg.items, mg.items, tg.items) })),
+  }));
+  if (!out.categories.length) out.categories = DEFAULT_NAV_OPTIONS.categories;
+  // a hiddenIn key of a custom category or group that is gone is an orphan (the keys of a deleted object go with navForget)
+  const groupsOf = new Map(out.categories.map((c) => [c.id, new Set(c.groups.map((g) => g.id))]));
+  out.hiddenIn = out.hiddenIn.filter((k) => { const [c = '', g = ''] = k.split('|', 2); return BUILTIN.includes(c) || (groupsOf.get(c)?.has(g) ?? false) || (groupsOf.has(c) && g === 'unassigned'); });
+  return out;
+}
+

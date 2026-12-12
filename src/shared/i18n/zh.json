@@ -139,6 +139,7 @@
       "cut": "剪切",
       "copy": "复制",
       "formatPainter": "格式刷",
+      "useControlWizards": "使用控件向导",
       "showClipboard": "剪贴板",
       "filter": "筛选器",
       "filterSelection": "选择",
@@ -859,6 +860,7 @@
       "pythonFunctionAmbiguous": "多个模块包含函数 {{name}}:{{detail}}。",
       "badArgument": "无效参数：{{name}}",
       "notUpdatable": "此数据源不可更新：无法添加、更改或删除其记录。",
+      "addModeUnavailable": "此数据源不支持添加模式。",
       "runSqlSelect": "RunSQL 需要操作查询 (INSERT、UPDATE、DELETE、SELECT … INTO)。",
       "saveRefused": "“{{name}}”：{{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1264,6 +1266,8 @@
     "allowZeroLength": "允许空字符串",
     "textFormat": "文本格式",
     "textFormats": { "plain": "纯文本", "rich": "格式文本" },
+    "showDatePicker": "显示日期选取器",
+    "showDatePickerValues": { "forDates": "用于日期", "never": "从不" },
     "indexed": "已索引",
     "auto": "自动",
     "numberSizes": {
@@ -1428,6 +1432,7 @@
       "changed": "该记录已被其他用户更改。",
       "progress": "正在粘贴… {{done}} / {{total}}",
       "webLimit": "在浏览器中,一次最多粘贴 {{count}} 条记录(每条记录都要询问服务器)。未粘贴任何内容。",
+      "addCeiling": "仅列出自打开此窗口以来添加的前 {{count}} 条记录。其余记录已保存：重新打开该表即可查看全部。",
       "undoTitle": "撤消粘贴",
       "undoSummary": "已还原的记录: {{count}}。保持原样的记录: {{failed}}。它们在粘贴后已被更改或删除 (第一列为记录引用):",
       "undoRefused": "该记录拒绝旧值。",
@@ -1525,6 +1530,11 @@
       "cancel": "取消"
     },
     "cellMenu": {
+      "hyperlink": "超链接",
+      "hyperlinkEdit": "编辑超链接",
+      "hyperlinkOpen": "打开超链接",
+      "hyperlinkCopy": "复制超链接",
+      "hyperlinkRemove": "删除超链接",
       "cut": "剪切(&T)",
       "copy": "复制(&Q)",
       "paste": "粘贴(&P)",
@@ -3623,6 +3633,7 @@
     "done_other": "已导出 {{formatted}} 条记录。",
     "warnUnmappable_other": "所选编码中缺失的 {{count}} 个字符已替换为“?”。",
     "warnRemoved_other": "已省略 {{count}} 个 XML 无法容纳的控制字符。",
+    "warnLinksDropped": "Excel 每个工作表最多保留 {{limit}} 个链接：另外 {{dropped}} 个链接已写为纯文本。",
     "warnRenamed": "为适应格式而更改的字段名：{{count}} 个。",
     "warnTimes": "已丢弃的时间（dBASE 日期不含时间）：{{count}} 个。",
     "warnRounded": "被舍入或留空的数字（超出字段长度）：{{count}} 个。",
@@ -3843,7 +3854,7 @@
   },
   "clipboard": { "empty": "系统剪贴板中没有文本。", "content": "{{text}}" },
   "attachments": {"title": "附件", "add": "添加…", "remove": "删除", "open": "打开", "saveAs": "另存为…", "saveAll": "全部保存…", "none": "没有附件。", "previous": "上一个附件", "next": "下一个附件", "manage": "双击以管理附件", "openConfirm": "要打开“{{name}}”吗？数据库中的文件可能包含有害代码：仅当你信任此数据库时才打开。", "openConfirmRunnable": "“{{name}}”是程序或脚本：打开它会在此计算机上运行。仅当你信任此数据库及其作者时才打开。"},
-  "hyperlink": { "address": "地址 (https://、http:// 或 mailto:)", "text": "要显示的文字", "invalid": "地址必须以 https://、http:// 或 mailto: 开头。", "open": "打开 {{url}}？" },
+  "hyperlink": { "text": "要显示的文字", "invalid": "地址必须以 https://、http:// 或 mailto: 开头。", "open": "打开 {{url}}？", "editTitle": "编辑超链接", "addr": "地址", "tip": "屏幕提示", "sub": "子地址", "removeLink": "删除链接" },
   "migrate": {
     "title": "迁移到服务器向导",
     "intro": "此向导会将当前数据库的所有本地表连同其数据、键、索引和关系移到 PostgreSQL 或 SQL Server 数据库，然后用同名的链接表替换它们。首先会创建数据库的备份副本。验证规则和计算得出的默认值保留在应用程序中，应用程序将成为前端应用程序。",
@@ -4322,6 +4333,7 @@
       "findWhatTooLong": "要查找的文本超过 255 个字符。",
       "saveDuringEvent": "在运行此事件（更新前、插入前）期间，无法保存或更改记录。",
       "commandUnavailable": "该命令或操作当前不可用。",
+      "printTooMany": "数据表的记录超过 {{name}} 条，无法一次打印。请筛选以减少记录，或打印报表。",
       "folderMissing": "输出文件所在的文件夹不存在。",
       "writeFailed": "无法写入输出文件。它可能已在其他程序中打开。",
       "mailUnavailable": "无法打开任何邮件程序。PDF 位于所显示的文件夹中。",
@@ -4758,9 +4770,14 @@
       "queriesNote": "BaseCraft 的 SQL 无法读取的查询将以文本形式保留，并列在报告中。",
       "designs": "窗体和报表",
       "designsNote": "位置、大小、数据源、图片、版式和事件都会保留。选择“宏和模块”时，每个窗体和报表的代码会转换为 Python。无法保留的内容（没有对应项的控件、无法理解的表达式）会列在报告中。",
+      "navGroupsNote": "此文件在导航窗格中有自定义组。只有在查询、窗体和报表、宏和模块全部导入时才会带入。",
       "macros": "宏和模块",
       "relink": "重新链接已链接的表 ({{n}})",
       "relinkNote": "这些表仍保留在其 Access 文件中，在此为只读。",
+      "odbcNote": "其中 {{n}} 个通过 ODBC（服务器或数据源）链接。现在不会连接任何地方。",
+      "odbcNoteLogin": "带用户的链接在首次使用时要求登录。不带用户的链接在数据库内容启用后不经询问直接连接；不在受信任文件夹中时，导入后内容会被禁用，直到您启用。",
+      "odbcNoteMigrate": "其中 {{n}} 个通过 ODBC 链接，并保持链接：不复制其数据（那会连接服务器）。现在不会连接任何地方。",
+      "odbcNoteNone": "其中 {{n}} 个通过 ODBC 链接：将被略过。",
       "backEnd": "链接表 ({{n}})",
       "backEndMigrate": "将后端数据导入此数据库",
       "backEndMigrateNote": "将复制表、记录、键、索引和关系：窗体和查询继续可用，且基于可编辑的表。 这是一份副本：之后在 Access 应用程序中输入的内容不会显示在这里。如果其他人仍在使用它，请选择“重新链接已链接的表”。",
@@ -4822,6 +4839,11 @@
       "line": {
         "tableImported": "表“{{object}}”：已导入的行数：{{n}}。",
         "relationCreated": "已创建关系“{{object}}”。",
+        "navGroupsImported": "导航窗格：已带入 {{object}} 个自定义类别、{{part}} 个组和 {{n}} 个快捷方式；因对象未导入，{{todo}} 个快捷方式被舍弃。",
+        "navGroupsShown": "导航窗格：{{n}} 个组或快捷方式在 Access 中可能已被隐藏，在此处显示。如需要，请在导航窗格中重新隐藏。",
+        "navGroupsLeftOut": "导航窗格：因达到上限，有 {{n}} 个类别、组或快捷方式被略过。",
+        "navGroupsNotSaved": "导航窗格：无法保存其自定义组，窗格保持原样。",
+        "navGroupsUnread": "文件已损坏：其导航窗格的表无法完整读取，副本中可能缺少自定义组。",
         "keyAssumed": "表“{{object}}”：自动编号字段“{{part}}”被用作主键。",
         "keyNotRead": "表“{{object}}”：没有自动编号字段，已在没有主键的情况下导入。",
         "relationNotEnforced": "已创建关系“{{object}}”，但未启用参照完整性。{{reason}}",
@@ -4843,6 +4865,9 @@
         "tableUnsupported": "表“{{object}}”未导入。{{reason}}",
         "tableLinked": "表“{{object}}”是 Access 文件中的链接表，不会被导入。",
         "tableRelinked": "表“{{object}}”已链接到 {{part}}。",
+        "tableOdbcLinked": "表“{{object}}”已链接到 ODBC 源 {{part}}。首次使用时会要求登录。",
+        "tableOdbcLinked_password": "表“{{object}}”已链接到 ODBC 源 {{part}}。文件中含有密码：已略去，首次使用时会要求输入。",
+        "odbcLinksNote": "已创建 ODBC 链接。导入期间未连接任何地方：首次打开时，BaseCraft 会要求连接。",
         "backEndMigrated": "后端“{{object}}”已迁移：{{n}} 个表已复制到此数据库。",
         "dataFileSplit": "数据已移至 BaseCraft 数据文件“{{object}}”。",
         "splitRefused": "无法将数据移至单独的文件：数据仍保留在此数据库中。",
@@ -4853,6 +4878,8 @@
         "tableLinked_notInFile": "链接表“{{object}}”未重新链接：其 Access 文件中已没有该表。",
         "tableLinked_cannotOpen": "链接表“{{object}}”未重新链接：无法读取其 Access 文件。",
         "tableLinked_sameFile": "链接表“{{object}}”未重新链接：它指向正在导入的文件。",
+        "tableLinked_odbcInvalid": "链接表“{{object}}”未链接：无法读取其 ODBC 连接。",
+        "tableLinked_odbcUnsafe": "链接表“{{object}}”未链接：其 ODBC 连接含有 BaseCraft 不从文件中采用的设置（文件路径、驱动程序库或重复的设置）。",
         "relationIgnored": "Access 文件中的关系“{{object}}”未导入。{{reason}}",
         "tablesOnly": "查询、窗体、报表、宏和模块不会被导入。",
         "queryImported": "查询“{{object}}”已导入。",
@@ -4946,7 +4973,6 @@
         "dataMacroActionLeft": "表“{{object}}”：此处没有操作 {{part}}，已保留为注释。",
         "propertyRelaxed": "表“{{object}}”的字段“{{part}}”: 文件中的第 {{n}} 条记录与该字段的属性相矛盾。{{reason}} 为使表保留主键、索引、规则和标题，该属性已放宽；请更正该记录，然后重新设置该属性。",
         "currencyRounded": "表“{{object}}”的字段“{{part}}”: {{n}} 个值丢失了最后的小数位。货币字段以大约保留 15 位有效数字的数值存储。",
-        "hyperlinkKept": "表“{{object}}”的字段“{{part}}”: 超链接字段已作为长文本导入,地址已保留 (文本#地址#子地址#提示)。链接功能将在以后的版本中提供。",
         "relationsUnread": "无法读取文件的关系，因此未创建任何关系。文件似乎已损坏。",
         "fieldUnread": "表“{{object}}”: 无法读取字段“{{part}}”的值。文件似乎已损坏。",
         "rowsUnread": "表“{{object}}”: 有一部分记录无法读取（已读取 {{n}} 条）。文件似乎已损坏，其余记录不在副本中。请还原备份，或用 Access 修复该文件（压缩和修复），然后重新导入。",
@@ -5727,5 +5753,112 @@
       "contentDisabled": "此数据库包含尚未在此启用的活动内容（宏、代码）。浏览器会运行它，请先在消息栏中启用内容。",
       "failed": "服务器无法启动："
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "组合框向导",
+      "listBox": "列表框向导",
+      "commandButton": "命令按钮向导",
+      "optionGroup": "选项组向导"
+    },
+    "list": {
+      "mode": {
+        "question": "希望列表如何获取其值?",
+        "source": "我希望列表从其他表或查询获取值。",
+        "values": "我将自行键入所需的值。",
+        "find": "根据在列表中选择的值在窗体上查找记录。"
+      },
+      "sourceQuestion": "哪个表或查询应为列表提供值?",
+      "kind": {
+        "table": "表",
+        "query": "查询",
+        "both": "两者"
+      },
+      "fieldsQuestion": "哪些字段包含要放入列表的值?所选字段将成为列表中的列。",
+      "sortQuestion": "希望列表项按什么顺序排序?最多可按四个字段升序或降序排序。",
+      "sortField": "排序字段 {{n}}",
+      "descending": "降序",
+      "widthsQuestion": "希望列表中的列有多宽?",
+      "width": "{{field}} 的宽度(厘米)",
+      "hideKey": "隐藏键列(建议)",
+      "valuesQuestion": "列表需要几列?请在每个单元格中键入所需的值。",
+      "columns": "列数",
+      "cell": "第 {{row}} 行,第 {{column}} 列",
+      "addRow": "添加一行",
+      "rememberQuestion": "要如何处理在列表中选择的值?",
+      "rememberLater": "记住该值以供以后使用。",
+      "rememberStore": "将该值存储在此字段中:",
+      "findQuestion": "{{column}} 列的值应与窗体上的哪个字段匹配?",
+      "labelQuestion": "希望列表使用什么标签?",
+      "groupLabel": "选项"
+    },
+    "button": {
+      "question": "单击该按钮时要执行什么操作？",
+      "categories": "类别",
+      "actions": "操作",
+      "category": {
+        "recordNavigation": "记录导航",
+        "recordOperations": "记录操作",
+        "formOperations": "窗体操作",
+        "reportOperations": "报表操作",
+        "application": "应用程序",
+        "miscellaneous": "杂项"
+      },
+      "action": {
+        "firstRecord": "转至第一条记录",
+        "lastRecord": "转至最后一条记录",
+        "nextRecord": "转至下一条记录",
+        "previousRecord": "转至上一条记录",
+        "addRecord": "添加新记录",
+        "deleteRecord": "删除记录",
+        "duplicateRecord": "复制记录",
+        "saveRecord": "保存记录",
+        "undoRecord": "撤消记录",
+        "printRecord": "打印记录",
+        "closeForm": "关闭窗体",
+        "openForm": "打开窗体",
+        "previewReport": "预览报表",
+        "printReport": "打印报表",
+        "quit": "退出应用程序",
+        "runMacro": "运行宏",
+        "runQuery": "运行查询",
+        "findNext": "查找下一条记录",
+        "printForm": "打印当前窗体",
+        "refreshForm": "刷新窗体数据",
+        "removeFilter": "删除筛选"
+      },
+      "object": {
+        "form": "该按钮要打开哪个窗体？",
+        "report": "该按钮要使用哪个报表？",
+        "macro": "该按钮要运行哪个宏？",
+        "query": "该按钮要运行哪个查询？"
+      },
+      "textQuestion": "按钮上显示的文本：",
+      "nameQuestion": "按钮名称：",
+      "link": {
+        "question": "该按钮打开的窗体是否显示特定数据？",
+        "all": "打开窗体并显示所有记录。",
+        "specific": "打开窗体并查找要显示的特定数据。",
+        "thisField": "此窗体的字段：",
+        "thatField": "要打开的窗体的字段：",
+        "none": "要打开的窗体没有可用于关联的字段，因此将显示所有记录。"
+      },
+      "none": "数据库中没有此类对象。"
+    },
+    "option": {
+      "labelsQuestion": "每个选项要使用什么标签？",
+      "labelRow": "标签名称 {{n}}",
+      "defaultQuestion": "是否要将某个选项设为默认选择？",
+      "defaultNone": "否，不需要默认选择。",
+      "valuesQuestion": "要为每个选项分配什么值？",
+      "typeQuestion": "选项组中要使用哪种类型的控件？",
+      "type": {
+        "optionButton": "选项按钮",
+        "checkBox": "复选框",
+        "toggleButton": "切换按钮"
+      },
+      "captionQuestion": "选项组标题："
+    },
+    "fieldsUnknown": "无法读取窗体的字段，因此不提供需要这些字段的选项。"
   }
 }

@@ -82,6 +82,14 @@ export function validFields(fields: unknown): ImportField[] | null {
   return out;
 }
 
+/** The file columns a link follows, one name per field: `null` (by position), the names, or `undefined` when they are no valid
+ *  list (length of the fields, at most 255 entries of at most 255 characters). The one rule of the incoming route and of the stored one. */
+export function validColumns(v: unknown, fields: ImportField[]): string[] | null | undefined {
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.length > 255 || v.length !== fields.length || !v.every((c) => typeof c === 'string' && [...c].length <= 255)) return undefined;
+  return [...v] as string[];
+}
+
 /** Spécification valide (venue du rendu ou relue de la base), recopiée sans clé inconnue ; null sinon. */
 export function validSpec(v: unknown): ImportSpec | null {
   if (!isObj(v)) return null;

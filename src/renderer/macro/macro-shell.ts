@@ -200,6 +200,17 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
 
   /** OpenQuery / OpenTable's Data Mode as the open arguments (blank: none, the tab as it is, as OpenForm). */
   const dataMode = (m: string | undefined): OpenArgs => (m ? { dataMode: m as OpenArgs['dataMode'] } : {});
+  /** Add mode lists the records saved in the opening by their keys. Refused up front (never after a record was typed): a source that is not updatable (Access's own refusal),
+   *  and one this version cannot read by key (a server's table or query, a query with no key table): « Add mode is not available for this source ». A parameter query is not run
+   *  here (its parameters are asked when it opens): `describe` tells if it is updatable, the probe only compiles; a missing parameter says nothing against it. */
+  const addable = async (ref: { kind: 'table' | 'query'; name: string }, mode: string | undefined) => {
+    if (mode !== 'add') return;
+    if (!(await api.sources.describe(ref)).updatable) throw new Error('bc:notUpdatable');
+    try { await api.sources.page(ref, { offset: 0, limit: 0, rowids: [], among: true, count: false }); } catch (e) {
+      if (bcErrorCode(e) === 'invalidArgument') throw new Error('bc:addModeUnavailable');
+      if (bcErrorCode(e) !== 'missingParameter') throw e;
+    }
+  };
   const namedForm = (name: string): FormInstance => { const f = formNamed(name); if (!f) throw notOpen(name); return f; };
   /** The form an action acts on: the event's form, else the active tab's (a dialog when one is open: it is the active tab, R12). */
   const currentForm = (event: EventContext | undefined): FormInstance => {
@@ -277,11 +288,15 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
       case 'OpenQuery': {
         const name = await storedName('query', a.QueryName!);
         if (a.View === 'design') return open('query', name, 'design');
-        return isActionDefinition((await api.objects.get('query', name)).definition) ? actionQuery({ kind: 'query', name }) : open('query', name, 'run', dataMode(a.DataMode));
+        if (isActionDefinition((await api.objects.get('query', name)).definition)) return actionQuery({ kind: 'query', name });
+        await addable({ kind: 'query', name }, a.DataMode);
+        return open('query', name, 'run', dataMode(a.DataMode));
       }
       case 'OpenTable': {
         const name = await storedName('table', a.TableName!);
-        return a.View === 'design' ? open('table', name, 'design') : open('table', name, 'datasheet', dataMode(a.DataMode));
+        if (a.View === 'design') return open('table', name, 'design');
+        await addable({ kind: 'table', name }, a.DataMode);
+        return open('table', name, 'datasheet', dataMode(a.DataMode));
       }
       case 'CloseWindow': {
         const type = a.ObjectType ?? '', name = a.ObjectName ?? '';

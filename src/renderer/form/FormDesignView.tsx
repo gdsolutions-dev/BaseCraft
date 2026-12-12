@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { plainCaption } from '../../shared/design/access-keys';
-import type { DesignDoc, SectionDef } from '../../shared/design/model';
+import type { ControlDef, DesignDoc, SectionDef } from '../../shared/design/model';
 import type { DisplayContext } from '../../shared/expr/localize';
 import { localeInfo } from '../../shared/locale-format';
 import type { SourceField } from '../../shared/record-source';
@@ -33,6 +33,8 @@ import { fromSourceRef } from '../designer/property-sheet-model';
 import type { PropertySheetContext } from '../designer/sheet-types';
 import type { DocViewProps } from '../shell/DocumentTabs';
 import { errorMessage, useErrorDialog, useModal, type ModalApi } from '../shell/Modal';
+import { currentSettings, subscribeSettings } from '../settings-store';
+import { controlWizardActions, formContext, stillPending, whenReady, WIZARD_KINDS } from '../wizards/control/run-control-wizard';
 import { nameErrorKey } from '../shell/nav-menu-items';
 import { convertObjectMacros } from '../designer/convert-events-run';
 import { firstCode, viewCode } from '../designer/view-code';
@@ -107,6 +109,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const [notice, setNotice] = useState({ dropped: 0, badSource: false });
   const [linked, setLinked] = useState<string | null>(null);   // the link fields just proposed for a subform (form.subform.linked)
   const [fields, setFields] = useState<SourceField[]>([]);
+  const [fieldsLoaded, setFieldsLoaded] = useState(false);   // the source's fields are known (an unbound form: known empty)
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [lists, setLists] = useState<Lists>(NO_LISTS);
   const [region, setRegion] = useState<string | null>(null);
@@ -134,13 +137,35 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const display = useMemo<DisplayContext>(() => ({ lang, region: localeInfo(region ?? 'en-US') }), [lang, region]);
   const fieldNames = useMemo(() => fields.map((f) => f.name), [fields]);
   const sheet = useMemo<PropertySheetContext>(() => ({ display, fields: fieldNames, tables: lists.tables, queries: lists.queries,
-    objects: (k) => (k === 'form' ? lists.forms : lists.reports), owner: { tabId: tab.id, name: tab.name, doc: () => live.current.state.doc } }),
-    [display, fieldNames, lists, tab.id, tab.name]);
+    objects: (k) => (k === 'form' ? lists.forms : lists.reports), fieldDatePicker: (n) => fields.find((f) => sameName(f.name, n))?.props.showDatePicker,
+    owner: { tabId: tab.id, name: tab.name, doc: () => live.current.state.doc } }),
+    [display, fieldNames, fields, lists, tab.id, tab.name]);
   const pageTabOrder = useCallback((control: string, page: number) => void cmds.current.tabOrder({ control, page }), []);   // cmds : plus bas, lu au clic
   const { host, labels } = useFormHost(sheet, tab.mode === 'layout' ? undefined : pageTabOrder);   // pas d'Ordre de tabulation en mode Page (Access)
 
-  const live = useRef({ state, readOnly, tab, extra, phase, labels, host });
-  live.current = { state, readOnly, tab, extra, phase, labels, host };
+  const live = useRef({ state, readOnly, tab, extra, phase, labels, host, fields, fieldsLoaded, modal });
+  live.current = { state, readOnly, tab, extra, phase, labels, host, fields, fieldsLoaded, modal };
+  const alive = useRef(true);   // false once the designer is closed: a pending control wizard is dropped
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const wizardsOn = useSyncExternalStore(subscribeSettings, () => currentSettings().controlWizards);   // Use Control Wizards
+  // a control was drawn: its wizard (combo box, list box...) asks its questions and configures it; Cancel leaves it plain
+  const onPlaced = useCallback((c: ControlDef) => {
+    const { readOnly: ro, tab: tb, modal: m } = live.current;
+    if (ro || !currentSettings().controlWizards || !WIZARD_KINDS.includes(c.kind)) return;
+    // the wizard opens once the form's fields are known (a late field list would drop its pages), and only if the drawing is still the last thing done:
+    // the control must exist, the designer be open and the undo position unchanged, else the wizard is dropped (the plain control stays, as after Cancel)
+    const form = () => ({ name: tb.name, doc: () => live.current.state.doc, fields: live.current.fields.map((x) => ({ name: x.name, type: x.type })),
+      ...formContext(live.current.state.doc.recordSource, live.current.fields.length) });
+    void (async () => {
+      await new Promise((r) => setTimeout(r, 0));   // the drawing's own state is rendered by now: its undo position is the one to keep
+      const drawn = { past: live.current.state.past };
+      await whenReady(() => live.current.fieldsLoaded);
+      const now = live.current;
+      if (!stillPending(drawn, { past: now.state.past, doc: now.state.doc, open: alive.current }, c.name)) return;
+      const actions = await controlWizardActions(m, c, form);
+      if (actions?.length && !live.current.readOnly) send({ type: 'amend', actions });
+    })().catch((e: unknown) => void showError(e));
+  }, []);
 
   // la définition : à l'ouverture, puis à chaque enregistrement venu d'ailleurs tant que le concepteur n'a rien de modifié
   useEffect(() => {
@@ -181,12 +206,14 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const source = state.doc.recordSource;
   const sourceKey = JSON.stringify(source);
   useEffect(() => {
-    if (!source) { setFields([]); setSourceError(null); return; }
+    if (!source) { setFields([]); setSourceError(null); setFieldsLoaded(true); return; }
+    setFieldsLoaded(false);
     let current = true;
-    api.sources.describe(source).then((info) => { if (current) { setFields(info.fields); setSourceError(null); } }, (e) => {
+    api.sources.describe(source).then((info) => { if (current) { setFields(info.fields); setSourceError(null); setFieldsLoaded(true); } }, (e) => {
       if (!current) return;
       const m = errorMessage(e);
       setFields([]);
+      setFieldsLoaded(true);
       setSourceError(t('form.sourceError', { name: fromSourceRef(source), message: t(m.key, m.params) }));
     });
     return () => { current = false; };
@@ -343,8 +370,9 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
       ...clipboardCommands(() => live.current.state, send, () => clipContext(live.current.host, t)),
       // la galerie Contrôles : le même outil que la boîte à outils (le prochain clic dans une section pose le contrôle)
       ...Object.fromEntries(Object.entries(GALLERY_TOOLS).map(([id, kind]) => [id, () => setTool({ kind: kind ?? null, locked: false })])),
+      useControlWizards: () => { api.app.setSetting('controlWizards', !currentSettings().controlWizards).catch((e: unknown) => void showError(e)); },
       logo: () => logoFile.current?.click(),
-      hyperlink: () => { void askHyperlink(modal, t).then((l) => { if (l && !live.current.readOnly) send({ type: 'edit', apply: (d) => insertHyperlink(d, l, live.current.labels) }); }); },
+      hyperlink: () => { void askHyperlink(modal).then((l) => { if (l && !live.current.readOnly) send({ type: 'edit', apply: (d) => insertHyperlink(d, l, live.current.labels) }); }); },
       title: () => cmds.current.addHeaderItem('title'),
       dateTime: () => cmds.current.addHeaderItem('dateTime'),
       save: async () => { await cmds.current.save(); },
@@ -369,8 +397,8 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
   const hasSub = subObjectOf(state) !== null;
   const hasCondTarget = conditionTarget(state) !== null;
   const canUndo = state.past.length > 0, canRedo = state.future.length > 0;   // Quick Access Toolbar Undo / Redo
-  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget, tip: hasCondTarget ? undefined : t('designer.cond.needOne') }, formatPainter: painter.cmdState, ...historyStates(live.current.state) })),
-    [tab.id, behind, pasteable, layoutOk, formOk, sheetOk, hasSub, hasCondTarget, painter.cmdState.enabled, painter.cmdState.active, canUndo, canRedo]);
+  useEffect(() => (behind ? undefined : registerCommandStates(tab.id, { paste: { enabled: pasteable }, viewLayout: { enabled: layoutOk }, viewForm: { enabled: formOk }, viewDatasheet: { enabled: sheetOk }, subformInNewWindow: { enabled: hasSub }, conditionalFormatting: { enabled: hasCondTarget, tip: hasCondTarget ? undefined : t('designer.cond.needOne') }, formatPainter: painter.cmdState, useControlWizards: { active: wizardsOn }, ...historyStates(live.current.state) })),
+    [tab.id, behind, pasteable, layoutOk, formOk, sheetOk, hasSub, hasCondTarget, painter.cmdState.enabled, painter.cmdState.active, canUndo, canRedo, wizardsOn]);
 
   // F5 (Access, C7) : du mode Création au mode Formulaire, tant que cet onglet est actif
   useEffect(() => {
@@ -504,7 +532,7 @@ export function FormDesignView({ tab, active, readOnly, dispatch }: DocViewProps
       {sourceError && <div className="fz-banner" role="status" data-testid="form-source-error">{sourceError}</div>}
       {linked && <div className="fz-banner" role="status" data-testid="form-subform-linked">{linked}</div>}
       {layout && liveData?.notice && !(liveData.notice === 'unreadable' && sourceError) && <div className="fz-banner" role="status" data-testid="layout-notice">{t(`layoutView.notice.${liveData.notice}`)}</div>}
-      <Designer state={state} dispatch={dispatchDesign} host={view.host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet} menu={menuApi}
+      <Designer state={state} dispatch={dispatchDesign} host={view.host} readOnly={readOnly} tool={tool} onTool={setTool} sheetVisible={sheetVisible} onSheetClose={closeSheet} menu={menuApi} onPlaced={onPlaced}
         side={<>{fieldList && <FieldList fields={fields} readOnly={readOnly} onAdd={onAdd} />}{chartPane.side}</>} restrict={view.restrict} background={bgPicture} />
       {layout && <LayoutRecordBar row={row} count={liveData?.rows.length ?? 0} onGo={setRow} />}
       {menu && <ArrangePopup menu={menu} state={state} dispatch={send} onClose={closeMenu} readOnly={readOnly} />}

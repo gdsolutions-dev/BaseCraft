@@ -1,4 +1,4 @@
-// Needs Microsoft Access's database engine (Windows) and BASECRAFT_ACCESS_TESTS=1: a Hyperlink field comes in as Long Text holding Access's whole string, marked so that a later version can make links of it.
+// Needs Microsoft Access's database engine (Windows) and BASECRAFT_ACCESS_TESTS=1: a Hyperlink field comes in as a Hyperlink field holding Access's whole string.
 import { afterAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ const tmp = fs.mkdtempSync(join(os.tmpdir(), 'bchl-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe.skipIf(!installed)('Hyperlink of a real .accdb (BASECRAFT_ACCESS_TESTS=1)', () => {
-  it('the Hyperlink fields keep their string and the mark accessHyperlink, and the report says it once for each', async () => {
+  it('the Hyperlink fields are Hyperlink fields and keep their string', async () => {
     const file = join(tmp, 'types.accdb');
     const made = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(__dirname, '../../../tests/helpers/make-types-accdb.ps1'), '-Path', file], { encoding: 'utf8', windowsHide: true });
     expect(made.stdout.trim(), made.stderr).toBe('ok');
@@ -23,11 +23,10 @@ describe.skipIf(!installed)('Hyperlink of a real .accdb (BASECRAFT_ACCESS_TESTS=
     const res = await importAccess({ front, r: openAccess(file), jet3: false, source: 'types.accdb', tables: [{ remote: 'T', name: 'T' }, { remote: 'Notes', name: 'Notes' }], linked: [], info: localeInfo('fr-FR'), tick: async () => {}, stopped: () => false });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.report.lines.filter((l) => l.code === 'hyperlinkKept')).toEqual([{ code: 'hyperlinkKept', object: 'T', part: 'Hyper' }, { code: 'hyperlinkKept', object: 'Notes', part: 'H' }]);
     const props = (t: string, f: string) => JSON.parse((front.prepare('SELECT props FROM bc_fields WHERE table_name = ? AND field_name = ?').get(t, f) as { props: string }).props) as Record<string, unknown>;
-    expect(props('T', 'Hyper')).toMatchObject({ type: 'longText', accessHyperlink: true });
-    expect(props('Notes', 'H')).toMatchObject({ type: 'longText', accessHyperlink: true });
-    expect(props('Notes', 'M').accessHyperlink).toBeUndefined();
+    expect(props('T', 'Hyper').type).toBe('hyperlink');
+    expect(props('Notes', 'H').type).toBe('hyperlink');
+    expect(props('Notes', 'M').type).toBe('longText');
     expect((front.prepare('SELECT Hyper FROM T ORDER BY rowid').get() as { Hyper: string }).Hyper).toMatch(/^Site#https:\/\/example\.org\/p\?a=1#sub\d#tip\d$/);
   });
 });

@@ -96,7 +96,7 @@ export const DetailCopies = memo(function DetailCopies({ s, count, render, cells
 });
 
 export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerAction): void; host: DesignerHost; readOnly: boolean; tool: ToolState; onTool(t: ToolState): void;
-  restrict?: DesignerRestrict; background?: CSSProperties; menu?: DesignMenuApi }) {
+  restrict?: DesignerRestrict; background?: CSSProperties; menu?: DesignMenuApi; onPlaced?(c: ControlDef): void }) {
   const { state, dispatch, host, readOnly, tool, restrict, background } = p;
   const placing = !readOnly && !!tool.kind && gestureAllowed(restrict, 'place');   // Mode Page d'un état : pas de placement d'outil (restrict.toolbox)
   const sizable = gestureAllowed(restrict, 'sectionHeight');   // Mode Page : la hauteur des sections ne se tire pas
@@ -270,7 +270,10 @@ export function DesignCanvas(p: { state: DesignerState; dispatch(a: DesignerActi
       if (state.snap && !e.altKey) { const g = gridStep(state.doc); rect.left = snap(rect.left, g); rect.top = snap(rect.top, g); }   // comme Access : le coin s'aimante
       const controls = withToolProps(host.newControls(d.g.tool, rect, section, state.doc), tool.props);
       // le centre du rectangle posé : sur une disposition, le contrôle en devient membre
-      if (controls.length) dispatch({ type: 'insert', section, controls, at: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, ...(d.parent ? { parent: d.parent } : {}) });
+      if (controls.length) {
+        dispatch({ type: 'insert', section, controls, at: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, ...(d.parent ? { parent: d.parent } : {}) });
+        p.onPlaced?.(controls[0]);   // the form's control wizards: the control is there, drawn; they configure it
+      }
       if (!tool.locked) p.onTool({ kind: null, locked: false });
     } else {
       const actions = gestureEnd(d.g, at, { alt: e.altKey, shift: d.shift, enclosed: currentSettings().selectionBehavior === 'full' });

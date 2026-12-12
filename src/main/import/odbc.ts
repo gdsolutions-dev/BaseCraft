@@ -34,7 +34,7 @@ export interface OdbcExecOptions { timeoutSec?: number; signal?: AbortSignal }
 export interface OdbcExec { columns: OdbcColumn[]; rows: (string | null)[][]; affected: number }
 
 /** A value of an ODBC connection string: braced when it holds `;`, `{`, `}`, `=` or edge spaces (`}` doubled). */
-const value = (v: string): string => (/[;{}=]|^\s|\s$/.test(v) ? `{${v.replace(/}/g, '}}')}}` : v);
+export const value = (v: string): string => (/[;{}=]|^\s|\s$/.test(v) ? `{${v.replace(/}/g, '}}')}}` : v);
 /** The connection string of a request: its DSN or string, then the login when given. */
 export function connectionString(r: OdbcRequest): string {
   const base = r.dsn !== '' ? `DSN=${value(r.dsn)}` : r.connection.replace(/[;\s]+$/, '');

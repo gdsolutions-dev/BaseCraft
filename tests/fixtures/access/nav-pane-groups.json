@@ -1,0 +1,583 @@
+{
+ "_comment": "The four Navigation Pane tables of an Access file built by Microsoft Access (driven hidden) from tests/fixtures/access/Ventes.accdb: a form, a report, a macro and a module added, ImportNavigationPane with two custom categories, NavigateTo a custom category. Names of objects only, no user data. shown: the file's NavPane Category database property.",
+ "shown": 4,
+ "categories": [
+  {
+   "Filter": null,
+   "Flags": 0,
+   "Id": 4,
+   "Name": null,
+   "Position": 1,
+   "SelectedObjectID": null,
+   "Type": 1
+  },
+  {
+   "Filter": null,
+   "Flags": 0,
+   "Id": 5,
+   "Name": null,
+   "Position": 2,
+   "SelectedObjectID": 24,
+   "Type": 0
+  },
+  {
+   "Filter": null,
+   "Flags": 0,
+   "Id": 6,
+   "Name": "Cat A",
+   "Position": 3,
+   "SelectedObjectID": null,
+   "Type": 4
+  },
+  {
+   "Filter": null,
+   "Flags": 0,
+   "Id": 7,
+   "Name": "Second",
+   "Position": 4,
+   "SelectedObjectID": 57,
+   "Type": 4
+  }
+ ],
+ "groups": [
+  {
+   "Flags": 4,
+   "GroupCategoryID": 4,
+   "Id": 14,
+   "Name": null,
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 4,
+   "Id": 15,
+   "Name": null,
+   "Object Type Group": -1,
+   "ObjectID": 41,
+   "Position": 2
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 4,
+   "Id": 16,
+   "Name": null,
+   "Object Type Group": -1,
+   "ObjectID": 47,
+   "Position": 3
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 4,
+   "Id": 17,
+   "Name": null,
+   "Object Type Group": -1,
+   "ObjectID": 52,
+   "Position": 4
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 18,
+   "Name": null,
+   "Object Type Group": 0,
+   "ObjectID": 0,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 19,
+   "Name": null,
+   "Object Type Group": 1,
+   "ObjectID": 0,
+   "Position": 2
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 20,
+   "Name": null,
+   "Object Type Group": 4,
+   "ObjectID": 0,
+   "Position": 3
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 21,
+   "Name": null,
+   "Object Type Group": 5,
+   "ObjectID": 0,
+   "Position": 4
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 22,
+   "Name": null,
+   "Object Type Group": 6,
+   "ObjectID": 0,
+   "Position": 5
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 23,
+   "Name": null,
+   "Object Type Group": 7,
+   "ObjectID": 0,
+   "Position": 5
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 5,
+   "Id": 24,
+   "Name": null,
+   "Object Type Group": 8,
+   "ObjectID": 0,
+   "Position": 6
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 6,
+   "Id": 25,
+   "Name": "Alpha",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 6,
+   "Id": 26,
+   "Name": "Beta",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 2
+  },
+  {
+   "Flags": 8,
+   "GroupCategoryID": 6,
+   "Id": 27,
+   "Name": "HiddenTry8",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 3
+  },
+  {
+   "Flags": 16,
+   "GroupCategoryID": 6,
+   "Id": 28,
+   "Name": "HiddenTry16",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 4
+  },
+  {
+   "Flags": 2,
+   "GroupCategoryID": 6,
+   "Id": 29,
+   "Name": "HiddenTry2",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 5
+  },
+  {
+   "Flags": 1,
+   "GroupCategoryID": 6,
+   "Id": 30,
+   "Name": "HiddenTry1",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 6
+  },
+  {
+   "Flags": 4,
+   "GroupCategoryID": 6,
+   "Id": 31,
+   "Name": "Objets non attribués",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 7
+  },
+  {
+   "Flags": 0,
+   "GroupCategoryID": 7,
+   "Id": 32,
+   "Name": "Gamma",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 1
+  },
+  {
+   "Flags": 4,
+   "GroupCategoryID": 7,
+   "Id": 33,
+   "Name": "Objets non attribués",
+   "Object Type Group": -1,
+   "ObjectID": 0,
+   "Position": 2
+  }
+ ],
+ "links": [
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 24,
+   "Name": null,
+   "ObjectID": 41,
+   "Position": 0
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 25,
+   "Name": null,
+   "ObjectID": 47,
+   "Position": 2
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 26,
+   "Name": null,
+   "ObjectID": 52,
+   "Position": 4
+  },
+  {
+   "Flags": 0,
+   "GroupID": 19,
+   "Icon": 0,
+   "Id": 27,
+   "Name": null,
+   "ObjectID": -2147483640,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 16,
+   "Icon": 0,
+   "Id": 28,
+   "Name": null,
+   "ObjectID": -2147483640,
+   "Position": 0
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 29,
+   "Name": null,
+   "ObjectID": 2,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 30,
+   "Name": null,
+   "ObjectID": 3,
+   "Position": 3
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 31,
+   "Name": null,
+   "ObjectID": 4,
+   "Position": 5
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 32,
+   "Name": null,
+   "ObjectID": 5,
+   "Position": 6
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 33,
+   "Name": null,
+   "ObjectID": 18,
+   "Position": 7
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 34,
+   "Name": null,
+   "ObjectID": 322,
+   "Position": 8
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 35,
+   "Name": null,
+   "ObjectID": 329,
+   "Position": 9
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 36,
+   "Name": null,
+   "ObjectID": 336,
+   "Position": 10
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 37,
+   "Name": null,
+   "ObjectID": 340,
+   "Position": 11
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 38,
+   "Name": null,
+   "ObjectID": 345,
+   "Position": 12
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 39,
+   "Name": null,
+   "ObjectID": 350,
+   "Position": 13
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 40,
+   "Name": null,
+   "ObjectID": 353,
+   "Position": 14
+  },
+  {
+   "Flags": 0,
+   "GroupID": 18,
+   "Icon": 0,
+   "Id": 41,
+   "Name": null,
+   "ObjectID": 358,
+   "Position": 15
+  },
+  {
+   "Flags": 0,
+   "GroupID": 20,
+   "Icon": 0,
+   "Id": 42,
+   "Name": null,
+   "ObjectID": -2147483637,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 21,
+   "Icon": 0,
+   "Id": 43,
+   "Name": null,
+   "ObjectID": -2147483636,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 24,
+   "Icon": 0,
+   "Id": 44,
+   "Name": null,
+   "ObjectID": -2147483635,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 25,
+   "Icon": 0,
+   "Id": 45,
+   "Name": null,
+   "ObjectID": 41,
+   "Position": 0
+  },
+  {
+   "Flags": 0,
+   "GroupID": 25,
+   "Icon": 0,
+   "Id": 46,
+   "Name": null,
+   "ObjectID": -2147483640,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 25,
+   "Icon": 0,
+   "Id": 47,
+   "Name": null,
+   "ObjectID": -2147483637,
+   "Position": 2
+  },
+  {
+   "Flags": 0,
+   "GroupID": 25,
+   "Icon": 0,
+   "Id": 48,
+   "Name": null,
+   "ObjectID": -2147483636,
+   "Position": 3
+  },
+  {
+   "Flags": 0,
+   "GroupID": 26,
+   "Icon": 0,
+   "Id": 49,
+   "Name": null,
+   "ObjectID": -2147483634,
+   "Position": 0
+  },
+  {
+   "Flags": 0,
+   "GroupID": 26,
+   "Icon": 0,
+   "Id": 50,
+   "Name": null,
+   "ObjectID": -2147483635,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 26,
+   "Icon": 0,
+   "Id": 51,
+   "Name": null,
+   "ObjectID": 41,
+   "Position": 2
+  },
+  {
+   "Flags": 0,
+   "GroupID": 26,
+   "Icon": 0,
+   "Id": 52,
+   "Name": "Renamed shortcut",
+   "ObjectID": 47,
+   "Position": 3
+  },
+  {
+   "Flags": 0,
+   "GroupID": 27,
+   "Icon": 0,
+   "Id": 53,
+   "Name": null,
+   "ObjectID": 52,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 28,
+   "Icon": 0,
+   "Id": 54,
+   "Name": null,
+   "ObjectID": 52,
+   "Position": 1
+  },
+  {
+   "Flags": 2,
+   "GroupID": 29,
+   "Icon": 0,
+   "Id": 55,
+   "Name": null,
+   "ObjectID": 52,
+   "Position": 1
+  },
+  {
+   "Flags": 1,
+   "GroupID": 30,
+   "Icon": 0,
+   "Id": 56,
+   "Name": null,
+   "ObjectID": 52,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 32,
+   "Icon": 0,
+   "Id": 57,
+   "Name": null,
+   "ObjectID": -2147483637,
+   "Position": 1
+  },
+  {
+   "Flags": 0,
+   "GroupID": 23,
+   "Icon": 0,
+   "Id": 58,
+   "Name": null,
+   "ObjectID": -2147483634,
+   "Position": 1
+  }
+ ],
+ "objects": [
+  {
+   "Id": 41,
+   "Name": "Clients",
+   "Type": 1
+  },
+  {
+   "Id": 47,
+   "Name": "Commandes",
+   "Type": 1
+  },
+  {
+   "Id": 52,
+   "Name": "Divers",
+   "Type": 1
+  },
+  {
+   "Id": -2147483640,
+   "Name": "QTotaux",
+   "Type": 5
+  },
+  {
+   "Id": -2147483637,
+   "Name": "fTest",
+   "Type": 32768
+  },
+  {
+   "Id": -2147483636,
+   "Name": "rTest",
+   "Type": 32772
+  },
+  {
+   "Id": -2147483635,
+   "Name": "modTest",
+   "Type": 32775
+  },
+  {
+   "Id": -2147483634,
+   "Name": "mTest",
+   "Type": 32770
+  }
+ ]
+}

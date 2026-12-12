@@ -20,6 +20,7 @@ import * as Sel from './nav-selection';
 import { backgroundMenu, headerMenu } from './nav-pane-menu';
 import './nav-menu-items';
 import { startNavDrag } from './nav-drag';
+import { dropOnGroup } from './nav-group-items';
 import '../links/nav-menu-links'; // C1: Refresh Link, Convert to Local Table (run items)
 import { RenameBox } from './RenameBox';
 import { renameTo } from './nav-menu-items';
@@ -76,6 +77,8 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
   const closeMenu = useCallback(() => setMenu(null), []);
   const [paneMenu, setPaneMenu] = useState<{ kind: 'header' | 'background'; x: number; y: number } | null>(null);
   const closePaneMenu = useCallback(() => setPaneMenu(null), []);
+  const dragged = useRef<{ refs: { kind: string; name: string; from: string }[]; from: string } | null>(null);   // the objects held above the pane (drag and drop into groups)
+  const [dropOn, setDropOn] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set()); // collapsed groups, by category and group id
 
   const q = navOptions.searchBar ? fold(query.trim()) : '';
@@ -152,6 +155,10 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
   runner.current = (id) => { const c = selRef.current; const x = byKey.get(c.cursor !== null && c.keys.includes(c.cursor) ? c.cursor : c.keys[0] ?? ''); return !!x && runNavItem(ctxOf(x), id); };
   useEffect(() => setNavClipboardRunner((id) => runner.current(id)), []);
 
+  /** The group an object of the selection is listed in (the first real group of the custom category that holds it, else Unassigned). */
+  const groupOfRef = (r: { kind: string; name: string }) => visibleGroups.find((v) => v.id !== 'unassigned' && v.items.some((i) => i.kind === r.kind && i.name === r.name))?.id ?? 'unassigned';
+  /** Drag and drop onto a group of the custom category: the rule of Add to Group (not in a runtime base, not read-only). */
+  const canDrop = (group: string) => !runtime && !readOnly && !!dragged.current && navOptions.categories.some((c) => c.id === navOptions.category) && dragged.current.refs.some((r) => r.from !== group);
   /** The pane's own menus (header, background): the menu context is a stub, none of their items needs an object. */
   const paneCtx: NavMenuContext = { kind: 'table', name: '', readOnly, runtime, modal, dispatch, reselect: () => undefined, tabs: tabs ?? [] };
   const paneMenuGroups = (kind: 'header' | 'background'): NavMenuItem[][] => {
@@ -217,7 +224,10 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
           const list = shown(g);
           const key = `${navOptions.category}/${g.id}`;
           return (
-            <details key={g.id} className="ngroup" role="group" open={!closed.has(key)} data-testid={`nav-group-${g.id}`}
+            <details key={g.id} className={`ngroup${dropOn === g.id ? ' is-drop' : ''}`} role="group" open={!closed.has(key)} data-testid={`nav-group-${g.id}`}
+              onDragOver={(e) => { if (canDrop(g.id)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropOn(g.id); } }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null); }}
+              onDrop={(e) => { setDropOn(null); const d = dragged.current; if (!d || !canDrop(g.id)) return; e.preventDefault(); const p = dropOnGroup(navOptions, navOptions.category, g.id, d.refs); if (p) onNavOptions(p); }}
               onToggle={(e) => { const o = e.currentTarget.open; setClosed((c) => (o === !c.has(key) ? c : new Set([...c].filter((k) => k !== key).concat(o ? [] : [key])))); }}>
               <summary>
                 <ChevronRight className="ic ic-sm chev" aria-hidden />{labelOf(g.label)}
@@ -235,7 +245,8 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
                   </div>
                 );
                 return (
-                <button key={itemKey(x)} data-testid={itemTestId(x)} title={x.description || x.name} draggable onDragStart={(e) => startNavDrag(e, x, many ? multiOf().items : undefined)}
+                <button key={itemKey(x)} data-testid={itemTestId(x)} title={x.description || x.name} draggable onDragStart={(e) => { const refs = many && sel.keys.includes(itemKey(x)) ? multiOf().items : [x]; dragged.current = refs.some((r) => isSys(r as NavObject)) ? null : { refs: refs.map((r) => ({ kind: r.kind, name: r.name, from: r.kind === x.kind && r.name === x.name ? g.id : groupOfRef(r) })), from: g.id }; startNavDrag(e, x, many ? multiOf().items : undefined); }}
+                  onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                   role="option" aria-selected={sel.keys.includes(itemKey(x))} className={`nitem${sel.keys.includes(itemKey(x)) ? ' is-selected' : ''}${x.hidden ? ' is-hidden' : ''}${x.system ? ' is-system' : ''}`}
                   onFocus={() => { const k = itemKey(x); if (selRef.current.cursor !== k) setSel({ ...selRef.current, cursor: k }); }}   // reached with Tab or by an assistive tool: Enter and Delete are for it, not for the object left
                   onClick={(e) => { // Ctrl adds or removes it, Shift takes the range: neither opens it (single-click mode)

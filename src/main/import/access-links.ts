@@ -1,6 +1,7 @@
 // Access import (E-linked): the linked tables of an Access front-end, read from MSysObjects, become BaseCraft links of kind 'access'
-// (read-only, mdb-reader) to the same back-end file. The back-end's password (MSysObjects.Connect) is never read; one that needs a
-// password is linked unchecked. A table that cannot be relinked gives one report line, never an error.
+// (read-only, mdb-reader) to the same back-end file. The Connect of a Type 6 row is never kept (it may hold the back-end's password); one that
+// needs a password is linked unchecked. The Connect of a Type 4 (ODBC) row is parsed at once (access-odbc-link.ts) and its password dropped.
+// A table that cannot be relinked gives one report line, never an error.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -13,21 +14,24 @@ import { listObjects } from '../db/objects';
 import { danglingNames, listTables } from '../db/schema';
 import { serverOf } from '../links/network';
 import { addLinks, linkRows, pathKey } from '../links/store';
+import { parseOdbcConnect, type OdbcLinkParse } from './access-odbc-link';
 
 /** `followed`: the user located the file (a path chosen in the dialog), so it may be looked up even on another computer. */
-export type AccessLinkedTable = { name: string; kind: 'access'; database: string; foreign: string; followed?: true } | { name: string; kind: 'other' };
+export type AccessLinkedTable = { name: string; kind: 'access'; database: string; foreign: string; followed?: true } | { name: string; kind: 'odbc'; odbc: OdbcLinkParse } | { name: string; kind: 'other' };
 
-/** The linked tables of the file: Type 6 rows are linked to a file (read from Database and ForeignName), Type 4 (ODBC) and any other
- *  linked row are 'other'. Only the four columns named are read: never Connect. */
+/** The linked tables of the file: Type 6 rows are linked to a file (read from Database and ForeignName), Type 4 rows are ODBC (read from
+ *  Connect and ForeignName), any other linked row is 'other'. Connect is read for Type 4 only and kept parsed, without its password. */
 /** Access's hidden tables of the attachment fields: internals, never listed, linked nor reported. */
 export const isAttachmentTable = (name: string): boolean => /^f_[0-9A-Fa-f]{32}_/.test(name);
 
 export function accessLinkedTables(r: MDBReader): AccessLinkedTable[] {
-  let rows: { Name: unknown; Type: unknown; Database: unknown; ForeignName: unknown }[] = [];
-  try { rows = r.getTable('MSysObjects').getData({ columns: ['Name', 'Type', 'Database', 'ForeignName'] }) as typeof rows; } catch (e) { noteUnread(e, 'MSysObjects'); /* no system table: nothing linked */ }
+  let rows: { Name: unknown; Type: unknown; Database: unknown; ForeignName: unknown; Connect?: unknown }[] = [];
+  try { rows = r.getTable('MSysObjects').getData({ columns: ['Name', 'Type', 'Database', 'ForeignName', 'Connect'] }) as typeof rows; } catch (e) { noteUnread(e, 'MSysObjects'); /* no system table: nothing linked */ }
   const out: AccessLinkedTable[] = [];
-  for (const { Name, Type, Database, ForeignName } of rows) {
+  for (const row of rows) {
+    const { Name, Type, Database, ForeignName } = row; // Connect only of an ODBC row, below: a back-end's Connect may hold its password
     if (typeof Name !== 'string' || /^(MSys|~)/i.test(Name) || isAttachmentTable(Name) || ![4, 6].includes(Number(Type))) continue;
+    if (Number(Type) === 4 && typeof row.Connect === 'string') { out.push({ name: Name, kind: 'odbc', odbc: parseOdbcConnect(row.Connect, ForeignName) }); continue; }
     out.push(Number(Type) === 6 && typeof Database === 'string' && /\.(mdb|accdb)$/i.test(Database) && typeof ForeignName === 'string' && ForeignName
       ? { name: Name, kind: 'access', database: Database, foreign: ForeignName } : { name: Name, kind: 'other' });
   }
@@ -68,6 +72,7 @@ export function relinkTables(front: DatabaseSync, frontEndPath: string, imported
   const self = key(importedFile);
   const where = new Map<string, { file: string; k: string } | null>(); // one lookup per stored path (an unreachable share costs once, not per table)
   for (const t of linked) {
+    if (t.kind === 'odbc') continue; // linked by linkOdbcTables
     if (t.kind === 'other') { skip(t.name, 'otherSource'); continue; }
     if (!where.has(t.database)) { const f = resolveBackEnd(t.database, importedFile, exists, t.followed === true); where.set(t.database, f === null ? null : { file: f, k: key(f) }); }
     const w = where.get(t.database)!;

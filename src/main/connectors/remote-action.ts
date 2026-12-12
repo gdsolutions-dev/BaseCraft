@@ -12,6 +12,7 @@ import { defaultProps, sameName, type FieldDef } from '../../shared/field-types'
 import type { LocaleInfo } from '../../shared/locale-format';
 import { actionSelect } from '../../shared/query/action-select';
 import type { BoundQuery } from '../../shared/query/bind';
+import { limitEnd, remaining, startLimit } from '../db/deadline';
 import { causeOf, Refused } from '../query/action';
 import { paramValues } from '../query/source';
 import type { Connection, FieldError, ReadPlan, ReadRequest } from './connector';
@@ -55,9 +56,10 @@ function prepared(ctx: RemoteCtx, b: BoundQuery, params: Record<string, CellInpu
 
 /** Every row of `plan`, in pages (inside a transaction: nothing written yet, so the pages hold still).
  *  ponytail: OFFSET pages cost the server O(n²) on a large run; a keyset read if one is ever slow. */
-async function readAll(c: Connection, plan: ReadPlan): Promise<{ rows: SqlValue[][]; refs: (string | null)[] }> {
+async function readAll(c: Connection, plan: ReadPlan, check: () => void = () => {}): Promise<{ rows: SqlValue[][]; refs: (string | null)[] }> {
   const out = { rows: [] as SqlValue[][], refs: [] as (string | null)[] };
   for (let offset = 0; ; offset += PAGE) {
+    check();
     const p = await c.rows(plan, offset, PAGE);
     out.rows.push(...p.rows);
     out.refs.push(...p.refs);
@@ -112,9 +114,11 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
   let written = 0, failed = 0, nulledFields = 0, total = 0;
   const errors: FieldError[] = [];
   const byCause: ByCause = { conversion: 0, key: 0, lock: 0, validation: 0 };
+  const limit = startLimit(remaining(opts));   // a served call's overall limit (monotonic): checked between pages and before each row; the transaction is then undone
   const rowErrors = (): ActionResult => ({ ok: false, reason: 'rowErrors', failed, total, errors, byCause });
   /** A row: its values converted, then written by `write`. */
   const row = async (v: Awaited<ReturnType<typeof inputs>>, write: (values: Record<string, CellInput>) => Promise<SentWrite>) => {
+    limit.check();
     const { r, byServer } = await write(v.values);
     if (r.ok) {
       written++;
@@ -132,6 +136,9 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
   };
 
   return ctx.remote.run(at, async (c, caps) => {
+    const until = limitEnd(opts);
+    if (until !== undefined) await c.limit?.(until);   // one statement on the server ends at the smaller of the link's timeout and what is left of the call, never none
+    try {
     if (!caps.transactions) throw new Error(`bc:serverNotSupported|actionQuery|${kind}`);
     const plan = read && c.plan(read); // the connector's refusals (a function it lacks…) before anything is sent
     let insertFields: FieldDef[] = [];
@@ -142,11 +149,12 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
     }
     try {
       return await c.transaction(async (): Promise<ActionResult> => {
-        const got = plan ? await readAll(c, plan) : null; // read first: a query may read its own target
+        const got = plan ? await readAll(c, plan, limit.check) : null; // read first: a query may read its own target
         // rows chosen by other sources (batch 20): the keys of the rows to write came with the feed; each row's token is found on the server, locked until the end
         const keyed = async (): Promise<{ ref: string; cells: SqlOut[] }[]> => {
           const out: { ref: string; cells: SqlOut[] }[] = [], seen = new Map<string, string>();
           for (const r of feed!) {
+            limit.check();
             const keys = r.slice(0, t.key.length);
             if (keys.some((x) => x === null)) continue;
             const once = JSON.stringify(keys, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
@@ -166,9 +174,15 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
         };
         if (a.mode === 'delete') {
           const tokens = feed ? (await keyed()).map((x) => x.ref) : [...new Set(got!.refs.filter((r): r is string => r !== null))];
-          const d = await remoteDeleteOn(ctx, c, at, t, tokens);
-          if (!d.ok) throw new Refused({ ok: false, reason: 'related', table: d.table ?? '' });
-          return { ok: true, count: d.count };
+          let count = 0;
+          const step = limitEnd(opts) === undefined ? Infinity : 1000;   // a served call: chunks of a thousand, the clock is read between them; else the one call it always was
+          for (let i = 0; i < tokens.length || i === 0; i += step) {
+            limit.check();
+            const d = await remoteDeleteOn(ctx, c, at, t, step === Infinity ? tokens : tokens.slice(i, i + step));
+            if (!d.ok) throw new Refused({ ok: false, reason: 'related', table: d.table ?? '' });
+            count += d.count;
+          }
+          return { ok: true, count };
         }
         if (a.mode === 'update' && body.k === 'update') {
           const fields = body.set.map((s) => {
@@ -211,5 +225,6 @@ export async function remoteRunAction(ctx: RemoteCtx, b: BoundQuery, params: Rec
       if (e instanceof Refused) return e.result;
       throw e;
     }
+    } finally { if (until !== undefined) await c.limit?.(null).catch(() => {}); }
   }, false);
 }

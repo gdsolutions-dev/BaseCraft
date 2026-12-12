@@ -121,7 +121,7 @@ const PAGE = 1000;
  *  values. A BLOB another tool stored is left out (no criterion stands for it). ponytail: at most MAX_LOADED_ROWS records
  *  scanned, no list beyond (an index would give the values without reading the rows). */
 export async function filterValues(read: (offset: number, limit: number) => Promise<{ rows: SqlValue[][]; total: number }>,
-  col: number, rule: ListRule): Promise<SqlValue[] | null> {
+  col: number, rule: ListRule, view?: (v: string) => string): Promise<SqlValue[] | null> {   // view: the text a cell shows (a Hyperlink field's display text), listed and filtered instead of the stored string
   if (!(rule.local ? (rule.indexed ? rule.listIndexed : rule.listNonIndexed) : rule.listServer)) return null;
   const { total } = await read(0, 0);
   if ((!rule.indexed && total > rule.max) || total > MAX_LOADED_ROWS) return null;
@@ -132,7 +132,8 @@ export async function filterValues(read: (offset: number, limit: number) => Prom
     if (!rows.length) break; // fewer records than counted (deleted meanwhile)
     at += rows.length;
     for (const r of rows) {
-      const v = r[col] ?? null;
+      let v = r[col] ?? null;
+      if (view && typeof v === 'string') v = view(v);
       if (v !== null && typeof v !== 'string' && typeof v !== 'number') continue;
       const k = valueKey(v === '' ? null : v); // a zero-length string is listed within the blanks, as Access does
       if (seen.has(k)) continue;

@@ -9,6 +9,7 @@ import { excelCurrencyFormat, excelDateFormat, exportCell, isTextField } from '.
 import type { SqlValue } from '../../shared/coerce';
 import type { LocaleInfo } from '../../shared/locale-format';
 import type { SourceField, SourcePage } from '../../shared/record-source';
+import { linkText, parseLink, safeUrl } from '../../shared/hyperlink';
 import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
 import { EXPORT_PAGE } from './export-text';
 
@@ -25,8 +26,10 @@ export interface ExcelExport {
   /** The temporary file's stream (tests inject a failing one). */
   openStream?(tmp: string): Writable;
 }
-interface Cell { value: string | number | boolean | Date | null; style?: number; width: number; cut?: boolean }
+interface Cell { value: string | number | boolean | Date | null; style?: number; width: number; cut?: boolean; /** a web or mail address of a Hyperlink field: the cell is a link to it */ link?: string }
 
+/** Excel holds about this many hyperlinks per sheet; the cells after them are written as text. */
+export const MAX_EXCEL_LINKS = 65530;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/;
 
 function excelCell(v: SqlValue, f: SourceField, fmt: { currency: string; date: string; dateTime: string; info: LocaleInfo }): Cell {
@@ -35,6 +38,10 @@ function excelCell(v: SqlValue, f: SourceField, fmt: { currency: string; date: s
     return { value: s.slice(0, MAX_EXCEL_CELL), width: MAX_EXCEL_CELL, cut: true };
   };
   if (v === null) return { value: null, width: 0 };
+  if (f.type === 'hyperlink') {   // the display text; a link only to a web or mail address
+    const t = text(linkText(String(v))), url = safeUrl(parseLink(String(v)).address);
+    return url === null ? t : { ...t, style: 6, link: url };
+  }
   if (isTextField(f)) return text(String(v));
   switch (f.type) {
     case 'yesNo': return { value: !(v === 0 || v === '0'), width: 5 };
@@ -98,7 +105,7 @@ function packageFiles(sheet: string, fmt: { currency: string; date: string; date
     '_rels/.rels': `${HEAD}<Relationships ${REL_NS}>${rel('rId1', 'officeDocument', 'xl/workbook.xml')}</Relationships>`,
     'xl/workbook.xml': `${HEAD}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${esc(sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${HEAD}<Relationships ${REL_NS}>${rel('rId1', 'worksheet', 'worksheets/sheet1.xml')}${rel('rId2', 'styles', 'styles.xml')}</Relationships>`,
-    'xl/styles.xml': `${HEAD}<styleSheet ${NS}><numFmts count="4">${codes}<numFmt numFmtId="167" formatCode="hh:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">${xf(0)}${xf(0, 1)}${xf(164)}${xf(165)}${xf(166)}${xf(167)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    'xl/styles.xml': `${HEAD}<styleSheet ${NS}><numFmts count="4">${codes}<numFmt numFmtId="167" formatCode="hh:mm:ss"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">${xf(0)}${xf(0, 1)}${xf(164)}${xf(165)}${xf(166)}${xf(167)}${xf(0, 2)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
   };
 }
 
@@ -113,14 +120,15 @@ export async function writeExcelExport(x: ExcelExport): Promise<ExportResult> {
     stream.on('error', (e: unknown) => { failure ??= e; }); // an error event nobody listens to would end the data process
     try {
       if (stream instanceof WriteStream) await new Promise<void>((ok, ko) => { stream.once('open', () => ok()); stream.once('error', ko); }).catch((e) => { throw writeFailed(e); });
-      let rows = 0, truncated = 0, nul = 0;
+      let rows = 0, truncated = 0, nul = 0, dropped = 0;
+      const links: { ref: string; url: string }[] = [];   // the sheet's Hyperlink cells: written after the data, with their targets in the sheet's relationships
       const n = x.fields.length;
       // JSZip never reports an error thrown by its source (a Cancel, a failed read, a closed base): the pipeline would wait for ever.
       // The source's failure is raced against it, and ends the zip stream and the file.
       let abort!: (e: unknown) => void;
       const aborted = new Promise<never>((_, ko) => { abort = ko; });
       async function* sheetXml() {
-        yield `${HEAD}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
+        yield `${HEAD}<worksheet ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
         for (let first = true; !stopped; first = false) {
           const page = await x.page(rows, EXPORT_PAGE);
           const cells = page.rows.map((row) => x.fields.map((f, i) => excelCell(row[i] ?? null, f, fmt)));
@@ -132,24 +140,26 @@ export async function writeExcelExport(x: ExcelExport): Promise<ExportResult> {
           }
           cells.forEach((c, r) => {
             const line = rows + r + 2;
-            xml += `<row r="${line}">` + c.map((k, i) => { if (k.cut) truncated++; if (typeof k.value === 'string' && k.value.includes('\0')) nul += k.value.split('\0').length - 1; return cellXml(`${colName(i)}${line}`, k); }).join('') + '</row>';
+            xml += `<row r="${line}">` + c.map((k, i) => { if (k.cut) truncated++; if (typeof k.value === 'string' && k.value.includes('\0')) nul += k.value.split('\0').length - 1; if (k.link) { if (links.length < MAX_EXCEL_LINKS) links.push({ ref: `${colName(i)}${line}`, url: k.link }); else { dropped++; k = { ...k, link: undefined, style: undefined }; } } return cellXml(`${colName(i)}${line}`, k); }).join('') + '</row>';
           });
           rows += page.rows.length;
           if (xml) yield Buffer.from(xml); // an empty chunk ends the entry's stream: the last page of exactly N pages has no row
           if (page.rows.length) await x.tick?.(rows, Math.max(total, rows));
           if (page.rows.length < EXPORT_PAGE) break;
         }
-        yield `</sheetData>${n ? `<autoFilter ref="A1:${colName(n - 1)}1"/>` : ''}</worksheet>`;
+        yield `</sheetData>${n ? `<autoFilter ref="A1:${colName(n - 1)}1"/>` : ''}${links.length ? `<hyperlinks>${links.map((l, i) => `<hyperlink ref="${l.ref}" r:id="rId${i + 1}"/>`).join('')}</hyperlinks>` : ''}</worksheet>`;
       }
       async function* guarded() { try { yield* sheetXml(); } catch (e) { abort(e); throw e; } }
       const zip = new JSZip();
       for (const [name, content] of Object.entries(packageFiles(x.sheet, fmt))) zip.file(name, content);
       zip.file('xl/worksheets/sheet1.xml', Readable.from(guarded()), { binary: true });
+      // the targets of the links, read once the sheet is written (the entries are streamed one after the other)
+      zip.file('xl/worksheets/_rels/sheet1.xml.rels', Readable.from((async function* () { yield `${HEAD}<Relationships ${REL_NS}>${links.map((l, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(l.url)}" TargetMode="External"/>`).join('')}</Relationships>`; })()), { binary: true });
       const zipStream = zip.generateNodeStream({ streamFiles: true, compression: 'DEFLATE' });
       const piped = pipeline(zipStream, stream);
       piped.catch(() => {}); // settled after the race: nobody else listens
       try { await Promise.race([piped, aborted]); } catch (e) { (zipStream as unknown as Readable).destroy(); throw e; }
-      return { ok: true, rows, warnings: { unmappable: 0, truncated, ambiguous: 0, ...(nul ? { removed: nul } : {}) } } satisfies ExportResult;
+      return { ok: true, rows, warnings: { unmappable: 0, truncated, ambiguous: 0, ...(nul ? { removed: nul } : {}), ...(dropped ? { linksDropped: dropped } : {}) } } satisfies ExportResult;
     } catch (e) {
       stopped = true;
       stream.destroy(); // releases the file before it is removed

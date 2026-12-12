@@ -58,10 +58,11 @@ export type MsBind = string | null | { varchar: string };
 /** `sql` on `tds`, the rows of its last result as arrays (a write's own final SELECT, never the results a trigger returns
  *  before it): one batch without `params` (its SET statements and transactions last for the session), else through
  *  sp_executesql with @p0… (R7). Rejects with tedious's error. */
-export function msQuery(tds: Tds, sql: string, params?: MsBind[]): Promise<unknown[][]> {
+export function msQuery(tds: Tds, sql: string, params?: MsBind[], capMs?: number): Promise<unknown[][]> {
   return new Promise((resolve, reject) => {
     let rows: unknown[][] = [];
     const req = new Request(sql, (e) => (e ? reject(e) : resolve(rows)));
+    if (capMs !== undefined) req.setTimeout(capMs);
     req.on('columnMetadata', () => { rows = []; }); // a new result begins
     req.on('row', (cols: { value: unknown }[]) => rows.push(cols.map((c) => c.value)));
     if (!params) return tds.execSqlBatch(req);
@@ -330,12 +331,15 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
     throw new Error(`bc:linkUnavailable|serverVersion|${msLabel(p)}`);
   }
   const cn = tds;
+  let until: number | null = null;   // a served call's end (performance.now), see limit()
   const dbCi = msCi(collation);
   /** One request: a batch without `params`, else sp_executesql. `write` (a write or COMMIT): a timeout is lost and the
    *  connection closed (a transaction it leaves open is rolled back by the server). */
-  const exec = async (sql: string, params?: MsBind[], write = false): Promise<unknown[][]> => {
+  const exec = async (sql: string, params?: MsBind[], write = false, uncapped = false): Promise<unknown[][]> => {
     try {
-      return await msQuery(cn, sql, params);
+      // a served call: each statement ends at the smaller of the link's timeout and what is left of the call; COMMIT and ROLLBACK keep the link's own, so the undo is clean
+      const left = until === null || uncapped ? undefined : Math.max(1, Math.ceil(until - performance.now()));
+      return await msQuery(cn, sql, params, left !== undefined && p.timeout > 0 ? Math.min(left, p.timeout * 1000) : left);
     } catch (e) {
       const x = serverError(e, p.timeout, write);
       if (write && first(e).code === 'ETIMEOUT') cn.close();
@@ -345,7 +349,7 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
   const read = async (where: string, values: string[]) => tablesOf(await exec(catalog(where), values));
   /** A ROLLBACK that fails leaves the session inside the transaction: the connection is closed (the next call reconnects) and the
    *  outcome reported lost, never run again. */
-  const rollback = (e: unknown) => exec('IF @@TRANCOUNT > 0 ROLLBACK').catch(() => {
+  const rollback = (e: unknown) => exec('IF @@TRANCOUNT > 0 ROLLBACK', undefined, false, true).catch(() => {
     cn.close();
     throw Object.assign(new Error((e as Error).message, { cause: e }), { lost: true });
   });
@@ -535,7 +539,7 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
             ks.flatMap((k) => k.map((v, j) => keyBind(t, t.key[j]!, v))), true) as [[number]];
           count += n;
         }
-        if (many) await exec('COMMIT', undefined, true);
+        if (many) await exec('COMMIT', undefined, true, true);
       } catch (e) {
         if (many && !(e as { lost?: unknown }).lost) await rollback(e);
         const x = first((e as Error).cause);
@@ -557,7 +561,7 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
       inTransaction = true;
       try {
         const r = await fn();
-        await exec('COMMIT', undefined, true);
+        await exec('COMMIT', undefined, true, true);
         return r;
       } catch (e) {
         // a refusal ends its statement only (XACT_ABORT OFF), a cancel leaves the transaction open: rolled back here; lost: the
@@ -579,6 +583,7 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
     schema,
     // R12: an attention packet on the same connection, aimed at tedious's request object (never the next one); false when no
     // request runs. ponytail: a Stop landing between a page's count and its rows finds none and the rows run: Stop again.
+    limit: async (end) => { until = end; },
     cancel: async () => cn.cancel(),
     close: async () => cn.close(),
   };

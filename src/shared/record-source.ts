@@ -22,11 +22,18 @@ export interface SourceInfo { fields: SourceField[]; updatable: boolean; keyTabl
   /** A crosstab (B4 R11): its headings from its IN list, from the data, or still unknown (the data, with parameters not given:
    *  `fields` are its row columns only). */
   crosstab?: { headings: 'fixed' | 'data' | 'needsParameters' } }
+/** The most records an Add-mode datasheet keeps shown (the ids of the records added since it opened); past it a record is saved but not listed. */
+export const MAX_AMONG = 30_000;   // under SQLite's 32 766 bound variables: a query reads its records through one IN list (its authorizer refuses json_each)
+/** The most keys a browser may send in an Add-mode read (the web server refuses more): on the web the datasheet's ceiling is this. */
+export const WEB_AMONG = 10_000;
+/** The most characters of the list of keys of an Add-mode read (JSON): well under the web server's 1 MB message cap, whatever the keys. */
+export const MAX_AMONG_CHARS = 600_000;
 export interface SourcePageRequest { offset: number; limit: number; maxBytes?: number /* the web server's cap on the bytes of the page (read-cap.ts): over it, bc:tooLarge */; sort?: SortSpec[]; filter?: FieldFilter[]; params?: Record<string, CellInput>;
   where?: string /* an opening's Where Condition: canonical expression over the source's output columns, no member; ANDed with filter */
   fresh?: boolean /* C6 R7: an open or a Requery: a pass-through runs again */
   aggregates?: { field: string; fn: TotalFn }[] /* totals over every row the filter keeps, in SourcePage.aggregates (not for a server source) */
   rowids?: RowRef[] /* only these rows, by the key table's rowid (a Data Entry form's own records); a source that cannot say: bc:invalidArgument */
+  among?: true /* with rowids: an Add-mode datasheet reading its own records (up to MAX_AMONG, sorted, filtered and paged, a query's fan-out allowed); else rowids are a form's, 500 at most */
   keysOnly?: true /* only the rowids, in the order and under the filter of the request (rows left empty); up to MAX_KEY_ROWS at once */
   count?: false /* the rows only, not counted (a query's datasheet counts once idle, as Access): total is then -1 */
   multiJson?: true /* a browser's datasheet: a multivalued column holds the list of its values as JSON, no key follows (a browser is never given the keys of what the query does not show) */

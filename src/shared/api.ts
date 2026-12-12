@@ -180,6 +180,8 @@ export interface AppSettings {
   autoIndex: string | null;
   /** O4 R12: offer to copy a field's changed Format or Decimal Places to the bound controls (default on). */
   propertyUpdateOptions: boolean;
+  /** Form designer: « Use Control Wizards » (default on): drawing a combo box, list box, command button or option group starts its wizard. */
+  controlWizards: boolean;
   /** Query design: table names row, output all fields, AutoJoin, grid font (name, points 1..127). */
   showTableNames: boolean; outputAllFields: boolean; autoJoin: boolean;
   queryFontName: string; queryFontSize: number;
@@ -217,7 +219,7 @@ export const SETTING_KEYS = ['defaultFolder', 'newSortOrder', 'recentCount', 'op
   'moveAfterEnter', 'enterFieldBehavior', 'arrowKeyBehavior', 'continuousArrowKeys', 'cursorStopsAtEnds', 'findReplaceDefault', 'fourDigitYearAll',
   'gridlinesHorizontal', 'gridlinesVertical', 'columnWidth', 'datasheetFontSize', 'datasheetFontWeight', 'datasheetFontUnderline', 'datasheetFontItalic', 'datasheetCellEffect',
   'datasheetFontName', 'datasheetFontColor', 'datasheetBackColor', 'datasheetAltBackColor', 'datasheetGridColor',
-  'propertySheetFontSize', 'defaultFieldType', 'defaultTextSize', 'defaultNumberSize', 'autoIndex', 'propertyUpdateOptions', 'showTableNames', 'outputAllFields', 'autoJoin', 'queryFontName', 'queryFontSize',
+  'propertySheetFontSize', 'defaultFieldType', 'defaultTextSize', 'defaultNumberSize', 'autoIndex', 'propertyUpdateOptions', 'controlWizards', 'showTableNames', 'outputAllFields', 'autoJoin', 'queryFontName', 'queryFontSize',
   'selectionBehavior', 'printMarginLeft', 'printMarginRight', 'printMarginTop', 'printMarginBottom', 'screenTips', 'screenTipShortcuts', 'quickAccess',
   'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork', 'recentFiles', 'pinnedFiles'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -310,7 +312,8 @@ export type ActionResult = { ok: true; count: number; renumbered?: Renumbered[];
   | { ok: false; reason: 'tableExists' | 'related' | 'nameExists'; table: string } | { ok: false; reason: 'hasRelations' | 'readOnly' }
   | { ok: false; reason: 'badColumnName'; column: string }; // Make-Table: a column name no field can take (T.F…): give it an alias
 /** skipFailures: the valid rows are written when some fail (Access's "run anyway"). replaceTable: Make-Table replaces its table. */
-export interface RunActionOptions { skipFailures: boolean; replaceTable: boolean }
+/** `limitMs`: the whole query is undone when it has run this long (set by the web server for a browser's call, never by a window: the user of a window has Cancel). */
+export interface RunActionOptions { skipFailures: boolean; replaceTable: boolean; limitMs?: number; /** internal: the end of the one clock of a call (performance.now), made from limitMs at its entry */ limitUntil?: number }
 
 /** joinType as in Access: 1 = matching rows only, 2 = every parent row, 3 = every child row. */
 export interface Relation {
@@ -738,8 +741,8 @@ export interface BasecraftApi {
     navOptions(): Promise<NavOptions>;
     /** Moves on every write of records (this window's, another connection's, a link's), not on a layout: an open view compares it to know whether its rows may be old. */
     dataSequence(): Promise<string>;
-    /** Saves the pane options (unknown stored keys are kept). Rejects bc:readOnly. */
-    saveNavOptions(o: NavOptions): Promise<void>;
+    /** Saves the pane options (unknown stored keys are kept). With `base` (the options as loaded), only what changed since is applied on top of what the file holds now, so another workstation's groups stay; resolves with the merged options. Rejects bc:readOnly. */
+    saveNavOptions(o: NavOptions, base?: NavOptions): Promise<NavOptions>;
   };
   /** Default theme of the base (F2). */
   theme: {

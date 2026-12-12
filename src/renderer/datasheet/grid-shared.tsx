@@ -121,6 +121,7 @@ export interface EditKeysEnv {
   busy?(): boolean;                          // a row is being saved: the cells are read-only, the keys typed meanwhile are kept (the returned `release` sends them)
 }
 let owner: HTMLElement | null = null; // the grid that had the focus or a click last: its editor's keys are its own (#portal is shared)
+const replayed = new WeakSet<Event>();   // the keys played again after a read-only box was closed (once each)
 
 /** Access's keys in a Glide grid (O2 R3–R9): Enter, Tab, F2, Left / Right and, with « Début / Fin du champ », typing on the
  *  selected cell; through editKey / nextCell. Glide's selected cell is navigation mode, its open editor edit mode. Not taken:
@@ -251,6 +252,33 @@ export function useEditKeys(wrap: RefObject<HTMLElement>, env: RefObject<EditKey
       if (e.key === 'Escape' && (e.isTrusted || gateKeys.has(e)) && w?.offsetParent && (e.target === document.body || (e.target instanceof Element && (w.contains(e.target) || e.target.closest('#portal'))))) expect.current = { cell: null, clicks: true, closing: true };   // Glide closes its editor (Escape is its own) and gives the cell the focus back a few frames later
       // untrusted: our own synthetic keys (openEditorWith, editCellFrom, the commit fix's), and those the typing gate plays back in their turn
       if (!(e.isTrusted || gateKeys.has(e)) || e.defaultPrevented || e.isComposing || e.keyCode === 229 || !w || !g || !(target instanceof Element)) return;
+      // The box Glide shows on a read-only cell (a disabled text area; the focus stays on the cell or on the page) swallows the keys that move: it is
+      // closed, then the key is played again on the grid's cell, so an arrow moves the selection, nothing staying drawn behind. Escape only closes it
+      // (the form's own Escape, the undo of the record, is the next one). The grid waits for the move as for any other (keys typed meanwhile are held).
+      // (Glide has one #portal for every grid of the page: the guard is this grid's selected cell being read-only text, not the portal.)
+      const here = (w.contains(target) && target.closest('[data-testid="data-grid-canvas"]')) || (owner === w && target === document.body);
+      if (here && !replayed.has(e) && /^(Arrow|Page)|^(Tab|Enter|Escape|Home|End)$/.test(e.key) && document.querySelector('#portal .gdg-clip-region textarea:disabled')) {
+        const at = g.selected()?.cell, c = at && g.cellAt(at);
+        if (c && c.kind === GridCellKind.Text && c.readonly) {   // the box of this grid's selected read-only cell
+          e.preventDefault(); e.stopImmediatePropagation();
+          expect.current = { cell: null, clicks: true, closing: true };
+          flushCellEditor();
+          if (e.key === 'Escape') return;
+          const again = new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true });
+          replayed.add(again);   // one user key is played once: if it meets a box again it is not intercepted again
+          gateKeys.add(again);   // played like a key the typing gate releases: useEditKeys moves (Enter, Tab), Glide moves (the arrows)
+          let n = 20;
+          const replay = () => {
+            if (cellEditorOpen() && --n > 0) { nextFrame(replay); return; }
+            if (cellEditorOpen()) return;   // the box did not close: the key is dropped (the gate's valve frees what is held; typed in a read-only cell it goes nowhere)
+            if (!w.contains(document.activeElement)) g.focus?.();
+            const x = document.activeElement;
+            (x instanceof Element && w.contains(x) && x.closest('[data-testid="data-grid-canvas"]') ? x : target).dispatchEvent(again);
+          };
+          nextFrame(replay);
+          return;
+        }
+      }
       const stray = owner === w && w.contains(target) && target.closest('[data-testid="data-grid-canvas"]') ? openEntry() : null;
       const t: Element = stray ?? target;
       if (stray) {

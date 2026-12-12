@@ -32,6 +32,7 @@ export const FIELD_PROP_DOC: Record<KnownKeys<FieldProps>, ValueDoc> = {
   calculated: { kind: 'string', doc: 'A calculated field: the canonical expression, naming the other stored fields of the table in square brackets; `type` is its result type; the field cannot be written.' },
   format: { kind: 'string', doc: 'The display format (as in Access: "Currency", "dd/mm/yyyy", "#,##0.00").' },
   inputMask: { kind: 'string', doc: 'The input mask (as in Access: "000-0000").' },
+  showDatePicker: { kind: 'enum', values: ['forDates', 'never'], doc: 'Date/Time: Show Date Picker, the calendar button of the datasheet and of the controls bound to the field (default forDates).' },
   lookup: { kind: 'object', doc: 'The Lookup tab: { kind: "values", values: [...] } or { kind: "table", table } or { kind: "fieldList", table }, with limitToList and the other keys listed under lookup keys.' },
   columnWidth: { kind: 'integer', doc: 'The datasheet column width in twips (0 hides it).' },
 };

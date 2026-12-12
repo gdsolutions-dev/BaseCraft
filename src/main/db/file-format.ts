@@ -6,6 +6,7 @@ import { BC_ATTACHMENTS_DDL, BC_LINKS_DDL, BC_OBJECTS_DDL, BC_RELATIONS_DDL, BC_
 import { withTextOrder } from '../../shared/expr/library';
 import { fold, SQL_AGGREGATES, SQL_FUNCTIONS } from '../../shared/expr/sql';
 import { DOMAIN_FUNCTIONS } from '../../shared/expr/catalog';
+import { linkText } from '../../shared/hyperlink';
 import { domainHook } from './domain-hook';
 import { inTransaction, notifyOpen } from './tx';
 import { gateError, gateTriggers } from './trigger-gate';
@@ -76,6 +77,7 @@ export function registerFunctions(db: DatabaseSync, order: SortOrderId = readSor
   if (domainHook.factory) for (const name of DOMAIN_FUNCTIONS) db.function(`bc_fn_${name}`, { deterministic: false, directOnly: true, varargs: true, useBigIntArguments: true }, own(domainHook.factory(db, name)));
   registerTick(db);
   db.function('bc_okey', { deterministic: true, directOnly: true }, (x) => (x === null || x === undefined ? null : key(String(x))));
+  db.function('bc_linktext', { deterministic: true, directOnly: true }, (x) => (x === null || x === undefined ? null : linkText(String(x))));   // a Hyperlink field's display text (sorts and filters act on it)
   const skey = SQL_FUNCTIONS.bc_skey!.fn;   // registered again in every case: a linked file's connection can change its order
   db.function('bc_skey', { deterministic: true, directOnly: true, varargs: true, useBigIntArguments: true }, order === 'legacy' ? own(skey) : (x) => (typeof x === 'string' ? key(x) : skey(x)));
   for (const [name, a] of Object.entries(SQL_AGGREGATES)) {
@@ -84,7 +86,7 @@ export function registerFunctions(db: DatabaseSync, order: SortOrderId = readSor
 }
 
 /** Every function registerFunctions adds (the SQL authorizer allows only these, plus count, rank and row_number). */
-export const REGISTERED_FUNCTIONS: ReadonlySet<string> = new Set(['bc_fold', 'bc_okey', 'bc_tick', ...Object.keys(SQL_FUNCTIONS), ...Object.keys(SQL_AGGREGATES)]);
+export const REGISTERED_FUNCTIONS: ReadonlySet<string> = new Set(['bc_fold', 'bc_okey', 'bc_linktext', 'bc_tick', ...Object.keys(SQL_FUNCTIONS), ...Object.keys(SQL_AGGREGATES)]);
 
 /** `sortOrder`: the new base's order (Options › General); absent: the default of a new base. */
 export function createBaseFile(filePath: string, appVersion: string, sortOrder: SortOrderId = DEFAULT_NEW_SORT_ORDER): void {

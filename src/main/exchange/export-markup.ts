@@ -3,6 +3,8 @@
 import { open, type FileHandle } from 'node:fs/promises';
 import type { ExportResult } from '../../shared/exchange';
 import { exportCell, guardText, type CellTexts } from '../../shared/export-format';
+import type { SqlValue } from '../../shared/coerce';
+import { linkText, parseLink, safeUrl } from '../../shared/hyperlink';
 import { htmlText, xmlName, xmlRow, xmlSchema } from '../../shared/export-markup';
 import type { SourceField, SourcePage } from '../../shared/record-source';
 import { stoppedOf, viaTemp, writeFailed } from './atomic-file';
@@ -18,6 +20,13 @@ export interface MarkupExport {
   texts: CellTexts;
   tick?(done: number, total: number): Promise<void>;
   now?: Date;
+}
+
+/** A cell of the HTML table: a Hyperlink field is its display text, a link (`<a href>`) when its address is a web or mail one; else the text, escaped. */
+function htmlCell(v: SqlValue, f: SourceField, texts: CellTexts): string {
+  if (f.type !== 'hyperlink' || typeof v !== 'string') return htmlText(exportCell(v, f, texts) ?? '');
+  const href = safeUrl(parseLink(v).address), text = htmlText(guardText(linkText(v), texts));
+  return href === null ? text : `<a href="${htmlText(href)}">${text}</a>`;
 }
 
 const iso = (d: Date) => {
@@ -51,7 +60,7 @@ export async function writeMarkupExport(x: MarkupExport): Promise<ExportResult> 
         let text = '';
         for (const r of page.rows) {
           text += xml ? xmlRow(row, fields, r, lost, guardXml)
-            : `<tr>${fields.map((f, i) => `<td>${htmlText(exportCell(r[i] ?? null, f, x.texts) ?? '')}</td>`).join('')}</tr>\r\n`;
+            : `<tr>${fields.map((f, i) => `<td>${htmlCell(r[i] ?? null, f, x.texts)}</td>`).join('')}</tr>\r\n`;
         }
         if (text) await put(text);
         rows += page.rows.length;

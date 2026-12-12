@@ -25,12 +25,27 @@ export const PRINT_ALL = 'all';
 export const MAX_PRINT_RECORDS = 5000;
 
 /** The indexes of the records `print` renders, in the form's order (the new-record row is never one); refused past the ceiling. */
-export function printAllRows(total: number): number[] {
-  if (total > MAX_PRINT_RECORDS) throw new Error('bc:commandUnavailable');
+export function printAllRows(total: number, max = MAX_PRINT_RECORDS, refusal = 'commandUnavailable'): number[] {
+  if (total > max) throw new Error(refusal === 'commandUnavailable' ? 'bc:commandUnavailable' : `bc:${refusal}||${max}`);
   return Array.from({ length: total }, (_, i) => i);
 }
 
-/** Datasheet view: refused (Access prints the datasheet selection; deliberate deviation, noted). */
-export function refuseDatasheet(view: string): void {
-  if (view === 'datasheet') throw new Error('bc:commandUnavailable');
+/** A datasheet prints a plain table per block of columns: far lighter than a rendered detail per record, so its ceiling is higher (measured: 20,000 rows x 10 columns is 17 s and 0.46 GB of renderer memory, 50,000 is 39 s and 0.8 GB; the real print job is not measured, so the lower). */
+export const MAX_SHEET_RECORDS = 20000;
+
+/** The printable width of a datasheet page (px): A4 portrait less the margins. ponytail: fixed, a landscape page or other margins still use it (a
+ *  narrower block than the page, never a wider one); upgrade path: read the print job's page setup. */
+export const SHEET_PAGE_WIDTH = 700;
+
+/** Datasheet print: the column indexes of each block of columns that fits a page width, in order (Access prints the left block for every row, then the
+ *  next); a column wider than the page is a block of its own. */
+export function sheetBlocks(widths: readonly number[], page = SHEET_PAGE_WIDTH): number[][] {
+  const out: number[][] = [];
+  let used = 0;
+  widths.forEach((w, i) => {
+    if (!out.length || used + w > page) { out.push([]); used = 0; }
+    out[out.length - 1]!.push(i);
+    used += w;
+  });
+  return out;
 }

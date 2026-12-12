@@ -8,7 +8,7 @@ import { changeType } from '../../shared/field-types';
 import { clients, f, t } from '../../shared/test-fixtures';
 import type { FieldProps, TableDesign } from '../../shared/field-types';
 import {
-  createTable, createTableStatements, dropTable, writeTableMetadata, listTables, NameExistsError, quoteIdent, reconcile, renameTable, setColumnWidths, setSheetLayout, tableDesign,
+  createTable, createTableStatements, dropTable, writeTableMetadata, listTables, NameExistsError, quoteIdent, reconcile, renameTable, sanitizeStoredProps, setColumnWidths, setSheetLayout, tableDesign, usableProps,
 } from './schema';
 
 let dir: string;
@@ -84,6 +84,20 @@ describe('schema', () => {
     writeTableMetadata(db, t('T', [f('A', 'number')]));
     const cleared = tableDesign(db, 'T').fields[0]!.props;
     for (const k of ['defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'lookup']) expect(cleared[k]).toBeUndefined();
+  });
+
+  it('Show Date Picker round-trips and clearing removes it; a type change away from Date/Time drops it', () => {
+    createTable(db, t('T', [f('D', 'dateTime', { showDatePicker: 'never' })]));
+    expect(tableDesign(db, 'T').fields[0]!.props.showDatePicker).toBe('never');
+    writeTableMetadata(db, t('T', [f('D', 'dateTime')]));
+    expect(tableDesign(db, 'T').fields[0]!.props.showDatePicker).toBeUndefined();
+    expect(changeType({ type: 'dateTime', required: false, indexed: 'no', primaryKey: false, showDatePicker: 'never' }, 'shortText').showDatePicker).toBeUndefined();
+  });
+
+  it('Show Date Picker takes only forDates or never: another value is refused on write and dropped on read', () => {
+    for (const bad of ['bogus', '', 1, true]) expect(usableProps({ type: 'dateTime', required: false, indexed: 'no', primaryKey: false, showDatePicker: bad })).toBe(false);
+    for (const ok of ['forDates', 'never', undefined]) expect(usableProps({ type: 'dateTime', required: false, indexed: 'no', primaryKey: false, showDatePicker: ok })).toBe(true);
+    expect(sanitizeStoredProps({ type: 'dateTime', showDatePicker: 'bogus', caption: 'C' })).toEqual({ type: 'dateTime', caption: 'C' });
   });
 
   it('invalid stored new props are dropped, other props kept', () => {

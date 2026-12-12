@@ -437,7 +437,7 @@ export function ReportDesignView({ tab, active, readOnly, dispatch }: DocViewPro
       conditionalFormatting: () => cmds.current.conditions(),
       logo: () => logoInput.current?.click(),
       printDataOnly: () => setup({ dataOnly: readReport(live.current.state.doc, []).page.dataOnly ? undefined : true }),
-      hyperlink: () => { void askHyperlink(modal, t).then((l) => { if (l && !live.current.readOnly) guarded({ type: 'edit', apply: (d) => insertHyperlink(d, l, t('designer.ctlPrefix.label')) }); }); },
+      hyperlink: () => { void askHyperlink(modal).then((l) => { if (l && !live.current.readOnly) guarded({ type: 'edit', apply: (d) => insertHyperlink(d, l, t('designer.ctlPrefix.label')) }); }); },
       title: () => cmds.current.headerItem('title'),
       dateTime: () => cmds.current.headerItem('dateTime'),
     });

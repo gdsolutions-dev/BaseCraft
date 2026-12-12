@@ -76,6 +76,21 @@ it('HTML export is a table, every cell escaped, values formatted for the region'
   expect(html).not.toContain('<script>');
 });
 
+it('HTML export: a Hyperlink field is its display text, a link only for a web or mail address', async () => {
+  createTable(db, t('Liens', [f('Site', 'hyperlink')]));
+  const ins = db.prepare('INSERT INTO "Liens" ("Site") VALUES (?)');
+  for (const v of ['Home#https://a.org/p?x=1&y=2#', 'Mail#mailto:ana@x.org#', 'Doc#C:\docs\a.pdf#', '##Form X', 'https://b.org', 'Bad#javascript:alert(1)#']) ins.run(v);
+  expect(await session.exportMarkup({ ref: { kind: 'table', name: 'Liens' } }, 'html', 'Liens', out('html'), words)).toMatchObject({ ok: true, rows: 6 });
+  const html = fs.readFileSync(out('html'), 'utf8');
+  expect(html).toContain('<td><a href="https://a.org/p?x=1&amp;y=2">Home</a></td>');
+  expect(html).toContain('<td><a href="mailto:ana@x.org">Mail</a></td>');
+  expect(html).toContain('<td>Doc</td>');
+  expect(html).toContain('<td>Form X</td>');
+  expect(html).toContain('<td><a href="https://b.org/">https://b.org</a></td>');
+  expect(html).toContain('<td>Bad</td>');
+  expect(html).not.toContain('javascript:');
+});
+
 it('saved exports are stored in the base, validated, and deleted', () => {
   session.saveSavedExport('Clients XML', { format: 'xml', kind: 'table', name: 'Clients' });
   session.saveSavedExport('Texte', { format: 'text', kind: 'query', name: 'Q', spec: { delimiter: ';', qualifier: '"', hasHeader: true, encoding: 'utf-8' } });

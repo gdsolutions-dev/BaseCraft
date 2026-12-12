@@ -139,6 +139,7 @@
       "cut": "Taglia",
       "copy": "Copia",
       "formatPainter": "Copia formato",
+      "useControlWizards": "Usa creazione guidata controlli",
       "showClipboard": "Appunti",
       "filter": "Filtro",
       "filterSelection": "Selezione",
@@ -864,6 +865,7 @@
       "pythonFunctionAmbiguous": "Più moduli contengono una funzione {{name}}: {{detail}}.",
       "badArgument": "Argomento non valido: {{name}}",
       "notUpdatable": "Questa origine non è aggiornabile: i suoi record non possono essere aggiunti, modificati o eliminati.",
+      "addModeUnavailable": "La modalità Aggiungi non è disponibile per questa origine.",
       "runSqlSelect": "RunSQL richiede una query di comando (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "“{{name}}”: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1279,6 +1281,8 @@
     "allowZeroLength": "Consenti lunghezza zero",
     "textFormat": "Formato testo",
     "textFormats": { "plain": "Testo normale", "rich": "Rich Text" },
+    "showDatePicker": "Mostra selezione data",
+    "showDatePickerValues": { "forDates": "Per le date", "never": "Mai" },
     "indexed": "Indicizzato",
     "auto": "Automatico",
     "numberSizes": {
@@ -1444,6 +1448,7 @@
       "changed": "Il record è stato modificato da un altro utente.",
       "progress": "Incollamento… {{done}} di {{total}}",
       "webLimit": "Nel browser, un incollamento è limitato a {{count}} record alla volta: il server viene interpellato per ogni record. Non è stato incollato nulla.",
+      "addCeiling": "Sono elencati solo i primi {{count}} record aggiunti dall'apertura di questa finestra. Gli altri sono salvati: riaprire la tabella per vederli tutti.",
       "undoTitle": "Annulla incolla",
       "undoSummary": "Record ripristinati: {{count}}. Record lasciati come sono: {{failed}}. Sono stati modificati o eliminati dopo l'incollamento (riferimento del record nella prima colonna):",
       "undoRefused": "Il record rifiuta i valori precedenti.",
@@ -1545,6 +1550,11 @@
       "cancel": "Annulla"
     },
     "cellMenu": {
+      "hyperlink": "Collegamento ipertestuale",
+      "hyperlinkEdit": "Modifica collegamento ipertestuale",
+      "hyperlinkOpen": "Apri collegamento ipertestuale",
+      "hyperlinkCopy": "Copia collegamento ipertestuale",
+      "hyperlinkRemove": "Rimuovi collegamento ipertestuale",
       "cut": "T&aglia",
       "copy": "Co&pia",
       "paste": "I&ncolla",
@@ -3694,6 +3704,7 @@
     "warnUnmappable_other": "{{count}} caratteri mancanti nella codifica scelta sono stati sostituiti da “?”.",
     "warnRemoved_one": "{{count}} carattere di controllo che XML non può contenere è stato omesso.",
     "warnRemoved_other": "{{count}} caratteri di controllo che XML non può contenere sono stati omessi.",
+    "warnLinksDropped": "Excel conserva al massimo {{limit}} collegamenti per foglio: altri {{dropped}} collegamenti sono stati scritti come testo semplice.",
     "warnRenamed": "Nomi di campo modificati per adattarsi al formato: {{count}}.",
     "warnTimes": "Orari eliminati (le date dBASE non ne hanno): {{count}}.",
     "warnRounded": "Numeri arrotondati o lasciati vuoti (troppo lunghi per il campo): {{count}}.",
@@ -3900,7 +3911,7 @@
   },
   "clipboard": { "empty": "Gli Appunti di sistema non contengono testo.", "content": "{{text}}" },
   "attachments": {"title": "Allegati", "add": "Aggiungi…", "remove": "Rimuovi", "open": "Apri", "saveAs": "Salva con nome…", "saveAll": "Salva tutto…", "none": "Nessun allegato.", "previous": "Allegato precedente", "next": "Allegato successivo", "manage": "Fare doppio clic per gestire gli allegati", "openConfirm": "Aprire “{{name}}”? Un file di un database può contenere codice dannoso: aprirlo solo se ci si fida di questo database.", "openConfirmRunnable": "“{{name}}” è un programma o uno script: aprirlo lo esegue su questo computer. Aprirlo solo se ci si fida di questo database e del suo autore."},
-  "hyperlink": { "address": "Indirizzo (https://, http:// o mailto:)", "text": "Testo da visualizzare", "invalid": "L'indirizzo deve iniziare con https://, http:// o mailto:.", "open": "Aprire {{url}}?" },
+  "hyperlink": { "text": "Testo da visualizzare", "invalid": "L'indirizzo deve iniziare con https://, http:// o mailto:.", "open": "Aprire {{url}}?", "editTitle": "Modifica collegamento ipertestuale", "addr": "Indirizzo", "tip": "Suggerimento", "sub": "Sottoindirizzo", "removeLink": "Rimuovi collegamento" },
   "migrate": {
     "title": "Creazione guidata Sposta su server",
     "intro": "Questa procedura guidata sposta tutte le tabelle locali del database corrente in un database PostgreSQL o SQL Server, con i relativi dati, chiavi, indici e relazioni, quindi le sostituisce con tabelle collegate con gli stessi nomi. Prima viene eseguita una copia di backup del database. Le regole di convalida e i valori predefiniti calcolati restano nell'applicazione, che diventa un'applicazione front-end.",
@@ -4382,6 +4393,7 @@
       "findWhatTooLong": "Il testo da trovare supera i 255 caratteri.",
       "saveDuringEvent": "Il record non può essere salvato né modificato mentre è in esecuzione questo evento (Prima dell'aggiornamento, Prima dell'inserimento).",
       "commandUnavailable": "Il comando o l'azione non è disponibile in questo momento.",
+      "printTooMany": "Il foglio dati contiene più di {{name}} record e non può essere stampato in una volta. Filtralo per ridurre i record oppure stampa un report.",
       "folderMissing": "La cartella del file di output non esiste.",
       "writeFailed": "Impossibile scrivere il file di output. Potrebbe essere aperto in un altro programma.",
       "mailUnavailable": "Impossibile aprire un programma di posta. Il PDF si trova nella cartella mostrata.",
@@ -4821,9 +4833,14 @@
       "queriesNote": "Una query che l'SQL di BaseCraft non legge viene conservata come testo ed elencata nel rapporto.",
       "designs": "Maschere e report",
       "designsNote": "Posizioni, dimensioni, origini dati, immagini, layout ed eventi vengono conservati. Con «Macro e moduli», il codice di ogni maschera e rapporto viene convertito in Python. Ciò che non può esserlo (un controllo senza equivalente, un’espressione non compresa) è elencato nel rapporto.",
+      "navGroupsNote": "Questo file ha gruppi personalizzati nel riquadro di spostamento. Arrivano solo se vengono importate tutte le query, le maschere e i report, e le macro e i moduli.",
       "macros": "Macro e moduli",
       "relink": "Ricollega le tabelle collegate ({{n}})",
       "relinkNote": "Restano nel loro file Access e qui sono di sola lettura.",
+      "odbcNote": "{{n}} di esse sono collegate tramite ODBC (un server o un'origine dati). Ora non viene contattato nulla.",
+      "odbcNoteLogin": "Un collegamento con utente chiede l'accesso al primo utilizzo. Un collegamento senza utente si connette senza chiedere quando il contenuto del database è abilitato; fuori da una cartella attendibile, dopo l'importazione il contenuto è disabilitato finché non lo abiliti.",
+      "odbcNoteMigrate": "{{n}} di esse sono collegate tramite ODBC e restano collegate: i loro dati non vengono copiati (contatterebbe il server). Ora non viene contattato nulla.",
+      "odbcNoteNone": "{{n}} di esse sono collegate tramite ODBC: vengono escluse.",
       "backEnd": "Tabelle collegate ({{n}})",
       "backEndMigrate": "Portare i dati del back-end in questo database",
       "backEndMigrateNote": "Tabelle, record, chiavi, indici e relazioni vengono copiati: maschere e query continuano a funzionare, su tabelle modificabili. È una copia: ciò che verrà inserito in seguito nell'applicazione Access non apparirà qui. Scegli «Ricollega le tabelle collegate» se altri continuano a usarla.",
@@ -4886,6 +4903,11 @@
       "line": {
         "tableImported": "Tabella «{{object}}»: righe importate: {{n}}.",
         "relationCreated": "Relazione «{{object}}» creata.",
+        "navGroupsImported": "Riquadro di spostamento: {{object}} categoria/e personalizzata/e con {{part}} gruppo/i e {{n}} collegamento/i riportati; {{todo}} collegamento/i scartato/i perché il loro oggetto non è stato importato.",
+        "navGroupsShown": "Riquadro di spostamento: {{n}} gruppo/i o collegamento/i potrebbero essere stati nascosti in Access e qui sono visibili. Nascondili di nuovo nel riquadro di spostamento se lo desideri.",
+        "navGroupsLeftOut": "Riquadro di spostamento: {{n}} categorie, gruppi o collegamenti sono stati lasciati fuori perché è stato raggiunto un limite.",
+        "navGroupsNotSaved": "Riquadro di spostamento: non è stato possibile salvare i suoi gruppi personalizzati, il riquadro resta com’era.",
+        "navGroupsUnread": "Il file è danneggiato: le tabelle del suo riquadro di spostamento non sono state lette per intero, quindi nella copia possono mancare gruppi personalizzati.",
         "keyAssumed": "Tabella «{{object}}»: il campo Contatore «{{part}}» viene usato come chiave primaria.",
         "keyNotRead": "Tabella «{{object}}»: nessun campo Contatore, importata senza chiave primaria.",
         "relationNotEnforced": "Relazione «{{object}}» creata senza integrità referenziale. {{reason}}",
@@ -4916,6 +4938,9 @@
         "tableUnsupported": "Tabella «{{object}}» non importata. {{reason}}",
         "tableLinked": "La tabella «{{object}}» è una tabella collegata del file Access: non viene importata.",
         "tableRelinked": "Tabella «{{object}}» collegata a {{part}}.",
+        "tableOdbcLinked": "Tabella «{{object}}» collegata all'origine ODBC {{part}}. Chiede l'accesso al primo utilizzo.",
+        "tableOdbcLinked_password": "Tabella «{{object}}» collegata all'origine ODBC {{part}}. Il file conteneva una password: è stata omessa e verrà richiesta al primo utilizzo.",
+        "odbcLinksNote": "Sono stati creati collegamenti ODBC. Durante l'importazione non è stato contattato nulla: BaseCraft chiede di connettersi la prima volta che ne apri uno.",
         "backEndMigrated_one": "Back-end «{{object}}» migrato: {{n}} tabella copiata in questo database.",
         "backEndMigrated_other": "Back-end «{{object}}» migrato: {{n}} tabelle copiate in questo database.",
         "dataFileSplit": "I dati sono passati nel file di dati BaseCraft «{{object}}».",
@@ -4927,6 +4952,8 @@
         "tableLinked_notInFile": "Tabella collegata «{{object}}» non ricollegata: il suo file Access non contiene più quella tabella.",
         "tableLinked_cannotOpen": "Tabella collegata «{{object}}» non ricollegata: il suo file Access non può essere letto.",
         "tableLinked_sameFile": "Tabella collegata «{{object}}» non ricollegata: punta al file importato.",
+        "tableLinked_odbcInvalid": "Tabella collegata «{{object}}» non collegata: la sua connessione ODBC non è stata letta.",
+        "tableLinked_odbcUnsafe": "Tabella collegata «{{object}}» non collegata: la sua connessione ODBC contiene un'impostazione che BaseCraft non accetta da un file (un percorso di file, una libreria di driver o un'impostazione ripetuta).",
         "relationIgnored": "Relazione «{{object}}» del file Access non importata. {{reason}}",
         "tablesOnly": "Query, maschere, report, macro e moduli non vengono importati.",
         "queryImported": "Query «{{object}}» importata.",
@@ -5024,7 +5051,6 @@
         "dataMacroActionLeft": "Tabella «{{object}}»: l’azione {{part}} non esiste qui; è stata conservata come commento.",
         "propertyRelaxed": "Tabella «{{object}}», campo «{{part}}»: il record {{n}} del file contraddice una proprietà del campo. {{reason}} La proprietà è stata allentata perché la tabella mantenga chiave, indici, regole e didascalie; correggere il record, quindi reimpostare la proprietà.",
         "currencyRounded": "Tabella «{{object}}», campo «{{part}}»: {{n}} valore/i hanno perso gli ultimi decimali. Un campo Valuta è memorizzato come un numero che conserva circa 15 cifre significative.",
-        "hyperlinkKept": "Tabella «{{object}}», campo «{{part}}»: un campo Collegamento ipertestuale importato come Testo lungo, con l'indirizzo conservato (testo#indirizzo#sottoindirizzo#suggerimento). I collegamenti arriveranno in una versione successiva.",
         "relationsUnread": "Non è stato possibile leggere le relazioni del file, quindi non ne è stata creata nessuna. Il file sembra danneggiato.",
         "fieldUnread": "Tabella «{{object}}»: non è stato possibile leggere i valori del campo «{{part}}». Il file sembra danneggiato.",
         "rowsUnread": "Tabella «{{object}}»: una parte dei record non ha potuto essere letta ({{n}} letti). Il file sembra danneggiato e gli altri record non sono nella copia. Ripristinate un backup oppure riparate il file con Access (Compatta e ripristina) e importatelo di nuovo.",
@@ -5811,5 +5837,112 @@
       "contentDisabled": "Questo database contiene contenuto attivo (macro, codice) non abilitato qui. Abilitate prima il contenuto nella barra dei messaggi: i browser lo eseguirebbero.",
       "failed": "Impossibile avviare il server:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Creazione guidata casella combinata",
+      "listBox": "Creazione guidata casella di riepilogo",
+      "commandButton": "Creazione guidata pulsante di comando",
+      "optionGroup": "Creazione guidata gruppo di opzioni"
+    },
+    "list": {
+      "mode": {
+        "question": "Come si desidera che l’elenco ottenga i propri valori?",
+        "source": "Desidero che l’elenco ottenga i valori da un’altra tabella o query.",
+        "values": "Digiterò i valori desiderati.",
+        "find": "Trova un record nel form in base al valore selezionato nell’elenco."
+      },
+      "sourceQuestion": "Quale tabella o query deve fornire i valori per l’elenco?",
+      "kind": {
+        "table": "Tabelle",
+        "query": "Query",
+        "both": "Entrambi"
+      },
+      "fieldsQuestion": "Quali campi contengono i valori da includere nell’elenco? I campi selezionati diventano colonne dell’elenco.",
+      "sortQuestion": "Con quale ordinamento si desiderano gli elementi dell’elenco? È possibile ordinare in base a un massimo di quattro campi, in ordine crescente o decrescente.",
+      "sortField": "Campo di ordinamento {{n}}",
+      "descending": "Decrescente",
+      "widthsQuestion": "Quale larghezza si desidera per le colonne dell’elenco?",
+      "width": "Larghezza di {{field}} (cm)",
+      "hideKey": "Nascondi colonna chiave (scelta consigliata)",
+      "valuesQuestion": "Quante colonne si desiderano nell’elenco? Digitare i valori desiderati in ogni cella.",
+      "columns": "Numero di colonne",
+      "cell": "Riga {{row}}, colonna {{column}}",
+      "addRow": "Aggiungi una riga",
+      "rememberQuestion": "Cosa si desidera fare con il valore scelto nell’elenco?",
+      "rememberLater": "Memorizza il valore per un uso successivo.",
+      "rememberStore": "Archivia il valore in questo campo:",
+      "findQuestion": "Con quale campo del form va confrontato il valore della colonna {{column}}?",
+      "labelQuestion": "Quale etichetta si desidera per l’elenco?",
+      "groupLabel": "Scelte"
+    },
+    "button": {
+      "question": "Quale azione si desidera eseguire quando si fa clic sul pulsante?",
+      "categories": "Categorie",
+      "actions": "Azioni",
+      "category": {
+        "recordNavigation": "Spostamento tra record",
+        "recordOperations": "Operazioni sui record",
+        "formOperations": "Operazioni sulle maschere",
+        "reportOperations": "Operazioni sui report",
+        "application": "Applicazione",
+        "miscellaneous": "Varie"
+      },
+      "action": {
+        "firstRecord": "Vai al primo record",
+        "lastRecord": "Vai all’ultimo record",
+        "nextRecord": "Vai al record successivo",
+        "previousRecord": "Vai al record precedente",
+        "addRecord": "Aggiungi nuovo record",
+        "deleteRecord": "Elimina record",
+        "duplicateRecord": "Duplica record",
+        "saveRecord": "Salva record",
+        "undoRecord": "Annulla record",
+        "printRecord": "Stampa record",
+        "closeForm": "Chiudi maschera",
+        "openForm": "Apri maschera",
+        "previewReport": "Anteprima report",
+        "printReport": "Stampa report",
+        "quit": "Esci dall’applicazione",
+        "runMacro": "Esegui macro",
+        "runQuery": "Esegui query",
+        "findNext": "Trova record successivo",
+        "printForm": "Stampa maschera corrente",
+        "refreshForm": "Aggiorna dati maschera",
+        "removeFilter": "Rimuovi filtro"
+      },
+      "object": {
+        "form": "Quale maschera deve aprire il pulsante?",
+        "report": "Quale report deve usare il pulsante?",
+        "macro": "Quale macro deve eseguire il pulsante?",
+        "query": "Quale query deve eseguire il pulsante?"
+      },
+      "textQuestion": "Testo da visualizzare sul pulsante:",
+      "nameQuestion": "Nome del pulsante:",
+      "link": {
+        "question": "La maschera aperta dal pulsante deve mostrare dati specifici?",
+        "all": "Apri la maschera e mostra tutti i record.",
+        "specific": "Apri la maschera e trova i dati specifici da visualizzare.",
+        "thisField": "Campo di questa maschera:",
+        "thatField": "Campo della maschera da aprire:",
+        "none": "La maschera da aprire non ha campi su cui collegare, quindi si apre con tutti i record."
+      },
+      "none": "Nel database non c’è nulla di questo tipo."
+    },
+    "option": {
+      "labelsQuestion": "Quale etichetta si desidera per ogni opzione?",
+      "labelRow": "Nome etichetta {{n}}",
+      "defaultQuestion": "Si desidera che un’opzione sia quella predefinita?",
+      "defaultNone": "No, non desidero un’opzione predefinita.",
+      "valuesQuestion": "Quale valore si desidera assegnare a ogni opzione?",
+      "typeQuestion": "Quale tipo di controllo si desidera nel gruppo di opzioni?",
+      "type": {
+        "optionButton": "Pulsanti di opzione",
+        "checkBox": "Caselle di controllo",
+        "toggleButton": "Pulsanti di commutazione"
+      },
+      "captionQuestion": "Didascalia del gruppo di opzioni:"
+    },
+    "fieldsUnknown": "Non è stato possibile leggere i campi della maschera, quindi le scelte che li richiedono non sono proposte."
   }
 }

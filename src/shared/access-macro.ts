@@ -49,7 +49,7 @@ const en = (to: string, map: Record<string, string>, def?: string): Col => ({ to
 const drop = (...ok: string[]): Col => ({ ok });   // '' (not set) is always Access's default too
 const OBJECT_TYPE = { '-1': '', 0: 'table', 1: 'query', 2: 'form', 3: 'report', 4: 'macro' };   // AcObjectType
 const VIEW = { 0: 'datasheet', 1: 'design' };   // AcView of OpenQuery / OpenTable (2, 3, 4… are views BaseCraft lacks)
-const dataMode = (part: string): Col => ({ to: 'DataMode', note: part });   // OpenQuery / OpenTable: 1 (acEdit, the default) or empty is silent, 2 is readOnly, 0 (add) is dropped with a note
+const dataMode: Col = en('DataMode', { '-1': '', 0: 'add', 1: '', 2: 'readOnly' }, '1');   // OpenQuery / OpenTable: acEdit (1, the default) or empty is silent
 const OUTPUT_AUTO_START: Col = { note: 'OutputTo.AutoStart', quiet: ['0'] };   // OutputTo: 0 (no) or empty is silent, any other value is dropped with a note
 const none: Col[] = [];
 export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
@@ -80,10 +80,10 @@ export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
   ['OnError', { to: 'OnError', cols: [en('GoTo', { 0: 'next', 1: 'macroName', 2: 'fail' }, '0'), raw('MacroName')] }],   // GoTo 0/1/2: docs/analyse-access/actions-macro.md (MSACCESS.EXE strings), not a Microsoft page
   ['OpenForm', { to: 'OpenForm', cols: [raw('FormName'), en('View', { 0: 'form', 1: 'design', 3: 'datasheet' }, '0'), drop(), wh('WhereCondition'),
     en('DataMode', { '-1': '', 0: 'add', 1: 'edit', 2: 'readOnly' }, '-1'), en('WindowMode', { 0: 'normal', 3: 'dialog' }, '0')] }],
-  ['OpenQuery', { to: 'OpenQuery', cols: [raw('QueryName'), en('View', VIEW, '0'), dataMode('OpenQuery.DataMode')] }],
+  ['OpenQuery', { to: 'OpenQuery', cols: [raw('QueryName'), en('View', VIEW, '0'), dataMode] }],
   ['OpenReport', { to: 'OpenReport', cols: [raw('ReportName'), en('View', { 0: 'print', 1: 'design', 2: 'preview', 5: 'preview' }), drop(),   // View: no default (typelib 0 = print), so an empty one is a comment; 5 (Report view) opens the report on screen, as BaseCraft's only on-screen view
     wh('WhereCondition'), drop('0')] }],
-  ['OpenTable', { to: 'OpenTable', cols: [raw('TableName'), en('View', VIEW, '0'), dataMode('OpenTable.DataMode')] }],
+  ['OpenTable', { to: 'OpenTable', cols: [raw('TableName'), en('View', VIEW, '0'), dataMode] }],
   ['Quit', { to: 'Quit', cols: [drop('1')] }],   // Options: acQuitSaveAll is the default
   ['RemoveTempVar', { to: 'RemoveTempVar', cols: [txt('Name')] }],
   ['Requery', { to: 'Requery', cols: [txt('ControlName')] }],
@@ -203,7 +203,7 @@ function convertAction(row: AccessMacroRow, extra: MacroNote[]): MacroItem | und
   const args: Record<string, string> = {};
   for (let i = 0; i < entry.cols.length; i++) {
     const c = entry.cols[i], v = row.args[i] ?? '';
-    if (c.note) { if (c.to && v === '2') args[c.to!] = 'readOnly'; else if (v !== '' && !(c.quiet ?? ['1']).includes(v)) extra.push({ code: 'argumentDropped', part: c.note }); continue; }
+    if (c.note) { if (v !== '' && !(c.quiet ?? ['1']).includes(v)) extra.push({ code: 'argumentDropped', part: c.note }); continue; }
     if (!c.to) { if (v !== '' && !(c.ok ?? []).includes(v.toLowerCase())) return undefined; continue; }
     const r = convertArg(c, v);
     if (r === undefined) return undefined;

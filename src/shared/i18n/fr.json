@@ -139,6 +139,7 @@
       "cut": "Couper",
       "copy": "Copier",
       "formatPainter": "Reproduire la mise en forme",
+      "useControlWizards": "Utiliser les assistants Contrôle",
       "showClipboard": "Presse-papiers",
       "filter": "Filtrer",
       "filterSelection": "Sélection",
@@ -857,6 +858,7 @@
       "pythonFunctionAmbiguous": "Plusieurs modules contiennent une fonction {{name}} : {{detail}}.",
       "badArgument": "Argument non valide : {{name}}",
       "notUpdatable": "Cette source n’est pas modifiable : ses enregistrements ne peuvent être ni ajoutés, ni modifiés, ni supprimés.",
+      "addModeUnavailable": "Le mode Ajout n’est pas disponible pour cette source.",
       "runSqlSelect": "ExécuterSQL attend une requête action (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "« {{name}} » : {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1264,6 +1266,8 @@
     "allowZeroLength": "Chaîne vide autorisée",
     "textFormat": "Format du texte",
     "textFormats": { "plain": "Texte brut", "rich": "Texte enrichi" },
+    "showDatePicker": "Afficher le sélecteur de dates",
+    "showDatePickerValues": { "forDates": "Pour les dates", "never": "Jamais" },
     "indexed": "Indexé",
     "auto": "Auto",
     "numberSizes": {
@@ -1420,6 +1424,7 @@
       "changed": "L’enregistrement a été modifié par un autre utilisateur.",
       "progress": "Collage… {{done}} sur {{total}}",
       "webLimit": "Dans le navigateur, un collage est limité à {{count}} enregistrements à la fois : le serveur est interrogé pour chaque enregistrement. Rien n’a été collé.",
+      "addCeiling": "Seuls les {{count}} premiers enregistrements ajoutés depuis l’ouverture de cette fenêtre sont listés. Les autres sont enregistrés : rouvrez la table pour les voir tous.",
       "undoTitle": "Annuler le collage",
       "undoSummary": "Enregistrements remis : {{count}}. Enregistrements laissés tels quels : {{failed}}. Ils ont été modifiés ou supprimés depuis le collage (référence de l’enregistrement dans la première colonne) :",
       "undoRefused": "L’enregistrement refuse les anciennes valeurs.",
@@ -1521,6 +1526,11 @@
       "cancel": "Annuler"
     },
     "cellMenu": {
+      "hyperlink": "Lien hypertexte",
+      "hyperlinkEdit": "Modifier le lien hypertexte",
+      "hyperlinkOpen": "Ouvrir le lien hypertexte",
+      "hyperlinkCopy": "Copier le lien hypertexte",
+      "hyperlinkRemove": "Supprimer le lien hypertexte",
       "cut": "Cou&per",
       "copy": "&Copier",
       "paste": "C&oller",
@@ -3627,6 +3637,7 @@
     "warnUnmappable_other": "{{count}} caractères absents de l’encodage choisi ont été remplacés par « ? ».",
     "warnRemoved_one": "{{count}} caractère de contrôle que le XML ne peut pas contenir a été omis.",
     "warnRemoved_other": "{{count}} caractères de contrôle que le XML ne peut pas contenir ont été omis.",
+    "warnLinksDropped": "Excel garde au plus {{limit}} liens par feuille : {{dropped}} liens de plus ont été écrits en texte simple.",
     "warnRenamed": "Noms de champs modifiés pour respecter le format : {{count}}.",
     "warnTimes": "Heures supprimées (les dates dBASE n’en ont pas) : {{count}}.",
     "warnRounded": "Nombres arrondis ou laissés vides (trop longs pour le champ) : {{count}}.",
@@ -3846,7 +3857,7 @@
   },
   "clipboard": { "empty": "Le Presse-papiers du système ne contient pas de texte.", "content": "{{text}}" },
   "attachments": {"title": "Pièces jointes", "add": "Ajouter…", "remove": "Supprimer", "open": "Ouvrir", "saveAs": "Enregistrer sous…", "saveAll": "Tout enregistrer…", "none": "Aucune pièce jointe.", "previous": "Pièce jointe précédente", "next": "Pièce jointe suivante", "manage": "Double-cliquez pour gérer les pièces jointes", "openConfirm": "Ouvrir « {{name}} » ? Un fichier d’une base de données peut contenir du code malveillant : ne l’ouvrez que si vous faites confiance à cette base.", "openConfirmRunnable": "« {{name}} » est un programme ou un script : l’ouvrir l’exécute sur cet ordinateur. Ne l’ouvrez que si vous faites confiance à cette base et à son auteur."},
-  "hyperlink": { "address": "Adresse (https://, http:// ou mailto:)", "text": "Texte à afficher", "invalid": "L’adresse doit commencer par https://, http:// ou mailto:.", "open": "Ouvrir {{url}} ?" },
+  "hyperlink": { "text": "Texte à afficher", "invalid": "L’adresse doit commencer par https://, http:// ou mailto:.", "open": "Ouvrir {{url}} ?", "editTitle": "Modifier le lien hypertexte", "addr": "Adresse", "tip": "Info-bulle", "sub": "Sous-adresse", "removeLink": "Supprimer le lien" },
   "migrate": {
     "title": "Assistant Migration vers un serveur",
     "intro": "Cet Assistant déplace toutes les tables locales de la base active vers une base PostgreSQL ou SQL Server, avec leurs données, leurs clés, leurs index et leurs relations, puis les remplace par des tables liées du même nom. Une copie de sauvegarde de la base est faite d’abord. Les règles de validation et les valeurs par défaut calculées restent dans l’application, qui devient une application frontale.",
@@ -4239,6 +4250,7 @@
       "findWhatTooLong": "Le texte recherché dépasse 255 caractères.",
       "saveDuringEvent": "Impossible d’enregistrer ou de changer d’enregistrement pendant l’exécution de cet événement (Avant MAJ, Avant insertion).",
       "commandUnavailable": "La commande ou l’action n’est pas disponible actuellement.",
+      "printTooMany": "La feuille de données compte plus de {{name}} enregistrements et ne peut pas être imprimée d’un seul coup. Filtrez-la pour réduire le nombre d’enregistrements, ou imprimez un état.",
       "folderMissing": "Le dossier du fichier de sortie n’existe pas.",
       "writeFailed": "Le fichier de sortie n’a pas pu être écrit. Il est peut-être ouvert dans un autre programme.",
       "mailUnavailable": "Aucun logiciel de courriel n’a pu être ouvert. Le PDF est dans le dossier affiché.",
@@ -4678,9 +4690,14 @@
       "queriesNote": "Une requête que le SQL de BaseCraft ne lit pas est conservée en texte et listée dans le rapport.",
       "designs": "Formulaires et états",
       "designsNote": "Les positions, les tailles, les sources de données, les images, les dispositions de contrôles et les événements sont repris. Avec « Macros et modules », le code de chaque formulaire et état est converti en Python. Ce qui ne peut pas l’être (un contrôle sans équivalent, une expression non comprise) est listé dans le rapport.",
+      "navGroupsNote": "Ce fichier a des groupes personnalisés dans le volet de navigation. Ils ne viennent que si les requêtes, les formulaires et états, et les macros et modules sont tous importés.",
       "macros": "Macros et modules",
       "relink": "Relier les tables liées ({{n}})",
       "relinkNote": "Elles restent dans leur fichier Access et sont en lecture seule ici.",
+      "odbcNote": "{{n}} d’entre elles sont liées par ODBC (un serveur ou une source de données). Rien n’est contacté maintenant.",
+      "odbcNoteLogin": "Un lien avec utilisateur demande l’identifiant à la première utilisation. Un lien sans utilisateur se connecte sans demander dès que le contenu de la base est activé ; hors dossier approuvé, le contenu est désactivé après l’import jusqu’à ce que vous l’activiez.",
+      "odbcNoteMigrate": "{{n}} d’entre elles sont liées par ODBC et le restent : leurs données ne sont pas copiées (cela contacterait le serveur). Rien n’est contacté maintenant.",
+      "odbcNoteNone": "{{n}} d’entre elles sont liées par ODBC : elles sont laissées de côté.",
       "backEnd": "Tables liées ({{n}})",
       "backEndMigrate": "Amener les données de la base dorsale dans cette base",
       "backEndMigrateNote": "Les tables, enregistrements, clés, index et relations sont copiés : les formulaires et les requêtes continuent de fonctionner, sur des tables modifiables. C’est une copie : ce qui sera saisi ensuite dans l’appli Access n’apparaîtra pas ici. Choisissez « Relier les tables liées » si d’autres continuent à l’utiliser.",
@@ -4743,6 +4760,11 @@
       "line": {
         "tableImported": "Table « {{object}} » : lignes importées : {{n}}.",
         "relationCreated": "Relation « {{object}} » créée.",
+        "navGroupsImported": "Volet de navigation : {{object}} catégorie(s) personnalisée(s) avec {{part}} groupe(s) et {{n}} raccourci(s) reprises ; {{todo}} raccourci(s) abandonné(s), leur objet n’ayant pas été importé.",
+        "navGroupsShown": "Volet de navigation : {{n}} groupe(s) ou raccourci(s) étaient peut-être masqués dans Access et sont affichés ici. Masquez-les à nouveau dans le volet de navigation si vous le souhaitez.",
+        "navGroupsLeftOut": "Volet de navigation : {{n}} catégories, groupes ou raccourcis ont été laissés de côté, une limite étant atteinte.",
+        "navGroupsNotSaved": "Volet de navigation : ses groupes personnalisés n’ont pas pu être enregistrés, le volet reste tel qu’il était.",
+        "navGroupsUnread": "Le fichier est endommagé : les tables de son volet de navigation n’ont pas pu être lues en entier, des groupes personnalisés peuvent manquer dans la copie.",
         "keyAssumed": "Table « {{object}} » : le champ NuméroAuto « {{part}} » est pris pour clé primaire.",
         "keyNotRead": "Table « {{object}} » : aucun champ NuméroAuto, importée sans clé primaire.",
         "relationNotEnforced": "Relation « {{object}} » créée sans intégrité référentielle. {{reason}}",
@@ -4773,6 +4795,9 @@
         "tableUnsupported": "Table « {{object}} » non importée. {{reason}}",
         "tableLinked": "La table « {{object}} » est une table liée du fichier Access : elle n’est pas importée.",
         "tableRelinked": "Table « {{object}} » liée à {{part}}.",
+        "tableOdbcLinked": "Table « {{object}} » liée à la source ODBC {{part}}. L’identifiant est demandé à la première utilisation.",
+        "tableOdbcLinked_password": "Table « {{object}} » liée à la source ODBC {{part}}. Le fichier contenait un mot de passe : il a été laissé de côté et il vous sera demandé à la première utilisation.",
+        "odbcLinksNote": "Des liens ODBC ont été créés. Rien n’a été contacté pendant l’import : BaseCraft vous demande de vous connecter à la première ouverture.",
         "backEndMigrated_one": "Base dorsale « {{object}} » migrée : {{n}} table copiée dans cette base.",
         "backEndMigrated_other": "Base dorsale « {{object}} » migrée : {{n}} tables copiées dans cette base.",
         "dataFileSplit": "Les données sont passées dans le fichier de données BaseCraft « {{object}} ».",
@@ -4784,6 +4809,8 @@
         "tableLinked_notInFile": "Table liée « {{object}} » non reliée : son fichier Access ne contient plus cette table.",
         "tableLinked_cannotOpen": "Table liée « {{object}} » non reliée : son fichier Access n’a pas pu être lu.",
         "tableLinked_sameFile": "Table liée « {{object}} » non reliée : elle pointe vers le fichier importé.",
+        "tableLinked_odbcInvalid": "Table liée « {{object}} » non liée : sa connexion ODBC n’a pas pu être lue.",
+        "tableLinked_odbcUnsafe": "Table liée « {{object}} » non liée : sa connexion ODBC contient un réglage que BaseCraft ne reprend pas d’un fichier (un chemin de fichier, une bibliothèque de pilote ou un réglage répété).",
         "relationIgnored": "Relation « {{object}} » du fichier Access non importée. {{reason}}",
         "tablesOnly": "Les requêtes, formulaires, états, macros et modules ne sont pas importés.",
         "queryImported": "Requête « {{object}} » importée.",
@@ -4881,7 +4908,6 @@
         "dataMacroActionLeft": "Table « {{object}} » : l’action {{part}} n’existe pas ici ; elle est gardée en commentaire.",
         "propertyRelaxed": "Table « {{object}} », champ « {{part}} » : l’enregistrement {{n}} du fichier contredit une propriété du champ. {{reason}} La propriété a été assouplie pour que la table garde sa clé, ses index, ses règles et ses légendes : corrigez l’enregistrement, puis rétablissez la propriété.",
         "currencyRounded": "Table « {{object}} », champ « {{part}} » : {{n}} valeur(s) ont perdu leurs dernières décimales. Un champ Monétaire est stocké comme un nombre qui garde environ 15 chiffres significatifs.",
-        "hyperlinkKept": "Table « {{object}} », champ « {{part}} » : un champ Lien hypertexte importé en Texte long, adresse conservée (texte#adresse#sous-adresse#info-bulle). Les liens viendront dans une version ultérieure.",
         "relationsUnread": "Les relations du fichier n’ont pas pu être lues : aucune n’a été créée. Le fichier semble endommagé.",
         "fieldUnread": "Table « {{object}} » : les valeurs du champ « {{part}} » n’ont pas pu être lues. Le fichier semble endommagé.",
         "rowsUnread": "Table « {{object}} » : une partie des enregistrements n’a pas pu être lue ({{n}} lus). Le fichier semble endommagé et les autres enregistrements ne sont pas dans la copie. Restaurez une sauvegarde ou réparez le fichier avec Access (Compacter et réparer), puis importez-le de nouveau.",
@@ -5649,5 +5675,112 @@
       "contentDisabled": "Cette base contient du contenu actif (macros, code) qui n’est pas activé ici. Activez d’abord le contenu dans la barre de messages : les navigateurs l’exécuteraient.",
       "failed": "Le serveur n’a pas pu démarrer :"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Assistant Zone de liste déroulante",
+      "listBox": "Assistant Zone de liste",
+      "commandButton": "Assistant Bouton de commande",
+      "optionGroup": "Assistant Groupe d’options"
+    },
+    "list": {
+      "mode": {
+        "question": "Comment la liste doit-elle obtenir ses valeurs ?",
+        "source": "Je veux que la liste obtienne les valeurs d’une autre table ou requête.",
+        "values": "Je taperai les valeurs souhaitées.",
+        "find": "Rechercher un enregistrement de mon formulaire d’après la valeur sélectionnée dans la liste."
+      },
+      "sourceQuestion": "Quelle table ou requête doit fournir les valeurs de la liste ?",
+      "kind": {
+        "table": "Tables",
+        "query": "Requêtes",
+        "both": "Les deux"
+      },
+      "fieldsQuestion": "Quels champs contiennent les valeurs à inclure dans la liste ? Les champs sélectionnés deviennent des colonnes de la liste.",
+      "sortQuestion": "Dans quel ordre trier les éléments de la liste ? Vous pouvez trier sur quatre champs au plus, par ordre croissant ou décroissant.",
+      "sortField": "Champ de tri {{n}}",
+      "descending": "Décroissant",
+      "widthsQuestion": "Quelle doit être la largeur des colonnes de la liste ?",
+      "width": "Largeur de {{field}} (cm)",
+      "hideKey": "Masquer la colonne clé (recommandé)",
+      "valuesQuestion": "Combien de colonnes la liste doit-elle comporter ? Tapez les valeurs souhaitées dans chaque cellule.",
+      "columns": "Nombre de colonnes",
+      "cell": "Ligne {{row}}, colonne {{column}}",
+      "addRow": "Ajouter une ligne",
+      "rememberQuestion": "Que faire de la valeur choisie dans la liste ?",
+      "rememberLater": "Mémoriser la valeur pour l’utiliser plus tard.",
+      "rememberStore": "Stocker cette valeur dans ce champ :",
+      "findQuestion": "Avec quel champ du formulaire faut-il comparer la valeur de la colonne {{column}} ?",
+      "labelQuestion": "Quelle étiquette souhaitez-vous pour la liste ?",
+      "groupLabel": "Choix"
+    },
+    "button": {
+      "question": "Quelle action doit se produire lorsque l’on clique sur le bouton ?",
+      "categories": "Catégories",
+      "actions": "Actions",
+      "category": {
+        "recordNavigation": "Navigation entre enregistrements",
+        "recordOperations": "Opérations sur les enregistrements",
+        "formOperations": "Opérations sur les formulaires",
+        "reportOperations": "Opérations sur les états",
+        "application": "Application",
+        "miscellaneous": "Divers"
+      },
+      "action": {
+        "firstRecord": "Atteindre le premier enregistrement",
+        "lastRecord": "Atteindre le dernier enregistrement",
+        "nextRecord": "Atteindre l’enregistrement suivant",
+        "previousRecord": "Atteindre l’enregistrement précédent",
+        "addRecord": "Ajouter un nouvel enregistrement",
+        "deleteRecord": "Supprimer l’enregistrement",
+        "duplicateRecord": "Dupliquer l’enregistrement",
+        "saveRecord": "Enregistrer l’enregistrement",
+        "undoRecord": "Annuler l’enregistrement",
+        "printRecord": "Imprimer l’enregistrement",
+        "closeForm": "Fermer le formulaire",
+        "openForm": "Ouvrir un formulaire",
+        "previewReport": "Aperçu d’un état",
+        "printReport": "Imprimer un état",
+        "quit": "Quitter l’application",
+        "runMacro": "Exécuter une macro",
+        "runQuery": "Exécuter une requête",
+        "findNext": "Rechercher l’enregistrement suivant",
+        "printForm": "Imprimer le formulaire actif",
+        "refreshForm": "Actualiser les données du formulaire",
+        "removeFilter": "Supprimer le filtre"
+      },
+      "object": {
+        "form": "Quel formulaire le bouton doit-il ouvrir ?",
+        "report": "Quel état le bouton doit-il utiliser ?",
+        "macro": "Quelle macro le bouton doit-il exécuter ?",
+        "query": "Quelle requête le bouton doit-il exécuter ?"
+      },
+      "textQuestion": "Texte à afficher sur le bouton :",
+      "nameQuestion": "Nom du bouton :",
+      "link": {
+        "question": "Le formulaire ouvert par le bouton doit-il afficher des données précises ?",
+        "all": "Ouvrir le formulaire et afficher tous les enregistrements.",
+        "specific": "Ouvrir le formulaire et rechercher des données précises à afficher.",
+        "thisField": "Champ de ce formulaire :",
+        "thatField": "Champ du formulaire à ouvrir :",
+        "none": "Le formulaire à ouvrir n’a pas de champ sur lequel lier : il s’ouvre avec tous les enregistrements."
+      },
+      "none": "Il n’y a rien de ce type dans la base."
+    },
+    "option": {
+      "labelsQuestion": "Quelle étiquette voulez-vous pour chaque option ?",
+      "labelRow": "Nom d’étiquette {{n}}",
+      "defaultQuestion": "Voulez-vous qu’une option soit le choix par défaut ?",
+      "defaultNone": "Non, je ne veux pas de choix par défaut.",
+      "valuesQuestion": "Quelle valeur voulez-vous affecter à chaque option ?",
+      "typeQuestion": "Quel type de contrôle voulez-vous dans le groupe d’options ?",
+      "type": {
+        "optionButton": "Boutons d’option",
+        "checkBox": "Cases à cocher",
+        "toggleButton": "Boutons bascule"
+      },
+      "captionQuestion": "Légende du groupe d’options :"
+    },
+    "fieldsUnknown": "Les champs du formulaire n’ont pas pu être lus : les choix qui en dépendent ne sont pas proposés."
   }
 }

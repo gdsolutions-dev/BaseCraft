@@ -273,7 +273,7 @@ function inferProps(col: Column, pkCount: number): FieldProps {
   return props;
 }
 
-const STRING_KEYS = ['defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'calculated'] as const;
+const STRING_KEYS = ['defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'calculated', 'showDatePicker'] as const;
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
@@ -298,7 +298,7 @@ function validLookup(v: unknown): boolean {
 }
 
 const badOptional = (p: Record<string, unknown>, k: string): boolean =>
-  p[k] !== undefined && (k === 'lookup' ? !validLookup(p[k]) : typeof p[k] !== 'string');
+  p[k] !== undefined && (k === 'lookup' ? !validLookup(p[k]) : k === 'showDatePicker' ? p[k] !== 'forDates' && p[k] !== 'never' : typeof p[k] !== 'string');
 const OPTIONAL_KEYS = [...STRING_KEYS, 'lookup'];
 
 // Pure validator for props coming IN (createTable, alterTable): an invalid optional key makes the whole props unusable, so the write throws.
@@ -321,7 +321,7 @@ export function sanitizeStoredProps(p: Record<string, unknown>): Record<string, 
 // Every key written from FieldProps must be listed: an unlisted key is treated as "unknown" and resurrected from the stored value once cleared.
 const KNOWN_KEYS = [
   'type', 'size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'caption', 'description', 'required', 'allowZeroLength', 'indexed', 'primaryKey', 'external',
-  'defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'lookup', 'calculated',
+  'defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'lookup', 'calculated', 'showDatePicker',
 ];
 
 function putField(db: DatabaseSync, table: string, name: string, position: number, props: Record<string, unknown>): void {
@@ -329,7 +329,7 @@ function putField(db: DatabaseSync, table: string, name: string, position: numbe
   // Only unknown stored keys survive; known keys come from the incoming props.
   const kept = Object.fromEntries(Object.entries(old ? parseObject(old.props) : {}).filter(([k]) => !KNOWN_KEYS.includes(k)));
   const merged: Record<string, unknown> = { ...kept, ...props };
-  if (merged.type !== 'longText') delete merged.accessHyperlink; // the mark of an imported Hyperlink goes with the field's type
+  delete merged.accessHyperlink; // an older import's mark: read as a Hyperlink field since 0.9.5, never written again
   db.prepare(
     `INSERT INTO bc_fields (table_name, field_name, position, props) VALUES (?, ?, ?, ?)
      ON CONFLICT (table_name, field_name) DO UPDATE SET table_name = excluded.table_name, field_name = excluded.field_name,
@@ -915,6 +915,7 @@ export function readTableDesign(db: DatabaseSync, name: string): TableDesign {
   for (const col of cols) {
     const m = metaRows.find((r) => sameName(r.field_name, col.name));
     const stored = m ? sanitizeStoredProps(parseObject(m.props)) : undefined;
+    if (stored?.type === 'longText' && stored.accessHyperlink === true) { stored.type = 'hyperlink'; delete stored.accessHyperlink; }   // imported before Hyperlink fields were links (0.9.4): read as what Access had; the next design save writes it
     if (m && stored && usableProps(stored)) known.push({ pos: m.position, fd: { name: col.name, props: stored } });
     else unknown.push({ name: col.name, props: inferProps(col, pkCount) });
   }

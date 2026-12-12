@@ -60,6 +60,18 @@ describe('filters (brief)', () => {
   });
 });
 
+describe('a Hyperlink field', () => {
+  it('is filtered on its display text, not on the stored string', async () => {
+    const sites = t('Sites', [f('id', 'autoNumber'), f('Site', 'hyperlink')]);
+    createTable(db, sites);
+    for (const Site of ['Home#https://a.org#', 'https://b.org', 'Docs#https://c.org/home#']) await insertRow(db, sites, { Site }, fr);
+    const got = (criteria: string) => readRows(db, sites, { offset: 0, limit: 100, filter: [{ field: 'Site', criteria }] }, FR).rows.map((r) => r.rowid);
+    expect(got('"Home"')).toEqual([1]);
+    expect(got('Like "*b.org*"')).toEqual([2]);   // no text: the address is what the cell shows
+    expect(got('Like "*home*"')).toEqual([1]);   // the third one has « home » only in its address
+  });
+});
+
 describe('filters (extra)', () => {
   it('several fields are combined with And; the page and the count agree', () => {
     const filter = [{ field: 'Ville', criteria: '"Lyon"' }, { field: 'Solde', criteria: '>1000' }];

@@ -76,7 +76,9 @@ export const inWorker = (file: string | URL, limits: WorkerLimits = {}): HostFac
 
 /** G8: every browser session of the desktop's server talks to the desktop's own data process (`call` is its dispatcher): the one writer. What would end or alter that process for the
  *  desktop's user is not forwarded: closing it is a no-op, and a browser's Stop (`interrupt`) cancels nothing (it would cancel the desktop's own query). */
-export const sharedHost = (call: (method: string, args: unknown[]) => Promise<unknown>): HostFactory => () => ({
-  call: (method, args) => (method === 'interrupt' ? Promise.resolve(false) : method === 'close' || method === 'open' ? Promise.resolve(null) : call(method, args)),
+export const sharedHost = (call: (method: string, args: unknown[]) => Promise<unknown>, limits: LinkLimits = {}): HostFactory => () => ({
+  // an action query of a browser stops, undone, after the call limit (the desktop's data process cannot be ended for one browser's call)
+  call: (method, args) => (method === 'interrupt' ? Promise.resolve(false) : method === 'close' || method === 'open' ? Promise.resolve(null)
+    : call(method, method === 'runAction' && limits.callTimeoutMs ? [args[0], args[1], { ...(args[2] as object), limitMs: limits.callTimeoutMs }] : args)),
   close: async () => undefined,
 });

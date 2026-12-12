@@ -40,7 +40,8 @@ export interface ExportSource { ref: RecordSourceRef; params?: Record<string, Ce
 export interface ExportWarnings { unmappable: number; truncated: number; ambiguous: number;
   /** Characters left out because the format cannot hold them (XML 1.0: control characters). */ removed?: number;
   /** Somebody else wrote to the data while the pages were read: the file may mix records of before and after (the result box says so and offers to export again). */ changed?: true;
-  /** dBASE: field names changed, times of day dropped, numbers rounded or left empty. */ renamed?: number; timesDropped?: number; rounded?: number }
+  /** dBASE: field names changed, times of day dropped, numbers rounded or left empty. */ /** Excel: hyperlinks past the sheet's limit, written as text. */ linksDropped?: number;
+  renamed?: number; timesDropped?: number; rounded?: number }
 /** `file`: where the export wrote (set by the main process once it is done). `stopped`: Cancel was pressed while it ran: nothing was left, the file already there is kept. */
 export type ExportResult = { ok: true; rows: number; warnings: ExportWarnings; file?: string } | { ok: false; reason: 'cancelled' }
   | { ok: false; reason: 'tooManyRows'; limit: number } | { ok: false; reason: 'stopped' };

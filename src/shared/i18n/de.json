@@ -139,6 +139,7 @@
       "cut": "Ausschneiden",
       "copy": "Kopieren",
       "formatPainter": "Format übertragen",
+      "useControlWizards": "Steuerelement-Assistenten verwenden",
       "showClipboard": "Zwischenablage",
       "filter": "Filtern",
       "filterSelection": "Auswahl",
@@ -864,6 +865,7 @@
       "pythonFunctionAmbiguous": "Mehrere Module enthalten eine Funktion {{name}}: {{detail}}.",
       "badArgument": "Ungültiges Argument: {{name}}",
       "notUpdatable": "Diese Quelle ist nicht aktualisierbar: Ihre Datensätze können nicht hinzugefügt, geändert oder gelöscht werden.",
+      "addModeUnavailable": "Der Hinzufügen-Modus ist für diese Quelle nicht verfügbar.",
       "runSqlSelect": "AusführenSQL erwartet eine Aktionsabfrage (INSERT, UPDATE, DELETE, SELECT … INTO).",
       "saveRefused": "„{{name}}“: {{detail}}",
       "saveRefused_record": "{{detail}}",
@@ -1274,6 +1276,8 @@
     "allowZeroLength": "Leere Zeichenfolge",
     "textFormat": "Textformat",
     "textFormats": { "plain": "Nur Text", "rich": "Rich-Text" },
+    "showDatePicker": "Datumsauswahl anzeigen",
+    "showDatePickerValues": { "forDates": "Für Datumsangaben", "never": "Nie" },
     "indexed": "Indiziert",
     "auto": "Automatisch",
     "numberSizes": {
@@ -1439,6 +1443,7 @@
       "changed": "Der Datensatz wurde von einem anderen Benutzer geändert.",
       "progress": "Einfügen… {{done}} von {{total}}",
       "webLimit": "Im Browser ist das Einfügen auf {{count}} Datensätze gleichzeitig beschränkt: der Server wird für jeden Datensatz gefragt. Es wurde nichts eingefügt.",
+      "addCeiling": "Nur die ersten {{count}} seit dem Öffnen dieses Fensters hinzugefügten Datensätze werden aufgelistet. Die übrigen sind gespeichert: Öffnen Sie die Tabelle erneut, um alle zu sehen.",
       "undoTitle": "Einfügen rückgängig",
       "undoSummary": "Zurückgesetzte Datensätze: {{count}}. Unverändert gelassene Datensätze: {{failed}}. Sie wurden seit dem Einfügen geändert oder gelöscht (Datensatzverweis in der ersten Spalte):",
       "undoRefused": "Der Datensatz lehnt die alten Werte ab.",
@@ -1544,6 +1549,11 @@
       "cancel": "Abbrechen"
     },
     "cellMenu": {
+      "hyperlink": "Hyperlink",
+      "hyperlinkEdit": "Hyperlink bearbeiten",
+      "hyperlinkOpen": "Hyperlink öffnen",
+      "hyperlinkCopy": "Hyperlink kopieren",
+      "hyperlinkRemove": "Hyperlink entfernen",
       "cut": "Au&sschneiden",
       "copy": "&Kopieren",
       "paste": "Ein&fügen",
@@ -3653,6 +3663,7 @@
     "warnUnmappable_other": "{{count}} Zeichen, die in der gewählten Codierung fehlen, wurden durch „?“ ersetzt.",
     "warnRemoved_one": "{{count}} Steuerzeichen, das XML nicht enthalten kann, wurde weggelassen.",
     "warnRemoved_other": "{{count}} Steuerzeichen, die XML nicht enthalten kann, wurden weggelassen.",
+    "warnLinksDropped": "Excel behält höchstens {{limit}} Links pro Blatt: {{dropped}} weitere Links wurden als einfacher Text geschrieben.",
     "warnRenamed": "Feldnamen, die an das Format angepasst wurden: {{count}}.",
     "warnTimes": "Weggelassene Uhrzeiten (dBASE-Datumswerte haben keine): {{count}}.",
     "warnRounded": "Gerundete oder leer gelassene Zahlen (zu lang für das Feld): {{count}}.",
@@ -3876,7 +3887,7 @@
   },
   "clipboard": { "empty": "Die Zwischenablage des Systems enthält keinen Text.", "content": "{{text}}" },
   "attachments": {"title": "Anlagen", "add": "Hinzufügen…", "remove": "Entfernen", "open": "Öffnen", "saveAs": "Speichern unter…", "saveAll": "Alle speichern…", "none": "Keine Anlagen.", "previous": "Vorherige Anlage", "next": "Nächste Anlage", "manage": "Doppelklicken, um die Anlagen zu verwalten", "openConfirm": "„{{name}}“ öffnen? Eine Datei aus einer Datenbank kann schädlichen Code enthalten: Öffnen Sie sie nur, wenn Sie dieser Datenbank vertrauen.", "openConfirmRunnable": "„{{name}}“ ist ein Programm oder Skript: Beim Öffnen wird es auf diesem Computer ausgeführt. Öffnen Sie es nur, wenn Sie dieser Datenbank und ihrem Autor vertrauen."},
-  "hyperlink": { "address": "Adresse (https://, http:// oder mailto:)", "text": "Anzuzeigender Text", "invalid": "Die Adresse muss mit https://, http:// oder mailto: beginnen.", "open": "{{url}} öffnen?" },
+  "hyperlink": { "text": "Anzuzeigender Text", "invalid": "Die Adresse muss mit https://, http:// oder mailto: beginnen.", "open": "{{url}} öffnen?", "editTitle": "Hyperlink bearbeiten", "addr": "Adresse", "tip": "QuickInfo", "sub": "Unteradresse", "removeLink": "Link entfernen" },
   "migrate": {
     "title": "Assistent zum Verschieben auf einen Server",
     "intro": "Dieser Assistent verschiebt alle lokalen Tabellen der aktuellen Datenbank mit ihren Daten, Schlüsseln, Indizes und Beziehungen in eine PostgreSQL- oder SQL Server-Datenbank und ersetzt sie dann durch verknüpfte Tabellen gleichen Namens. Zuerst wird eine Sicherungskopie der Datenbank erstellt. Gültigkeitsregeln und berechnete Standardwerte bleiben in der Anwendung, die zu einer Front-End-Anwendung wird.",
@@ -4358,6 +4369,7 @@
       "findWhatTooLong": "Der Suchtext ist länger als 255 Zeichen.",
       "saveDuringEvent": "Der Datensatz kann nicht gespeichert oder geändert werden, solange dieses Ereignis (Vor Aktualisierung, Vor dem Einfügen) ausgeführt wird.",
       "commandUnavailable": "Der Befehl oder die Aktion ist zurzeit nicht verfügbar.",
+      "printTooMany": "Die Datenblattansicht enthält mehr als {{name}} Datensätze und kann nicht auf einmal gedruckt werden. Filtern Sie auf weniger Datensätze oder drucken Sie einen Bericht.",
       "folderMissing": "Der Ordner der Ausgabedatei ist nicht vorhanden.",
       "writeFailed": "Die Ausgabedatei konnte nicht geschrieben werden. Sie ist möglicherweise in einem anderen Programm geöffnet.",
       "mailUnavailable": "Es konnte kein E-Mail-Programm geöffnet werden. Die PDF-Datei befindet sich im angezeigten Ordner.",
@@ -4797,9 +4809,14 @@
       "queriesNote": "Eine Abfrage, die das SQL von BaseCraft nicht lesen kann, wird als Text beibehalten und im Bericht aufgeführt.",
       "designs": "Formulare und Berichte",
       "designsNote": "Positionen, Größen, Datenquellen, Bilder, Layouts und Ereignisse werden übernommen. Mit „Makros und Module“ wird der Code jedes Formulars und Berichts in Python umgewandelt. Was nicht übernommen werden kann (ein Steuerelement ohne Entsprechung, ein nicht verstandener Ausdruck), listet der Bericht auf.",
+      "navGroupsNote": "Diese Datei hat benutzerdefinierte Gruppen im Navigationsbereich. Sie werden nur übernommen, wenn Abfragen, Formulare und Berichte sowie Makros und Module alle importiert werden.",
       "macros": "Makros und Module",
       "relink": "Verknüpfte Tabellen erneut verknüpfen ({{n}})",
       "relinkNote": "Sie bleiben in ihrer Access-Datei und sind hier schreibgeschützt.",
+      "odbcNote": "{{n}} davon sind über ODBC verknüpft (ein Server oder eine Datenquelle). Es wird jetzt nichts kontaktiert.",
+      "odbcNoteLogin": "Eine Verknüpfung mit Benutzer fragt bei der ersten Verwendung nach der Anmeldung. Eine Verknüpfung ohne Benutzer verbindet sich ohne Rückfrage, sobald der Inhalt der Datenbank aktiviert ist; außerhalb eines vertrauenswürdigen Ordners ist der Inhalt nach dem Import deaktiviert, bis Sie ihn aktivieren.",
+      "odbcNoteMigrate": "{{n}} davon sind über ODBC verknüpft und bleiben verknüpft: ihre Daten werden nicht kopiert (das würde den Server kontaktieren). Es wird jetzt nichts kontaktiert.",
+      "odbcNoteNone": "{{n}} davon sind über ODBC verknüpft: sie werden weggelassen.",
       "backEnd": "Verknüpfte Tabellen ({{n}})",
       "backEndMigrate": "Daten des Back-Ends in diese Datenbank übernehmen",
       "backEndMigrateNote": "Tabellen, Datensätze, Schlüssel, Indizes und Beziehungen werden kopiert: Formulare und Abfragen funktionieren weiter, auf bearbeitbaren Tabellen. Das ist eine Kopie: Was später in der Access-Anwendung eingegeben wird, erscheint hier nicht. Wählen Sie „Verknüpfte Tabellen erneut verknüpfen“, wenn andere sie weiter verwenden.",
@@ -4862,6 +4879,11 @@
       "line": {
         "tableImported": "Tabelle „{{object}}“: importierte Zeilen: {{n}}.",
         "relationCreated": "Beziehung „{{object}}“ erstellt.",
+        "navGroupsImported": "Navigationsbereich: {{object}} benutzerdefinierte Kategorie(n) mit {{part}} Gruppe(n) und {{n}} Verknüpfung(en) übernommen; {{todo}} Verknüpfung(en) verworfen, weil ihr Objekt nicht importiert wurde.",
+        "navGroupsShown": "Navigationsbereich: {{n}} Gruppe(n) oder Verknüpfung(en) waren in Access möglicherweise ausgeblendet und werden hier angezeigt. Blenden Sie sie im Navigationsbereich bei Bedarf wieder aus.",
+        "navGroupsLeftOut": "Navigationsbereich: {{n}} Kategorien, Gruppen oder Verknüpfungen wurden ausgelassen, weil eine Grenze erreicht war.",
+        "navGroupsNotSaved": "Navigationsbereich: Die benutzerdefinierten Gruppen konnten nicht gespeichert werden, der Bereich bleibt unverändert.",
+        "navGroupsUnread": "Die Datei ist beschädigt: Die Tabellen ihres Navigationsbereichs konnten nicht vollständig gelesen werden, daher können benutzerdefinierte Gruppen in der Kopie fehlen.",
         "keyAssumed": "Tabelle „{{object}}“: das AutoWert-Feld „{{part}}“ gilt als Primärschlüssel.",
         "keyNotRead": "Tabelle „{{object}}“: kein AutoWert-Feld, ohne Primärschlüssel importiert.",
         "relationNotEnforced": "Beziehung „{{object}}“ ohne referenzielle Integrität erstellt. {{reason}}",
@@ -4892,6 +4914,9 @@
         "tableUnsupported": "Tabelle „{{object}}“ nicht importiert. {{reason}}",
         "tableLinked": "Tabelle „{{object}}“ ist eine verknüpfte Tabelle der Access-Datei: sie wird nicht importiert.",
         "tableRelinked": "Tabelle „{{object}}“ mit {{part}} verknüpft.",
+        "tableOdbcLinked": "Tabelle „{{object}}“ mit der ODBC-Quelle {{part}} verknüpft. Die Anmeldung wird bei der ersten Verwendung abgefragt.",
+        "tableOdbcLinked_password": "Tabelle „{{object}}“ mit der ODBC-Quelle {{part}} verknüpft. Die Datei enthielt ein Kennwort: Es wurde weggelassen und wird bei der ersten Verwendung abgefragt.",
+        "odbcLinksNote": "ODBC-Verknüpfungen wurden angelegt. Beim Import wurde nichts kontaktiert: BaseCraft bittet beim ersten Öffnen um die Verbindung.",
         "backEndMigrated_one": "Back-End „{{object}}“ übernommen: {{n}} Tabelle in diese Datenbank kopiert.",
         "backEndMigrated_other": "Back-End „{{object}}“ übernommen: {{n}} Tabellen in diese Datenbank kopiert.",
         "dataFileSplit": "Die Daten wurden in die BaseCraft-Datendatei „{{object}}“ verschoben.",
@@ -4903,6 +4928,8 @@
         "tableLinked_notInFile": "Verknüpfte Tabelle „{{object}}“ nicht neu verknüpft: ihre Access-Datei enthält diese Tabelle nicht mehr.",
         "tableLinked_cannotOpen": "Verknüpfte Tabelle „{{object}}“ nicht neu verknüpft: ihre Access-Datei konnte nicht gelesen werden.",
         "tableLinked_sameFile": "Verknüpfte Tabelle „{{object}}“ nicht neu verknüpft: sie verweist auf die importierte Datei.",
+        "tableLinked_odbcInvalid": "Verknüpfte Tabelle „{{object}}“ nicht verknüpft: ihre ODBC-Verbindung konnte nicht gelesen werden.",
+        "tableLinked_odbcUnsafe": "Verknüpfte Tabelle „{{object}}“ nicht verknüpft: ihre ODBC-Verbindung enthält eine Einstellung, die BaseCraft nicht aus einer Datei übernimmt (ein Dateipfad, eine Treiberbibliothek oder eine wiederholte Einstellung).",
         "relationIgnored": "Beziehung „{{object}}“ der Access-Datei nicht importiert. {{reason}}",
         "tablesOnly": "Abfragen, Formulare, Berichte, Makros und Module werden nicht importiert.",
         "queryImported": "Abfrage „{{object}}“ importiert.",
@@ -5000,7 +5027,6 @@
         "dataMacroActionLeft": "Tabelle „{{object}}“: die Aktion {{part}} gibt es hier nicht; sie blieb als Kommentar erhalten.",
         "propertyRelaxed": "Tabelle „{{object}}“, Feld „{{part}}“: Datensatz {{n}} der Datei widerspricht einer Eigenschaft des Felds. {{reason}} Die Eigenschaft wurde gelockert, damit die Tabelle Schlüssel, Indizes, Regeln und Beschriftungen behält; korrigieren Sie den Datensatz und setzen Sie die Eigenschaft dann erneut.",
         "currencyRounded": "Tabelle „{{object}}“, Feld „{{part}}“: {{n}} Wert(e) haben ihre letzten Dezimalstellen verloren. Ein Währungsfeld wird als Zahl gespeichert, die etwa 15 signifikante Stellen behält.",
-        "hyperlinkKept": "Tabelle „{{object}}“, Feld „{{part}}“: Ein Hyperlink-Feld wurde als langer Text importiert, die Adresse bleibt erhalten (Text#Adresse#Unteradresse#QuickInfo). Links folgen in einer späteren Version.",
         "relationsUnread": "Die Beziehungen der Datei konnten nicht gelesen werden, daher wurde keine angelegt. Die Datei scheint beschädigt zu sein.",
         "fieldUnread": "Tabelle „{{object}}“: Die Werte des Felds „{{part}}“ konnten nicht gelesen werden. Die Datei scheint beschädigt zu sein.",
         "rowsUnread": "Tabelle „{{object}}“: Ein Teil der Datensätze konnte nicht gelesen werden ({{n}} gelesen). Die Datei scheint beschädigt zu sein, die übrigen Datensätze fehlen in der Kopie. Stellen Sie eine Sicherung wieder her oder reparieren Sie die Datei mit Access (Komprimieren und Reparieren) und importieren Sie sie erneut.",
@@ -5787,5 +5813,112 @@
       "contentDisabled": "Diese Datenbank enthält aktiven Inhalt (Makros, Code), der hier nicht aktiviert ist. Aktivieren Sie zuerst den Inhalt in der Meldungsleiste: Browser würden ihn ausführen.",
       "failed": "Der Server konnte nicht gestartet werden:"
     }
+  },
+  "controlWizard": {
+    "title": {
+      "comboBox": "Kombinationsfeld-Assistent",
+      "listBox": "Listenfeld-Assistent",
+      "commandButton": "Befehlsschaltflächen-Assistent",
+      "optionGroup": "Optionsgruppen-Assistent"
+    },
+    "list": {
+      "mode": {
+        "question": "Woher soll die Liste ihre Werte erhalten?",
+        "source": "Die Liste soll die Werte aus einer anderen Tabelle oder Abfrage abrufen.",
+        "values": "Ich gebe die gewünschten Werte selbst ein.",
+        "find": "Einen Datensatz in meinem Formular anhand des in der Liste ausgewählten Werts suchen."
+      },
+      "sourceQuestion": "Welche Tabelle oder Abfrage soll die Werte für die Liste liefern?",
+      "kind": {
+        "table": "Tabellen",
+        "query": "Abfragen",
+        "both": "Beide"
+      },
+      "fieldsQuestion": "Welche Felder enthalten die Werte, die in die Liste aufgenommen werden sollen? Die ausgewählten Felder werden zu Spalten der Liste.",
+      "sortQuestion": "In welcher Reihenfolge sollen die Einträge der Liste sortiert werden? Sie können nach bis zu vier Feldern auf- oder absteigend sortieren.",
+      "sortField": "Sortierfeld {{n}}",
+      "descending": "Absteigend",
+      "widthsQuestion": "Wie breit sollen die Spalten der Liste sein?",
+      "width": "Breite von {{field}} (cm)",
+      "hideKey": "Schlüsselspalte ausblenden (empfohlen)",
+      "valuesQuestion": "Wie viele Spalten soll die Liste haben? Geben Sie die gewünschten Werte in jede Zelle ein.",
+      "columns": "Anzahl der Spalten",
+      "cell": "Zeile {{row}}, Spalte {{column}}",
+      "addRow": "Zeile hinzufügen",
+      "rememberQuestion": "Was soll mit dem in der Liste gewählten Wert geschehen?",
+      "rememberLater": "Den Wert für die spätere Verwendung merken.",
+      "rememberStore": "Diesen Wert in diesem Feld speichern:",
+      "findQuestion": "Mit welchem Feld des Formulars soll der Wert der Spalte {{column}} verglichen werden?",
+      "labelQuestion": "Welche Beschriftung soll die Liste erhalten?",
+      "groupLabel": "Auswahl"
+    },
+    "button": {
+      "question": "Welche Aktion soll beim Klicken auf die Schaltfläche ausgeführt werden?",
+      "categories": "Kategorien",
+      "actions": "Aktionen",
+      "category": {
+        "recordNavigation": "Datensatznavigation",
+        "recordOperations": "Datensatzoperationen",
+        "formOperations": "Formularoperationen",
+        "reportOperations": "Berichtsoperationen",
+        "application": "Anwendung",
+        "miscellaneous": "Verschiedenes"
+      },
+      "action": {
+        "firstRecord": "Zum ersten Datensatz wechseln",
+        "lastRecord": "Zum letzten Datensatz wechseln",
+        "nextRecord": "Zum nächsten Datensatz wechseln",
+        "previousRecord": "Zum vorherigen Datensatz wechseln",
+        "addRecord": "Neuen Datensatz hinzufügen",
+        "deleteRecord": "Datensatz löschen",
+        "duplicateRecord": "Datensatz duplizieren",
+        "saveRecord": "Datensatz speichern",
+        "undoRecord": "Datensatz rückgängig machen",
+        "printRecord": "Datensatz drucken",
+        "closeForm": "Formular schließen",
+        "openForm": "Formular öffnen",
+        "previewReport": "Bericht in der Vorschau anzeigen",
+        "printReport": "Bericht drucken",
+        "quit": "Anwendung beenden",
+        "runMacro": "Makro ausführen",
+        "runQuery": "Abfrage ausführen",
+        "findNext": "Nächsten Datensatz suchen",
+        "printForm": "Aktuelles Formular drucken",
+        "refreshForm": "Formulardaten aktualisieren",
+        "removeFilter": "Filter entfernen"
+      },
+      "object": {
+        "form": "Welches Formular soll die Schaltfläche öffnen?",
+        "report": "Welchen Bericht soll die Schaltfläche verwenden?",
+        "macro": "Welches Makro soll die Schaltfläche ausführen?",
+        "query": "Welche Abfrage soll die Schaltfläche ausführen?"
+      },
+      "textQuestion": "Text, der auf der Schaltfläche angezeigt wird:",
+      "nameQuestion": "Name der Schaltfläche:",
+      "link": {
+        "question": "Soll das von der Schaltfläche geöffnete Formular bestimmte Daten anzeigen?",
+        "all": "Formular öffnen und alle Datensätze anzeigen.",
+        "specific": "Formular öffnen und bestimmte Daten suchen, die angezeigt werden.",
+        "thisField": "Feld dieses Formulars:",
+        "thatField": "Feld des zu öffnenden Formulars:",
+        "none": "Das zu öffnende Formular hat keine Felder zum Verknüpfen und wird mit allen Datensätzen geöffnet."
+      },
+      "none": "Die Datenbank enthält nichts dieser Art."
+    },
+    "option": {
+      "labelsQuestion": "Welche Beschriftung soll jede Option erhalten?",
+      "labelRow": "Beschriftung {{n}}",
+      "defaultQuestion": "Soll eine Option die Standardauswahl sein?",
+      "defaultNone": "Nein, keine Standardauswahl.",
+      "valuesQuestion": "Welchen Wert soll jede Option erhalten?",
+      "typeQuestion": "Welchen Steuerelementtyp soll die Optionsgruppe enthalten?",
+      "type": {
+        "optionButton": "Optionsfelder",
+        "checkBox": "Kontrollkästchen",
+        "toggleButton": "Umschaltflächen"
+      },
+      "captionQuestion": "Beschriftung der Optionsgruppe:"
+    },
+    "fieldsUnknown": "Die Felder des Formulars konnten nicht gelesen werden, daher werden die davon abhängigen Optionen nicht angeboten."
   }
 }

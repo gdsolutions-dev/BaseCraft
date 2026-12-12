@@ -41,6 +41,7 @@ export type DesignerAction =
   | { type: 'setSectionHeight'; index: number; height: number }
   | { type: 'arrange'; op: ArrangeOp }
   | { type: 'edit'; apply(doc: DesignDoc): DesignDoc; selection?: Selection }                    // opération propre à l'hôte (en-tête/pied, regroupement A5)
+  | { type: 'amend'; actions: DesignerAction[] }   // a control wizard's answers: the actions run in turn and leave no history entry of their own (the drawing's entry covers them)
   | { type: 'toggleSnap' } | { type: 'undo' } | { type: 'redo' };
 
 export const CONTAINER_KINDS: ControlKind[] = ['optionGroup', 'tabControl'];
@@ -353,7 +354,7 @@ function changeSection(s: DesignerState, a0: Extract<DesignerAction, { type: 'ch
 }
 
 // ---- dispositions : la grille (doc.props.Layouts) commande les coordonnées de ses membres
-const UNTOUCHED: DesignerAction['type'][] = ['undo', 'redo', 'load', 'saved', 'select', 'showPage', 'toggleSnap'];   // instantanés déjà cohérents
+const UNTOUCHED: DesignerAction['type'][] = ['undo', 'redo', 'load', 'saved', 'select', 'showPage', 'toggleSnap', 'amend'];   // instantanés déjà cohérents
 
 /** Un membre redimensionné donne sa largeur à sa colonne et sa hauteur à sa ligne ; le même doc si aucun membre n'a changé. */
 function learnSizes(prev: DesignDoc, doc: DesignDoc): DesignDoc {
@@ -542,6 +543,7 @@ export function coreReducer(s: DesignerState, a: DesignerAction): DesignerState 
     }
     case 'arrange': return arrange(s, a.op);
     case 'edit': { const doc = a.apply(s.doc); return doc === s.doc ? s : push(s, doc, a.selection); }
+    case 'amend': { const n = a.actions.reduce(designerReducer, s); return n.doc === s.doc ? s : { ...n, past: s.past, future: s.future }; }
     case 'toggleSnap': return { ...s, snap: !s.snap };
     case 'undo': return s.past.length ? { ...s, doc: s.past[s.past.length - 1], selection: prune(s.past[s.past.length - 1], s.selection), past: s.past.slice(0, -1), future: [s.doc, ...s.future], dirty: true } : s;
     case 'redo': return s.future.length ? { ...s, doc: s.future[0], selection: prune(s.future[0], s.selection), past: [...s.past, s.doc].slice(-HISTORY), future: s.future.slice(1), dirty: true } : s;

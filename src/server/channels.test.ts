@@ -41,6 +41,14 @@ describe('web channel classes', () => {
     const writes = [...seen].filter((m) => !reads.has(m));
     expect(writes).toEqual([]);
   });
+  it('a browser asks an Add-mode (among) page for at most a page of keys, and gets the answer cap', async () => {
+    const seen: unknown[][] = [];
+    const link: Link = { call: async (_m, a) => { seen.push(a); return null; } };
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    await HANDLERS.sourcesPage!(link, [{ kind: 'table', name: 'T' }, { offset: 0, limit: 10, rowids: ids(10_000), among: true }]);
+    expect((seen[0]![1] as { maxBytes: number }).maxBytes).toBeGreaterThan(0);
+    expect(() => HANDLERS.sourcesPage!(link, [{ kind: 'table', name: 'T' }, { offset: 0, limit: 10, rowids: ids(10_001), among: true }])).toThrow('bc:invalidArgument');
+  });
   it('a handler exists for each entry channel and for no other', () => {
     expect(Object.keys(ENTRY_HANDLERS).sort()).toEqual([...ENTRY].sort());
   });

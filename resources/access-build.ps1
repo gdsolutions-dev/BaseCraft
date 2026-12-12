@@ -245,6 +245,7 @@ try {
       if ($f.caption) { & $setp 'Caption' 10 ([string]$f.caption) $false }
       if ($f.format) { & $setp 'Format' 10 ([string]$f.format) $false }
       if ($f.inputMask) { & $setp 'InputMask' 10 ([string]$f.inputMask) $false }
+      if ($null -ne $f.showDatePicker) { & $setp 'ShowDatePicker' 2 ([byte]$f.showDatePicker) $false }
       if ($null -ne $f.decimalPlaces) { & $setp 'DecimalPlaces' 2 ([byte]$f.decimalPlaces) $false }
       if ($null -ne $f.columnWidth) { & $setp 'ColumnWidth' 3 ([int]$f.columnWidth) $false }
       if ($f.defaultValue) { & $setp 'DefaultValue' 10 ([string]$f.defaultValue) $true }

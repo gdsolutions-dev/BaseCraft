@@ -67,6 +67,7 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     set('defaultValue', word ? (word[1] ? 'True' : 'False') : dv); set('validationRule', text(f.validationRule)); set('validationText', text(f.validationText));
     set('calculated', text(ex.Expression)); // refused below when BaseCraft cannot compute it: the values stay
     set('caption', text(ex.Caption)); set('description', text(ex.Description)); set('format', text(ex.Format)); set('inputMask', text(ex.InputMask));
+    if (p.type === 'dateTime' && num(ex.ShowDatePicker) === 0) p.showDatePicker = 'never';   // DAO ShowDatePicker: 0 Never, 1 For dates (the default, not stored)
     const places = num(ex.DecimalPlaces);
     if ((p.type === 'number' || p.type === 'currency') && places !== undefined && (places === 255 || (Number.isInteger(places) && places >= 0 && places <= 15))) p.decimalPlaces = places === 255 ? 'auto' : places;
     const rich = num(ex.TextFormat);

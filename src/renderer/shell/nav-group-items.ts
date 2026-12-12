@@ -57,3 +57,20 @@ export const removeShortcuts = (n: NavCtx, xs: Ref[]): Partial<NavOptions> | nul
   const cat = customOf(n);
   return cat && xs.length ? { categories: n.opts.categories.map((c) => (c.id !== cat.id ? c : { ...c, groups: c.groups.map((g) => ({ ...g, items: g.items.filter((k) => !gone.has(k)) })) })) } : null;
 };
+
+/** Drag and drop in a custom category: each dragged object (with the group it comes from: a real group, or 'unassigned') goes to group `to`.
+ *  Onto a group: added there and taken out of its own group (a move); onto 'unassigned': taken out of its own group only. Null when nothing changes. */
+export const dropOnGroup = (opts: NavOptions, category: string, to: string, xs: (Ref & { from: string })[]): Partial<NavOptions> | null => {
+  const cat = opts.categories.find((c) => c.id === category);
+  const moved = xs.filter((x) => x.from !== to);
+  if (!cat || !moved.length) return null;
+  let changed = false;
+  const groups = cat.groups.map((g) => {
+    let items = g.items.filter((k) => !moved.some((x) => x.from === g.id && refKey(x) === k));
+    if (g.id === to) items = [...items, ...moved.map(refKey).filter((k) => !items.includes(k))];
+    if (items.length === g.items.length && items.every((k, i) => k === g.items[i])) return g;
+    changed = true;
+    return { ...g, items };
+  });
+  return changed ? { categories: opts.categories.map((c) => (c === cat ? { ...c, groups } : c)) } : null;
+};

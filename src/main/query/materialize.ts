@@ -136,7 +136,14 @@ async function joinKeys(ctx: RemoteCtx, q: BoundQuery, node: SelectQuery, s: Bou
  * Brings the rows of each server table `b` reads into temp tables of `front` and records them on `b.materialized`; returns what
  * ends it (drops the tables). A failure drops what was made. Refusals: bc:queryBind|serverTooLarge|<table> past LIMITS.pull rows.
  */
-export async function materializeServers(ctx: RemoteCtx, b: BoundQuery, front: DatabaseSync): Promise<() => void> {
+export async function materializeServers(ctx: RemoteCtx, b: BoundQuery, front: DatabaseSync, check: () => void = () => {}, until?: number): Promise<() => void> {
+  /** A served call: the statements of the pull end at what is left of its clock (never the COMMIT of a write: this is a read). */
+  const capped = async <T>(c: { limit?(u: number | null): Promise<void> }, f: () => Promise<T>): Promise<T> => {
+    if (until === undefined) return f();
+    check();   // before each statement of the pull
+    await c.limit?.(until);
+    try { return await f(); } finally { await c.limit?.(null).catch(() => {}); }
+  };
   const made: string[] = [];
   const done = (): void => {
     for (const t of made.splice(0)) front.exec(`DROP TABLE IF EXISTS temp.${quoteIdent(t)}`);
@@ -159,13 +166,13 @@ export async function materializeServers(ctx: RemoteCtx, b: BoundQuery, front: D
       let keys = node && !whole ? await joinKeys(ctx, q, node, s) : undefined;
       // the keys are sent only when that reads clearly less than the table (half of it at most): else its rows come whole, in one read
       if (keys) {
-        const whole = await ctx.remote.run(s.source!, async (c) => { try { return await c.count(c.plan(request(where))); } catch { return Infinity; } }, true);
+        const whole = await ctx.remote.run(s.source!, (c) => capped(c, async () => { try { return await c.count(c.plan(request(where))); } catch { return Infinity; } }), true);
         if (keys.values.length * 2 > whole) keys = undefined;
       }
       const groups: Expr[][] = keys === undefined ? [where] : Array.from({ length: Math.ceil(keys.values.length / GROUP) }, (_, i) => [...where, inList(keys.mine, keys.values.slice(i * GROUP, (i + 1) * GROUP))]);
       let total = 0;
       for (const w of groups) {
-        await ctx.remote.run(s.source!, async (c) => {
+        await ctx.remote.run(s.source!, (c) => capped(c, async () => {
           let plan;
           try { plan = c.plan(request(w)); } catch (e) {
             if (!w.length || !(e instanceof Error) || !/^bc:server(Function|NotSupported)\|/.test(e.message)) throw e;
@@ -175,12 +182,13 @@ export async function materializeServers(ctx: RemoteCtx, b: BoundQuery, front: D
           total += n;
           if (total > LIMITS.pull) throw new QueryBindError('serverTooLarge', `${s.name} (${total})`);
           for (let offset = 0; offset < n; offset += PAGE) {
+            check();   // a served call's clock
             const { rows } = await c.rows(plan, offset, PAGE);
             front.exec('SAVEPOINT bcx_pull');
             try { for (const r of rows) insert.run(...(r as SqlValue[] as never[])); front.exec('RELEASE bcx_pull'); } catch (e) { front.exec('ROLLBACK TO bcx_pull; RELEASE bcx_pull'); throw e; }
             if (rows.length < PAGE) break;
           }
-        }, true);
+        }), true);
       }
       for (const field of node ? joinedFields(node.from, q, s) : []) if (fields.some((x) => x.toLowerCase() === field.toLowerCase())) front.exec(`CREATE INDEX temp.${quoteIdent(`${table}.${field}`)} ON ${quoteIdent(table)} (${quoteIdent(field)})`);
       b.materialized.set(s, table);

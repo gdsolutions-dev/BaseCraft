@@ -25,6 +25,8 @@ export interface PlanField {
   caption?: string; description?: string; format?: string; inputMask?: string;
   /** 0..15, absent: Auto. */
   decimalPlaces?: number;
+  /** Date/Time: ShowDatePicker 0 (Never); absent: For dates. */
+  showDatePicker?: 0;
   /** A calculated field: the expression (Access syntax) and the result type is `type`. */
   calculated?: string;
   /** Datasheet column width in twips (0 hidden). */

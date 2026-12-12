@@ -19,6 +19,9 @@ export function pickedText(day: string, current: string | number | null | undefi
 /** Access shows no calendar for a time-only format. */
 export const isTimeFormat = (format: unknown): boolean => format === 'longTime' || format === 'mediumTime' || format === 'shortTime';
 
+/** Show Date Picker of a text box: its own setting, or the bound field's when the control leaves it at its default (as Access sets it from the field). */
+export const datePickerSetting = (own: unknown, field: { showDatePicker?: unknown } | undefined): unknown => own ?? field?.showDatePicker;
+
 export function showsDatePicker(o: { format?: unknown; type: FieldType; setting: unknown; disabled: boolean; readOnly: boolean; other: boolean; focused: boolean }): boolean {
   return o.type === 'dateTime' && !isTimeFormat(o.format) && o.setting !== 'never' && !o.disabled && !o.readOnly && !o.other && o.focused;
 }

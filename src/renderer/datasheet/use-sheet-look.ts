@@ -5,7 +5,7 @@ import { fontStack } from '../../shared/fonts';
 import type { SheetLayout } from '../../shared/sheet-layout';
 import { currentSettings } from '../settings-store';
 import { currentBaseOptions } from '../shell/startup';
-import { measureIn } from './datasheet-cells';
+import { isLinkCell, measureIn, underlineText } from './datasheet-cells';
 import { datasheetLook } from './datasheet-look';
 import type { usePalette } from './grid-shared';
 
@@ -42,14 +42,8 @@ export function useSheetLook(palette: ReturnType<typeof usePalette>, settings0: 
       ctx.fillStyle = tl; ctx.fillRect(rect.x, rect.y, rect.width, 1); ctx.fillRect(rect.x, rect.y, 1, rect.height);
       ctx.fillStyle = br; ctx.fillRect(rect.x, rect.y + rect.height - 1, rect.width, 1); ctx.fillRect(rect.x + rect.width - 1, rect.y, 1, rect.height);
     }
-    if (!look.underline) return;
-    if (cell.kind !== GridCellKind.Text || !cell.displayData) return;
-    ctx.font = `${th.baseFontStyle} ${th.fontFamily}`;
-    const w = Math.min(ctx.measureText(cell.displayData).width, rect.width - 2 * th.cellHorizontalPadding);
-    const x = cell.contentAlign === 'right' ? rect.x + rect.width - th.cellHorizontalPadding - w
-      : cell.contentAlign === 'center' ? rect.x + (rect.width - w) / 2 : rect.x + th.cellHorizontalPadding;
-    ctx.fillStyle = th.textDark;
-    ctx.fillRect(Math.round(x), Math.round(rect.y + rect.height / 2 + look.fontPx / 2), Math.round(w), 1);
+    if (!look.underline && !isLinkCell(cell)) return;   // a Hyperlink is always underlined, in the link colour
+    underlineText(ctx, cell, th, rect, look.fontPx / 2);
   }, [look, edge]);
   return { alt, fontOver, setFontOver, skin, setSkin, effect, setEffect, shownEffect, edge, aligns, setAligns, look, gridlines, setGridlines, checkTruncated, fontFamily, measure, theme, drawUnderline };
 }

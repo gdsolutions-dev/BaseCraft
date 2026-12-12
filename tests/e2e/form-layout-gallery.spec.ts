@@ -52,6 +52,7 @@ async function place(page: Page, kind: string, x: number, y: number): Promise<st
   const before = await names(page);
   await cur(page).getByTestId(`tool-${kind}`).click();
   await page.mouse.click(x, y);
+  if (kind === 'optionGroup') await page.getByTestId('wiz-cancel').click();   // the wizard opens a moment after the drawing (it waits for the form's fields, and drops itself if the drawing is no longer the last edit): wait for it   // the Option Group Wizard: Cancel keeps the plain group
   await expect.poll(async () => (await names(page)).length).toBeGreaterThan(before.length);
   return (await names(page)).find((n) => !before.includes(n))!;
 }

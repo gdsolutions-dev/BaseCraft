@@ -25,6 +25,19 @@ describe('cell menu model', () => {
     expect(ids({ field: text, value: undefined })).toEqual([['cut', 'copy', 'paste'], ['sortAsc', 'sortDesc']]);
     expect(ids({ field: text, form: true }).flat()).toEqual(expect.arrayContaining(['insert', 'merge', 'delete', 'replace', 'formProps']));
   });
+  it('a Hyperlink cell gets Hyperlink > Edit, Open, Copy, Remove after the clipboard items', () => {
+    const calls: string[] = [];
+    const link = { hasValue: true, edit: () => calls.push('edit'), open: () => calls.push('open'), copy: () => calls.push('copy'), remove: () => calls.push('remove') };
+    const g = cellMenuGroups(t, { field: f('Site', 'hyperlink'), value: 'x', shown: 'x', filtered: false, canPaste: true, canEdit: true, link, run });
+    expect(g[1]!.map((i) => i.id)).toEqual(['hyperlink']);
+    const sub = g[1]![0]!.submenu!;
+    expect(sub.map((i) => i.id)).toEqual(['hyperlinkEdit', 'hyperlinkOpen', 'hyperlinkCopy', 'hyperlinkRemove']);
+    for (const i of sub) i.run!({} as never);
+    expect(calls).toEqual(['edit', 'open', 'copy', 'remove']);
+    const empty = cellMenuGroups(t, { field: f('Site', 'hyperlink'), value: null, shown: '', filtered: false, canPaste: true, canEdit: false, link: { ...link, hasValue: false }, run })[1]![0]!.submenu!;
+    expect(empty.map((i) => i.enabled?.({} as never) ?? true)).toEqual([false, false, false, false]);
+    expect(ids({ field: f('Site', 'hyperlink') })[1]).not.toContain('hyperlink');
+  });
   it('disabled states', () => {
     const g = cellMenuGroups(t, { field: text, value: 'x', shown: 'x', filtered: false, canPaste: false, canEdit: false, run }).flat();
     const on = (id: string) => g.find((i) => i.id === id)!.enabled?.({} as never) ?? true;

@@ -254,7 +254,7 @@ describe('the tables namespace', () => {
 });
 
 describe('file links', () => {
-  const spec = { format: 'delimited', delimiter: ';', qualifier: '"', hasHeader: true, encoding: 'utf8', dateOrder: 'DMY', dateSep: '/', timeSep: ':', fourDigitYears: true,
+  const spec = { format: 'delimited', delimiter: ';', qualifier: '"', hasHeader: true, encoding: 'utf-8', dateOrder: 'DMY', dateSep: '/', timeSep: ':', fourDigitYears: true,
     leadingZeros: false, decimalSep: ',', thousandsSep: '', breaks: [], fields: [] } as unknown as import('../../shared/import-text').ImportSpec;
   it('stores a text link and reads it back', () => {
     const csv = join(dir, 'prix.csv');

@@ -8,6 +8,7 @@ import { compareText } from '../../shared/expr/library';
 import { api } from '../bridge';
 import { currentBaseOptions } from '../shell/startup';
 import type { BuiltList, FilterMenuState } from './FilterMenu';
+import { linkText } from '../../shared/hyperlink';
 import { filterValues, valueKey, type ListRule } from './filter-model';
 
 /** Link kinds of a file (R14: local); any other (a server's) is not. */
@@ -15,7 +16,7 @@ const LOCAL_LINKS = ['basecraft', 'sqlite', 'access', 'odbc', 'text', 'excel']; 
 /** R14 for `field` of `ref` (`info`: a query's or SQL source's columns), read when the menu opens: local unless its table (a
  *  query column's origin table) is a server link or the source a pass-through; a computed column is not indexed, and local
  *  unless the source reads a server link. */
-async function listRule(ref: RecordSourceRef, field: string, info?: SourceInfo): Promise<ListRule> {
+export async function listRule(ref: RecordSourceRef, field: string, info?: SourceInfo): Promise<ListRule> {
   const o = currentBaseOptions();
   const tables = await api.tables.list();
   const server = (table: string) => { const k = tables.find((x) => sameName(x.name, table))?.link?.kind; return k !== undefined && !LOCAL_LINKS.includes(k); };
@@ -31,7 +32,7 @@ async function listRule(ref: RecordSourceRef, field: string, info?: SourceInfo):
 export async function fieldMenu(field: FieldDef, at: { x: number; y: number }, o: { ref: RecordSourceRef; info?: SourceInfo; col: number; byShown?: boolean;
   read: Parameters<typeof filterValues>[0]; shown(v: SqlValue): string; criteria: string | undefined; built: BuiltList | undefined }): Promise<FilterMenuState> {
   let values: SqlValue[] | null = null;
-  try { values = await filterValues(o.read, o.col, await listRule(o.ref, field.name, o.info)); } catch { /* no list: the menu still opens */ }
+  try { values = await filterValues(o.read, o.col, await listRule(o.ref, field.name, o.info), field.props.type === 'hyperlink' ? linkText : undefined); } catch { /* no list: the menu still opens */ }
   const b = o.built && o.criteria === o.built.criteria ? o.built : undefined;
   const kept = new Set(b?.values.map(valueKey));
   const list = values?.filter((v) => v !== null).map((value) => ({ value, shown: o.shown(value) })) ?? null;

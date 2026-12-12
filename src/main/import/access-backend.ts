@@ -74,6 +74,7 @@ export async function loadBackEnds(linked: AccessLinkedTable[], importedFile: st
   const where = new Map<string, string | null>();
   const self = key(importedFile);
   for (const t of linked) {
+    if (t.kind === 'odbc') continue; // linked by linkOdbcTables
     if (t.kind === 'other') { skip(t.name, 'otherSource'); continue; }
     if (!where.has(t.database)) where.set(t.database, resolveBackEnd(t.database, importedFile, exists, t.followed === true));
     const file = where.get(t.database)!;

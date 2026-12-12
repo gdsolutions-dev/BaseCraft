@@ -1,7 +1,7 @@
 // Définition normalisée d'un état (pur) : le DesignDoc (contrat 1.3) lu par le catalogue (props.ts), sections rangées,
 // sources analysées, avertissements. readReport ne lève jamais : une valeur invalide prend son défaut, une structure
 // invalide est ignorée, et chaque écart devient un ReportIssue.
-import { isMultiField, isMultiValues, multiField } from '../multi-values';
+import { isLookupControl, isMultiField, isMultiValues, multiField } from '../multi-values';
 import { compileConditions, dataBarsOf, type CompiledCondition, type FormatCondition } from '../design/format-conditions';
 import { CONTROL_KINDS, type ControlKind, type DesignDoc, type SectionDef, type SectionKind } from '../design/model';
 import { cellControl, cellItemName, emptyCellsOf, sectionRef } from '../design/layout';
@@ -263,7 +263,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     const conditions = kind === 'textBox' || kind === 'comboBox' ? compileConditions(p.FormatConditions, (text, criteria) => parseCanonical(text, { criteria, functions: withUserFunctions() })) : [];
     return {
       kind, name, left: twips(c.left, name), top: twips(c.top, name), width: twips(c.width, name), height: twips(c.height, name),
-      source: source((kind === 'comboBox' || kind === 'listBox') && isMultiValues(p.MultiValues) ? multiField(name) : r('ControlSource') as string, name, 'invalidExpression', pageSection ? 'aggregateNotAllowed' : undefined),
+      source: source((kind === 'comboBox' || kind === 'listBox') && (isMultiValues(p.MultiValues) || isLookupControl(p)) ? multiField(name) : r('ControlSource') as string, name, 'invalidExpression', pageSection ? 'aggregateNotAllowed' : undefined),
       caption: r('Caption') as string, ...(format === '' ? {} : { format }), ...(kind === 'textBox' && p.InputMask ? { inputMask: String(p.InputMask) } : {}),
       ...(kind === 'textBox' && (p.TextFormat === 'rich' || p.TextFormat === 'plain') ? { textFormat: p.TextFormat } : {}), decimalPlaces: places === 'auto' ? 'auto' : Number(places),
       visible: r('Visible') as boolean, canGrow: r('CanGrow') as boolean, canShrink: r('CanShrink') as boolean,

@@ -105,10 +105,12 @@ test('datasheet: a join query is updatable; a one-side edit shows on the other r
     await expect(cellEditor(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(cellEditor(page)).toHaveCount(0);
-    await page.keyboard.press('ArrowDown');
+    // Tab, in the last column, leaves the row: that save raises the box. No key is sent while it is up or about to be (a key sent
+    // behind it is read after it closes and would raise a second box, which swallows the Escape below).
     await expect(page.getByTestId('modal')).toBeVisible();
     await expect(page.getByTestId('modal')).toContainText('Montant');
     await page.getByTestId('modal-btn-ok').click();
+    await expect(page.getByTestId('modal')).toHaveCount(0);
     await expect(doc(page).getByTestId('datasheet-error')).toBeVisible();
     await expect(page.getByTestId('doc-tab-query-QSaisie')).toContainText('•');
     await page.keyboard.press('Escape');

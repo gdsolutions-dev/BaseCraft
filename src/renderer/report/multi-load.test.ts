@@ -44,3 +44,23 @@ describe('loadDocData, multivalued controls', () => {
     expect(calls).toEqual(['T']);
   });
 });
+
+describe('loadDocData, a combo box bound to a field with a Row Source', () => {
+  const L: SourceInfo = { fields: [f('Id', 'number'), f('Nom', 'shortText')], updatable: true, keyTable: 'L', parameters: [] };
+  const lookup = (props: Record<string, unknown>): DesignDoc => {
+    const d = doc({}); d.sections[0]!.controls[0]!.props = { ControlSource: 'Id', RowSourceType: 'tableQuery', RowSource: 'L', ColumnCount: 2, BoundColumn: 1, ColumnWidths: '0;1000', ...props };
+    return d;
+  };
+  const api = (lists = true) => ({ tables: { list: async () => (lists ? [{ name: 'T' }, { name: 'L' }] : []) }, objects: { list: async () => [] }, sources: {
+    describe: async (ref: { name: string }) => (ref.name === 'T' ? T : L),
+    page: async (ref: { name: string }) => (ref.name === 'T' ? { rows: [[1, 'x'], [2, 'y'], [9, 'z']], rowids: [1, 2, 3], total: 3 } : { rows: [[1, 'Ann'], [2, 'Bob']], rowids: [1, 2], total: 2 }),
+  } }) as never;
+  it('prints the first visible column of the list, not the hidden bound column', async () => {
+    const data = await loadDocData(api(), lookup({}));
+    expect(data.fields.map((x) => x.name)).toEqual(['Id', 'Nom', multiField('C')]);
+    expect(data.rows.map((r) => r[2])).toEqual(['Ann', 'Bob', '9']);   // a value the list does not hold: itself
+  });
+  it('a list that cannot be read prints the values', async () => {
+    expect((await loadDocData(api(false), lookup({}))).rows.map((r) => r[2])).toEqual(['1', '2', '9']);
+  });
+});

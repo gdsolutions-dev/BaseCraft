@@ -68,3 +68,10 @@ export function keyFilters(by: KeyedRead): FieldFilter[] {
     return { field, criteria: serializeCriteria({ k: 'in', e: { k: 'subject' }, list: list.map(literal), not: false }) };
   });
 }
+
+/** A combo box or list box of a report that prints its list's text (Access: the first visible column) and not its bound value: a plain field and a Row Source.
+ *  Its text is a column of the data under multiField(name), as a multivalued control's. */
+export function isLookupControl(props: Record<string, unknown>): boolean {
+  const cs = props.ControlSource, rs = props.RowSource;
+  return !isMultiValues(props.MultiValues) && typeof cs === 'string' && cs.trim() !== '' && !cs.trim().startsWith('=') && typeof rs === 'string' && rs.trim() !== '';
+}

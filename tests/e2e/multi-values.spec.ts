@@ -633,7 +633,7 @@ test('query datasheet: the column is where the query puts it, with « b; d »; t
     expect(values(base, 1)).toEqual(['b', 'd']);   // not written yet: the record is
     await clickSheet(page, 1, 0);   // another row: the record is saved
     await expect(sheetCell(page, 1, 2)).toContainText('d; e');
-    expect(values(base, 1)).toEqual(['d', 'e']);
+    await expect.poll(() => values(base, 1)).toEqual(['d', 'e']);   // the save of the row left is read when it is over
     expect(values(base, 2)).toEqual(['a']);
     expect(values(base, 3)).toEqual([]);
   });
@@ -650,7 +650,7 @@ test('query datasheet: a join that repeats the parent: the values go to that cli
     await page.getByTestId('form-multi-option-Couleurs-4').click();   // e
     await page.getByTestId('form-multi-ok-Couleurs').click();
     await clickSheet(page, 3, 2);   // another row: saved
-    expect(values(base, 1)).toEqual(['b', 'd', 'e']);
+    await expect.poll(() => values(base, 1)).toEqual(['b', 'd', 'e']);   // the save of the row left is read when it is over
     expect(values(base, 2)).toEqual(['a']);
     await expect(sheetCell(page, 2, 0)).toContainText('b; d; e');   // the other row of client 1 reads them again
     await expect(sheetCell(page, 2, 1)).toContainText('b; d; e');

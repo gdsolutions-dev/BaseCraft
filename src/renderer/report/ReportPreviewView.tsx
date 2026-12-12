@@ -420,7 +420,14 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
   const ready = phase.k === 'ready' && !phase.partial;
   const stopped = phase.k === 'ready' && !!phase.stopped;   // never finished: its own tip (cancelled, or past the page limit)
   const tip = t(!stopped ? 'report.notReady' : phase.k === 'ready' && phase.stopped === t('report.cancelled') ? 'report.notPrintableCancelled' : 'report.notPrintable');
-  useEffect(() => registerCommandStates(tab.id, ready ? {} : { print: { enabled: false, tip }, exportPdf: { enabled: false, tip } }), [tab.id, ready, tip]);
+  // until the definition is read (doc.current, set together with layoutAllowed), Page Setup and its siblings have nothing to
+  // edit: their handler would return silently and the click be lost. Print Data Only follows the same rule below, in `states`.
+  const read = layoutAllowed !== null;
+  const off = { enabled: false, tip };
+  useEffect(() => registerCommandStates(tab.id, {
+    ...(ready ? {} : { print: off, exportPdf: off }),
+    ...(read ? {} : { pageSetupDialog: off, columns: off, portrait: off, landscape: off, margins: off, pageSize: off }),
+  }), [tab.id, ready, read, tip]);
   useEffect(() => registerCommands(tab.id, {
     refresh: () => cmds.current.run('data'), // Shift+F9 (C5): the data again, then the layout
     printDataOnly: () => void cmds.current.applySetup({ dataOnly: doc.current && readReport(doc.current, []).page.dataOnly ? undefined : true }),
@@ -453,7 +460,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
   const dataOnly = useMemo(() => !!laid && !!doc.current && readReport(doc.current, []).page.dataOnly === true, [laid]);
   const layoutOn = useBaseOptions().layoutView;   // Enable Layout View can change while the view is open
   const states = JSON.stringify({ ...(orientation ? orientationStates(orientation) : {}), ...(layoutAllowed === null ? {} : { viewLayout: { enabled: layoutAllowed && layoutOn } }),
-    printDataOnly: { enabled: true, active: dataOnly } });
+    printDataOnly: { enabled: layoutAllowed !== null, active: dataOnly } });
   useEffect(() => registerCommandStates(tab.id, JSON.parse(states)), [tab.id, states]);
 
   useLayoutEffect(() => {

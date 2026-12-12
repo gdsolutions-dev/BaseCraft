@@ -63,7 +63,8 @@ test('left margin 2 cm in the Options: Report Design stores it, kept after save 
     await page.keyboard.press('Control+s');
     await page.getByTestId('modal-input').fill('ENeuf');
     await page.getByTestId('modal-btn-ok').click();
-    await expect(page.getByTestId('doc-tab-report-ENeuf')).not.toContainText('•');
+    // the save (IPC + file write) ends the wait: on a loaded CI Windows runner it took more than the default 5 s once
+    await expect(page.getByTestId('doc-tab-report-ENeuf')).not.toContainText('•', { timeout: 30000 });
     await app.close();
     ({ app, page } = await launchApp({ args: [base], env: FR, userDataDir }));
     await page.getByTestId('nav-item-report-ENeuf').dblclick();

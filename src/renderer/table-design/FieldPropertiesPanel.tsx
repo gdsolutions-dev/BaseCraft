@@ -35,6 +35,8 @@ interface Props {
   /** Expressions: display context (null until the region is known), the row's key and field name, its unreadable entries. */
   ctx: DisplayContext | null; rowKey: string; fieldName: string; /** the table's field names (a Calculated expression names the others) */ siblings: string[]; invalid: Partial<Record<string, InvalidCode>>
   onInvalid(key: string, code: InvalidCode | null): void
+  /** The table has a primary key (Append Only needs one: its versions follow the row by its key). */
+  hasKey: boolean
 }
 
 /** The input mask, stored as typed (not an expression): checked when left (or Enter); an unreadable one stays shown with its
@@ -133,7 +135,7 @@ function useLookupSource(open: boolean, table: string | undefined) {
 }
 
 const SERVER_OWNED = ['size', 'numberSize', 'precision', 'scale', 'required', 'textFormat'];
-export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResultType, ctx, rowKey, fieldName, siblings, invalid, onInvalid }: Props) {
+export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResultType, ctx, rowKey, fieldName, siblings, invalid, onInvalid, hasKey }: Props) {
   const { t } = useTranslation();
   const uid = useId(); // several design tabs stay mounted at once
   const [tab, setTab] = useState<'general' | 'lookup'>('general');
@@ -220,6 +222,13 @@ export function FieldPropertiesPanel({ props: p, disabled, fixed, onProp, onResu
           {(['plain', 'rich'] as const).map((v) => <option key={v} value={v}>{t('fieldProp.textFormats.' + v)}</option>)}
         </select>
       ));
+    }
+    if (p.type === 'longText' && !calc && !fixed) {
+      items.push(['appendOnly', (
+        <select {...common('appendOnly')} disabled={disabled || !hasKey} value={p.appendOnly ? 'yes' : 'no'} onChange={(e) => onProp('appendOnly', e.target.value === 'yes' ? true : undefined)}>
+          <option value="yes">{t('dialog.button.yes')}</option><option value="no">{t('dialog.button.no')}</option>
+        </select>
+      ), hasKey ? undefined : t('designError.appendOnlyNeedsKey')]);
     }
     if (!calc) control('indexed', (
       // An AutoNumber is the table's key: its index is fixed.

@@ -16,7 +16,7 @@ import { nameErrorKey } from '../shell/NavPane';
 import { Splitter } from '../shell/Splitter';
 import { SPLIT_DEFAULT, loadRatio, pxToRatio, ratioToPx, saveRatio } from '../shell/splitter-model';
 import { registerCommands, registerModeGuard } from '../shell/ribbon-model';
-import { TABLE_KEY, designOf, designReducer, emptyDesign, fromDesign, savedModel, toSaveRequest, withDefaultPrimaryKey, type DesignAction, type DesignModel, fieldNameTooLong, longFieldNames } from './design-model';
+import { TABLE_KEY, designOf, designReducer, emptyDesign, fromDesign, savedModel, toSaveRequest, withDefaultPrimaryKey, type DesignAction, type DesignModel, fieldNameTooLong, historyAtRisk, longFieldNames, savedHistoryCounts } from './design-model';
 import { FIELD_TYPES, FieldPropertiesPanel } from './FieldPropertiesPanel';
 import { parseSheetLayout } from '../../shared/sheet-layout';
 import { TablePropertiesPanel } from './TablePropertiesPanel';
@@ -158,6 +158,15 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
         const r = await modal.confirm({ titleKey: 'designer.noKeyTitle', messageKey: 'designer.noKey', buttons: ['yes', 'no', 'cancel'] });
         if (r === 'cancel') return false;
         if (r === 'yes') { m = withDefaultPrimaryKey(m, t('designer.defaultIdName')); set({ type: 'load', model: m }); }
+      }
+      // Dropping a field, or retyping it away from Long Text, deletes its versions: asked first, naming the count (turning Append Only off keeps them).
+      if (!isNew) {
+        const saved = (await api.tables.design(name)).fields.filter((x) => x.props.type === 'longText').map((x) => x.name);
+        const versions = historyAtRisk(m, saved.length ? await savedHistoryCounts(() => api.history.counts(name!, saved)   /* name is not null here (checked above) */) : {});   // a server link has none; a failure aborts the save (showError), never deletes unasked
+        if (versions > 0) {
+          const r = await modal.confirm({ titleKey: 'designer.saveFirstTitle', messageKey: 'fieldProp.appendOnlyDropConfirm', params: { count: versions }, buttons: ['yes', 'no'], defaultButton: 'no' });
+          if (r !== 'yes') return false;
+        }
       }
       const done = await runSave(modal, tabs ?? [], dispatch, (n, f) => ({ ...toSaveRequest(m, n, f.allowDataLoss), ...(f.acceptExistingViolations ? { acceptExistingViolations: true } : {}) }), name, askName);
       if (!done) return false;
@@ -396,7 +405,7 @@ export function TableDesignView({ tab, readOnly, dispatch, link, tabs }: DocView
       </div>
       <Splitter testId="design-splitter" label={t('designer.splitter')} total={avail} value={gridPx} min={GRID_MIN} max={avail - PROPS_MIN}
         onChange={setGridPx} onReset={() => { setRatio(SPLIT_DEFAULT); saveRatio(SPLIT_KEY, SPLIT_DEFAULT); }} />
-      <FieldPropertiesPanel props={current?.props ?? null} onResultType={(fieldType) => set({ type: 'setType', index: model.selected, fieldType, keepCalculated: true })} disabled={locked} fixed={meta} ctx={ctx} rowKey={current?.key ?? ''} fieldName={current?.name ?? ''} siblings={model.rows.map((r) => r.name).filter(Boolean)}
+      <FieldPropertiesPanel props={current?.props ?? null} onResultType={(fieldType) => set({ type: 'setType', index: model.selected, fieldType, keepCalculated: true })} disabled={locked} fixed={meta} ctx={ctx} rowKey={current?.key ?? ''} fieldName={current?.name ?? ''} siblings={model.rows.map((r) => r.name).filter(Boolean)} hasKey={model.rows.some((r) => r.props.primaryKey)}
         invalid={Object.fromEntries(Object.entries(model.invalid).filter(([k]) => k.startsWith(`${current?.key}:`)).map(([k, c]) => [k.slice(k.lastIndexOf(':') + 1), c]))}
         onProp={(key, value) => set({ type: 'setProp', index: model.selected, key, value })}
         onInvalid={(key, code) => set({ type: 'setInvalid', index: model.selected, key, code })} />

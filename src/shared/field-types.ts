@@ -26,7 +26,7 @@ export type TableLookup = Extract<LookupProps, { kind: 'table' }>
 export interface FieldProps {
   type: FieldType; size?: number; numberSize?: NumberSize; precision?: number; scale?: number
   decimalPlaces?: 'auto' | number; caption?: string; description?: string
-  required: boolean; allowZeroLength?: boolean; /** Long Text: Rich Text stores a limited HTML subset (rich-text.ts); absent: Plain Text */ textFormat?: 'plain' | 'rich'; indexed: 'no' | 'yesDuplicates' | 'yesNoDuplicates'
+  required: boolean; allowZeroLength?: boolean; /** Long Text: Rich Text stores a limited HTML subset (rich-text.ts); absent: Plain Text */ textFormat?: 'plain' | 'rich'; /** Long Text: every change adds a dated version to the field's history (Access's Append Only) */ appendOnly?: boolean; indexed: 'no' | 'yesDuplicates' | 'yesNoDuplicates'
   primaryKey: boolean
   // expressions en forme canonique (voir contraintes A2) ; format et inputMask dépendent du type
   defaultValue?: string; validationRule?: string; validationText?: string
@@ -59,7 +59,7 @@ type KnownKeys<T> = T extends unknown ? keyof { [K in keyof T as string extends 
  *  (which refuses any other key) then knows it too. */
 export const FIELD_PROP_KEYS: Record<KnownKeys<FieldProps>, true> = {
   type: true, size: true, numberSize: true, precision: true, scale: true, decimalPlaces: true, caption: true, description: true, required: true,
-  allowZeroLength: true, textFormat: true, indexed: true, primaryKey: true, defaultValue: true, validationRule: true, validationText: true,
+  allowZeroLength: true, textFormat: true, appendOnly: true, indexed: true, primaryKey: true, defaultValue: true, validationRule: true, validationText: true,
   calculated: true, format: true, inputMask: true, lookup: true, columnWidth: true, showDatePicker: true,
 }
 export const LOOKUP_PROP_KEYS: Record<KnownKeys<LookupProps>, true> = {
@@ -80,7 +80,7 @@ export function readableIndex(ix: unknown): ix is IndexDef {
 export interface TableDesign { name: string; description?: string; validationRule?: string; validationText?: string; indexes?: IndexDef[]; fields: FieldDef[]; extra?: Record<string, unknown> }
 export type DesignErrorCode = 'nameEmpty' | 'nameInvalid' | 'reservedName' | 'nameDuplicate' | 'noFields'
   | 'autoNumberMultiple' | 'autoNumberNotPrimaryKey' | 'shortTextSize' | 'decimalPrecision' | 'reservedFieldName'
-  | 'invalidExpression' | 'invalidMask' | 'validationTextSize' | 'invalidIndex' | 'tooManyFields'
+  | 'invalidExpression' | 'invalidMask' | 'validationTextSize' | 'invalidIndex' | 'tooManyFields' | 'appendOnlyType' | 'appendOnlyNeedsKey'
 /** The most fields a table may have. SQLite stores 2,000 columns at most and every datasheet, form and export reads the row's `rowid` besides the fields
  *  (SELECT rowid, field1, ..., an Attachment's file count taking the place of its field): 1,999 fields make 2,000 columns. One rule for the design, the
  *  creation, the alteration and every import (what the file adds, its key, is counted by the import). */
@@ -196,7 +196,7 @@ export function accessColumns(l: TableLookup, names: string[]): TableLookup | un
   return { ...rest, ...columnsOver(Math.max(bound, ...shown) + 1, bound, shown) }
 }
 
-const TYPE_SPECIFIC =['size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'allowZeroLength', 'textFormat', 'format', 'inputMask', 'showDatePicker'] as const
+const TYPE_SPECIFIC =['size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'allowZeroLength', 'textFormat', 'appendOnly', 'format', 'inputMask', 'showDatePicker'] as const
 
 export function defaultProps(type: FieldType): FieldProps {
   const base: FieldProps = { type, required: false, indexed: 'no', primaryKey: false }
@@ -371,6 +371,8 @@ export function validateDesign(design: TableDesign): DesignError[] {
     if ([...p.validationText ?? ''].length > 255) errors.push({ code: 'validationTextSize', field: name })
     if (p.inputMask && MASK_TYPES.includes(p.type)) { try { parseMask(p.inputMask) } catch { errors.push({ code: 'invalidMask', field: name }) } }
     if (p.type === 'autoNumber' && (!p.primaryKey || design.fields.some(o => o !== fd && o.props.primaryKey))) errors.push({ code: 'autoNumberNotPrimaryKey', field: name })
+    if (p.appendOnly && (p.type !== 'longText' || p.calculated)) errors.push({ code: 'appendOnlyType', field: name })
+    if (p.appendOnly && p.type === 'longText' && !design.fields.some(o => o.props.primaryKey)) errors.push({ code: 'appendOnlyNeedsKey', field: name })
   })
   return errors
 }

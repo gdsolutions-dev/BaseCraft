@@ -29,6 +29,7 @@ export const PUSH = ['settingsChanged', 'updateChanged', 'closeRequested', 'base
 // reportsPrint and formsPrintRecord are the browser's own print (window.print, no server); the three exports and the PDF are built by the server
 export const DOWNLOAD = ['reportsExportPdf', 'reportsPrint', 'formsPrintRecord', 'exchangeExportText', 'exchangeExportExcel', 'exchangeExportMarkup'] as const;
 export const LATER = [
+  'historyList', // Show column history: the browser's datasheet menu does not get the item in the first Append Only batch (ColumnHistory itself works there through domainRun)
   'attAdd', // no upload: files live on local tables, read-only on the web (and a server table answers bc:serverNotSupported)
   'exchangeSavedList', 'baseEnableContent', 'linksRefresh', 'linksLogin', 'linksLoginInfo', 'linksUnlock',
 ] as const;
@@ -39,7 +40,7 @@ export const REFUSED = [
   'reportsMailPdf', 'exchangeExportExcelTo', 'exchangeExportTextTo', 'importMacroPath', // mail (SendObject) and a path on the server: never on the web
   'attSaveTo', // a path on the server
   'appAddLanguage', // the server's administrator adds language files (--languages)
-  'appClearApprovals', 'baseCreate', 'baseCreateFromTemplate', 'appTemplates', 'appFileTimes', 'baseOpen', 'baseClose', 'baseTakeOverLock', 'tablesSave', 'tablesRename', 'tablesDrop', 'tablesSaveColumnWidths', 'tablesSaveSheetLayout',
+  'appClearApprovals', 'baseCreate', 'baseCreateFromTemplate', 'appTemplates', 'appFileTimes', 'baseOpen', 'baseClose', 'baseTakeOverLock', 'tablesSave', 'tablesRename', 'tablesDrop', 'tablesSaveColumnWidths', 'tablesSaveSheetLayout', 'historyCounts',
   'tablesDataMacros', 'tablesSaveDataMacros', 'tablesRunDataMacro', 'tablesCopy', 'tablesAppend', 'relationsSave', 'relationsDelete', 'relationsSaveLayout',
   'importPick', 'importPreview', 'importRun', 'linkText', 'linkExcel', 'importExcelPick', 'importExcelPreview', 'importExcelRun', 'importSpecs', 'importSaveSpec', 'importDeleteSpec',
   'objectsSave', 'objectsRename', 'objectsDelete', 'objectsCopy', 'objectsSetDescription', 'autoCorrectDependents', 'autoCorrectApplyProperties',

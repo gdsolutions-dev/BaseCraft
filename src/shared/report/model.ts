@@ -237,7 +237,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     const refs = fieldRefs(x.expr);
     const page = (n: string) => !known(n) && refs.some((r) => sameName(r, n));
     // Page and Pages exist only outside aggregates (an aggregate reads the rows' fields)
-    const unknown = [...refs.filter((n) => !n.startsWith('\u0000') && !sameName(n, 'Page') && !sameName(n, 'Pages')), ...x.aggs.flatMap((a) => fieldRefs(a.arg))];
+    const unknown = [...refs.filter((n) => !n.startsWith('\u0000') && !sameName(n, 'Page') && !sameName(n, 'Pages') && !sameName(n, 'RecordSource')), ...x.aggs.flatMap((a) => fieldRefs(a.arg))];
     for (const n of unknown) if (!known(n)) add('unknownField', control, n);
     return { kind: 'expr', ...x, usesPage: page('Page'), usesPages: page('Pages') };
   };

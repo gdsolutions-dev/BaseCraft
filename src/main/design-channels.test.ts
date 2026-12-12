@@ -12,7 +12,7 @@ const DATA_CHANNELS: string[] = [
   CH.baseEnableContent, CH.baseFileInfo, CH.baseShowInFolder, CH.baseStartup, CH.baseSortOrder, CH.baseNavOptions, CH.baseDataSequence, CH.baseSaveNavOptions, CH.baseTheme, CH.baseThemeChanged, CH.resourcesList, CH.resourcesGet, CH.resourcesChanged, CH.themesList, CH.themesSave, CH.themesRemove, CH.themesImport,
   CH.tablesList, CH.tablesDesign, CH.tablesTestRules, CH.tablesRunDataMacro,   // a user macro's RunDataMacro: data entry, a runtime base keeps it
   CH.rowsCount, CH.rowsPage, CH.rowsInsert, CH.rowsInsertMany, CH.rowsUpdate, CH.rowsUpdateMany, CH.rowsDelete, CH.rowsTransaction, CH.rowsLookup,
-  CH.attList, CH.attAdd, CH.attRemove, CH.attPreview, CH.attFaces, CH.attRead, CH.attSaveTo, CH.attSave, CH.attSaveAll, CH.attOpen,
+  CH.historyList, CH.attList, CH.attAdd, CH.attRemove, CH.attPreview, CH.attFaces, CH.attRead, CH.attSaveTo, CH.attSave, CH.attSaveAll, CH.attOpen,
   CH.relationsList, CH.relationsLayout, CH.relationsCascadeChildren,
   CH.importProgress, CH.importSpecs,
   CH.objectsList, CH.objectsGet,

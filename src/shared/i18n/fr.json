@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version :",
+    "title": "Historique des colonnes",
+    "empty": "Aucune version enregistrée."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -408,6 +413,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Exporter l’objet sélectionné au format RTF", "sharepoint": "&Liste SharePoint", "sharepointDesc": "Exporter l’objet sélectionné vers SharePoint sous forme de liste", "odbc": "Base de données ODB&C", "odbcDesc": "Exporter l’objet sélectionné vers une base de données ODBC, telle que SQL Server", "xml": "Fichier &XML", "xmlDesc": "Exporter l’objet sélectionné vers un fichier XML", "html": "Document &HTML", "htmlDesc": "Exporter l’objet sélectionné vers un document HTML", "dbf": "Fichier d&BASE", "dbfDesc": "Exporter l’objet sélectionné vers un fichier dBASE", "access": "&Access", "accessDesc": "Exporter l’objet sélectionné vers une autre base de données Access"},
     "layoutMenu": {"controlMargins": {"none": "Aucun", "narrow": "Étroit", "medium": "Moyen", "wide": "Large"}, "controlPadding": {"none": "Aucun", "narrow": "Étroit", "medium": "Moyen", "wide": "Large"}, "anchoring": {"topLeft": "Supérieur gauche", "stretchDown": "Étirer vers le bas", "bottomLeft": "Inférieur gauche", "stretchTop": "Étirement latéral supérieur", "stretchAll": "Étirement latéral vers le bas", "stretchBottom": "Étirement latéral inférieur", "topRight": "Supérieur droit", "stretchDownRight": "Étirer vers le bas et vers la droite", "bottomRight": "Inférieur droit"}, "layoutGridlines": {"both": "Les deux", "vertical": "Vertical", "horizontal": "Horizontal", "top": "Haut", "bottom": "Bas", "outline": "Contour", "none": "Aucun", "width": "Largeur", "style": "Style", "color": "Couleur"}},
     "scrollLeft": "Faire défiler le ruban vers la gauche",
     "scrollRight": "Faire défiler le ruban vers la droite",
@@ -1267,6 +1273,10 @@
     "allowZeroLength": "Chaîne vide autorisée",
     "textFormat": "Format du texte",
     "textFormats": { "plain": "Texte brut", "rich": "Texte enrichi" },
+    "appendOnly": "Ajout seulement",
+    "appendOnlyDropConfirm_one": "{{count}} version de l’historique d’un champ supprimé ou changé de type sera supprimée à l’enregistrement. Continuer ?",
+    "appendOnlyDropConfirm_many": "{{count}} versions de l’historique de champs supprimés ou changés de type seront supprimées à l’enregistrement. Continuer ?",
+    "appendOnlyDropConfirm_other": "{{count}} versions de l’historique de champs supprimés ou changés de type seront supprimées à l’enregistrement. Continuer ?",
     "showDatePicker": "Afficher le sélecteur de dates",
     "showDatePickerValues": { "forDates": "Pour les dates", "never": "Jamais" },
     "indexed": "Indexé",
@@ -1355,6 +1365,8 @@
     "tooManyFields": "Une table peut avoir 1 999 champs au plus.",
     "tableDamaged": "sa définition est illisible : le fichier semble endommagé",
     "autoNumberNotPrimaryKey": "Un champ NuméroAuto doit être la seule clé primaire de la table.",
+    "appendOnlyType": "Ajout seulement n’existe que pour les champs Texte long",
+    "appendOnlyNeedsKey": "Ajout seulement demande une clé primaire dans la table",
     "shortTextSize": "La taille d’un champ Texte court est un entier de 1 à 255.",
     "decimalPrecision": "La précision d’un Décimal est un entier de 1 à 28, et l’échelle un entier de 0 à la précision.",
     "reservedFieldName": "Les noms de champ rowid, oid et _rowid_ sont réservés.",
@@ -1535,6 +1547,7 @@
       "cut": "Cou&per",
       "copy": "&Copier",
       "paste": "C&oller",
+      "showColumnHistory": "Afficher l’&historique des colonnes",
       "insert": "&Insérer",
       "merge": "&Fusionner/scinder",
       "delete": "S&upprimer",
@@ -1737,6 +1750,7 @@
       "DStDevP": "Renvoie l’écart type (population) des valeurs d’un champ d’une table ou d’une requête, pour les enregistrements qui répondent au critère.",
       "DVar": "Renvoie la variance (échantillon) des valeurs d’un champ d’une table ou d’une requête, pour les enregistrements qui répondent au critère.",
       "DVarP": "Renvoie la variance (population) des valeurs d’un champ d’une table ou d’une requête, pour les enregistrements qui répondent au critère.",
+      "ColumnHistory": "Renvoie les versions d’un champ Ajout seulement pour un enregistrement (celui qui répond à la condition), de la plus ancienne à la plus récente, chacune avec sa date.",
       "IsEmpty": "Indique si la valeur est Empty (aucune valeur donnée).",
       "IsError": "Indique si la valeur est une valeur d’erreur.",
       "IsMissing": "Indique si un argument facultatif a été omis.",
@@ -2067,6 +2081,11 @@
         "expr",
         "domaine",
         "critère"
+      ],
+      "ColumnHistory": [
+        "table",
+        "champ",
+        "condition"
       ],
       "IsEmpty": [
         "valeur"
@@ -4618,6 +4637,9 @@
         "codeFromPython": "« {{object}} » : son code est écrit en Python ; il figure dans le fichier en commentaires VBA, à réécrire en VBA.",
         "layoutNotCarried_one": "« {{object}} » : {{n}} disposition de contrôles n’a pas été reprise ; le contrôle garde sa position.",
         "layoutNotCarried_other": "« {{object}} » : {{n}} dispositions de contrôles n’ont pas été reprises ; les contrôles gardent leur position.",
+        "historyDatesNotCarried_one": "« {{object}} » : {{n}} champ Ajout seulement garde sa valeur actuelle comme version unique, datée de l’export ; les versions précédentes et leurs dates n’ont pas été reprises.",
+        "historyDatesNotCarried_other": "« {{object}} » : {{n}} champs Ajout seulement gardent leur valeur actuelle comme version unique, datée de l’export ; les versions précédentes et leurs dates n’ont pas été reprises.",
+        "historyDatesNotCarried_many": "« {{object}} » : {{n}} champs Ajout seulement gardent leur valeur actuelle comme version unique, datée de l’export ; les versions précédentes et leurs dates n’ont pas été reprises.",
         "macroActionNotCarried": "Macro « {{object}} » : l’action {{part}} n’a pas d’équivalent dans Access ; elle est gardée en commentaire.",
         "eventNotCarried": "« {{object}} », {{part}} : l’événement n’a pas été repris ({{reason}}).",
         "controlNotCarried": "« {{object}} » : « {{part}} » n’a pas été repris ({{reason}}).",

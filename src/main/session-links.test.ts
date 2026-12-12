@@ -557,6 +557,16 @@ describe('link operations (C1 Task 5)', () => {
     await expect(r.refreshLinks(['Nope'])).rejects.toThrow('bc:notFound');
   });
 
+  it('convert copies the the Append Only versions of the back end table', async () => {
+    const d = new DatabaseSync(data);
+    d.exec(`CREATE TABLE bc_history (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, fld TEXT NOT NULL, k TEXT NOT NULL, at TEXT NOT NULL, v TEXT NOT NULL)`);
+    d.exec(`INSERT INTO bc_history (tbl, fld, k, at, v) VALUES ('Commandes', 'Note', '[1]', '2026-01-01 10:00:00', 'a'), ('Clients', 'Note', '[1]', '2026-01-01 10:00:00', 'x'), ('Commandes', 'Note', '[1]', '2026-01-02 10:00:00', 'b')`);
+    d.close();
+    expect(s.convertLink('Commandes')).toEqual({ ok: true });
+    expect(readBack(fe, `SELECT group_concat(v) FROM bc_history WHERE tbl = 'Commandes'`)).toBe('a,b');
+    expect(readBack(fe, `SELECT count(*) FROM bc_history`)).toBe(2);
+  });
+
   it('convert copies structure and rows and removes the link, atomically', async () => { // R12
     await s.page('Clients', { offset: 0, limit: 1 });
     expect(s.convertLink('Commandes')).toEqual({ ok: true });

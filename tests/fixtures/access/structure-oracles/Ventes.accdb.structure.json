@@ -17,7 +17,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -31,6 +31,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -45,6 +46,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -59,7 +61,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -74,6 +76,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "Format":  "Yes/No",
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  106
                                                     }
                                       },
@@ -88,7 +91,8 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-                                                        "TextFormat":  0
+                                                        "TextFormat":  0,
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -102,6 +106,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  126
                                                     }
                                       }
@@ -150,7 +155,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -165,6 +170,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -180,7 +186,8 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "Format":  "#,##0.00 €;-#,##0.00 €",
-                                                        "DecimalPlaces":  255
+                                                        "DecimalPlaces":  255,
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -194,7 +201,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -209,6 +216,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -224,6 +232,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -239,6 +248,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -254,6 +264,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       },
@@ -269,6 +280,7 @@
                                           "validationText":  "",
                                           "props":  {
                                                         "DecimalPlaces":  255,
+                                                        "AppendOnly":  false,
                                                         "DisplayControl":  109
                                                     }
                                       }
@@ -317,7 +329,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       },
                                       {
@@ -331,7 +343,7 @@
                                           "validationRule":  "",
                                           "validationText":  "",
                                           "props":  {
-
+                                                        "AppendOnly":  false
                                                     }
                                       }
                                   ],

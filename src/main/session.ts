@@ -51,17 +51,20 @@ import { hasAccess, readAccessExport, readExportDesigns, readExportMacros, readE
 import { readSavedQueries } from './import/access-saved-queries';
 import { hasCustomNavGroups } from './import/access-nav-groups';
 import { readFileStructure } from './import/access-file-structure';
+import { mergeAppendOnly } from './import/access-structure';
 import { readDesignBlobs } from './import/access-design-blobs';
 import { readMacroBlobs } from './import/access-macro-blobs';
 import { readVbaStorage } from './import/access-vba-storage';
 import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../shared/access-export';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from '../shared/access-import';
-import { copyRows, deleteRowsWithMacros, insertRow, updateRow, type RowWriteResult } from './db/write-layer';
+import { copyRows, deleteRowsWithMacros, insertRow, readRow, updateRow, type RowWriteResult } from './db/write-layer';
 import { beginScriptTransaction, commitScriptTransaction, inTransaction, inTransactionAsync, notifyRollback, rollbackScriptTransaction, setWriteHook } from './db/tx';
 import { MAX_SCRIPT_TRANSACTION_DEPTH, SCRIPT_TRANSACTION_LIMIT_MS, UPDATE_MANY_MS } from '../shared/api';
 import { countViolations } from './db/rules';
 import { deleteRelation, listRelations, relationsLayout, saveLinkedRelation, saveRelation, saveRelationsLayout } from './db/relations';
 import { baseTheme, saveBaseTheme } from './db/theme';
+import { copyVersions, countHistory, hasHistory, keyText, purgeOrphanHistory, readVersions, repairHistory, rowRecord } from './db/history';
+import { richToPlain } from '../shared/rich-text';
 import { attachmentNames, addAttachments, facesOf, purgeOrphanSets, getAttachment, listAttachments, previewAttachment, removeAttachment, type AttachmentInfo } from './db/attachments';
 import type { AttachmentFace } from '../shared/attachments';
 import { addResource, getResources, listResources, removeResource, replaceResource, type ResourceInfo } from './db/resources';
@@ -197,6 +200,13 @@ type ScriptTx = { depth: number; timer: NodeJS.Timeout | null; lost: boolean; la
 const scriptTxByDb = new WeakMap<DatabaseSync, ScriptTx>();
 /** The script transaction under way: a write to ANOTHER connection of the session (a linked BaseCraft file) joins it, with the same levels, committed and rolled back with it. */
 let activeScript: { db: DatabaseSync; tx: ScriptTx } | null = null;
+
+/** D10, at an opening for writing: the edits another program made to an Append Only text get their version. A failure never stops the opening. */
+function settleHistory(db: DatabaseSync): void {
+  if (!hasHistory(db)) return;
+  for (const { name } of listTables(db)) { try { repairHistory(db, [tableDesign(db, name)]); } catch (e) { console.error(e); } }   // one table at a time: an unreadable one leaves the others' repair alone
+}
+
 function joinLinked(act: { db: DatabaseSync; tx: ScriptTx }, db: DatabaseSync): void {
   beginScriptTransaction(db);
   for (let i = 1; i < act.tx.depth; i++) db.exec(`SAVEPOINT bcs_${i}`);
@@ -356,7 +366,7 @@ export class Session {
       if (r.status === 'inUse') throw dataFileInUse(r.users);
       return this.apply(r);
     }
-    try { settleTextKeys(db); } catch (e) { db.close(); entry.release(); throw e; }
+    try { settleTextKeys(db); settleHistory(db); } catch (e) { db.close(); entry.release(); throw e; }
     this.db?.close();
     this.db = db;
     this.presence = entry;
@@ -387,6 +397,7 @@ export class Session {
         db = o.db;
         const report = reconcile(db); // write mode only
         settleTextKeys(db); // keys another program's writes left out of date are built again now, not at the first write
+        settleHistory(db);
         const s: SessionState = { ...this.readOnlyState(), readOnly: false };
         if (Object.values(report).some((a) => a.length > 0)) s.reconcileReport = report;
         if (o.backupPath) s.migratedBackupPath = o.backupPath;
@@ -1604,6 +1615,7 @@ export class Session {
         createTable(front, { ...source, name: link.name, fields });
         const ins = front.prepare(`INSERT INTO ${quoteIdent(link.name)} (${cols}) VALUES (${source.fields.map(() => '?').join(', ')})`);
         for (const row of read.iterate()) ins.run(...(row as unknown as SQLInputValue[]));
+        copyVersions(at.db, front, at.table, link.name);   // the back end's Append Only versions of the table
       });
     } catch (e) {
       const constraint = ((e as { errcode?: number }).errcode ?? 0) % 256 === 19; // as copyTable
@@ -1822,6 +1834,21 @@ export class Session {
     return deleteRowsWithMacros(db, dataDesign(db, t), rowids.map(localRowid), this.info);
   }
   /** Attachment fields (C5): on the file that owns the table (a linked BaseCraft file's own bc_attachments); a server link: bc:serverNotSupported. */
+  /** « Show column history »: the versions of an Append Only field of one saved row, oldest first (rich text without its tags). */
+  historyList(table: string, field: string, rowid: RowRef): { at: string; text: string }[] {
+    const { db, table: t } = this.where(table);
+    const d = dataDesign(db, t);
+    const fd = d.fields.find((x) => x.name === field);
+    if (!fd || fd.props.type !== 'longText' || !fd.props.appendOnly) throw new Error('bc:invalidArgument');
+    const row = readRow(db, d, localRowid(rowid));
+    if (!row) return [];
+    return readVersions(db, d.name, field, keyText(d, rowRecord(d, row))).map(({ at, v }) => ({ at, text: fd.props.textFormat === 'rich' ? richToPlain(v) : v }));
+  }
+  /** The saved design's versions per field (the Design view's drop confirmation). */
+  historyCounts(table: string, fields: string[]): Record<string, number> {
+    const { db, table: t } = this.where(table);
+    return Object.fromEntries(fields.map((f) => [f, countHistory(db, t, f)]));
+  }
   attachmentList(table: string, field: string, rowid: RowRef): AttachmentInfo[] {
     const { db, table: t } = this.where(table);
     return listAttachments(db, t, field, localRowid(rowid));
@@ -2614,6 +2641,7 @@ export class Session {
       let macroTexts: ExportMacro[] | undefined;
       let moduleTexts: ExportModule[] | undefined;
       let vbaRefused: FileReadFailure | undefined;
+      let fileProps: ReturnType<typeof readFileStructure>;   // the file's own properties, read once
       if (structure?.kind === 'folder') {
         const read = readAccessExport(structure.dir, basename(path));
         if (!read.ok) return { ok: false, reason: 'export', failure: read.reason };
@@ -2651,6 +2679,7 @@ export class Session {
         // a file whose structure is not read (Access 97, a wrong password) goes on as before: the key assumed, no index, no field rule
         let tables: ReturnType<typeof readFileStructure>;
         try { tables = readFileStructure(r, readFileSync(path), this.links.accessPassword(path)); } catch { tables = undefined; } // unreadable: as a file without structure
+        fileProps = tables;
         if (tables) exported = { manifest: { format: 1, accessVersion: '', source: basename(path), objects: [], errors: [] }, tables };
         if (queries) queryTexts = readSavedQueries(r);
         const vba = designs || macros ? readVbaStorage(r) : undefined; // read once: the code-behind of the designs and the modules
@@ -2658,6 +2687,8 @@ export class Session {
         // a VBA project that gave no code (protected, not understood) is said once, when the code is wanted (the macros box)
         if (macros) { macroTexts = readMacroBlobs(r); moduleTexts = vba!.modules; vbaRefused = vba!.refused ?? undefined; }
       }
+      // Access's own export may not carry AppendOnly (an older folder, or the script's list): the file's properties say it
+      if (exported && (structure?.kind === 'folder' || structure?.kind === 'access')) { try { fileProps = readFileStructure(r, readFileSync(path), this.links.accessPassword(path)); mergeAppendOnly(exported.tables, fileProps); } catch { /* the file's structure is unreadable: the export stands */ } }
       // a compiled file (ACCDE, MDE) has no VBA source whoever exports the rest: said once, whichever structure source was chosen
       if (macros && vbaRefused === undefined && structure !== undefined && structure.kind !== 'file' && readVbaStorage(r).refused === 'compiled') vbaRefused = 'compiled';
       // A no-user ODBC source made by this import is active content not yet enabled: the base is not trusted from the instant it exists (before
@@ -2669,7 +2700,7 @@ export class Session {
       try {
       return await importAccess({ front, r, jet3, source: basename(path), tables: wanted.map((remote, i) => ({ remote, name: names[i]! })),
         linked: r.getTableNames({ normalTables: false, linkedTables: true }).filter((n) => !isAttachmentTable(n)), info: this.info, tick, stopped: () => this.stopAccessImport,
-        ...(exported ? { structure: exported } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),
+        ...(exported ? { structure: exported } : {}), ...(fileProps ? { fileProps } : {}), ...(queryTexts ? { queries: queryTexts } : {}), ...(designTexts ? { designs: designTexts } : {}), ...(macroTexts ? { macros: macroTexts } : {}), ...(moduleTexts ? { modules: moduleTexts } : {}), ...(vbaRefused ? { vbaRefused } : {}),
         ...(relink ? { relink: { frontEndPath: this.frontEndPath, importedFile: path, open: (p: string) => this.links.accessReader(p).r, catalog: this.qc().catalog } } : {}) });
       } catch (e) { throw e instanceof FileDamaged ? new Error(`bc:linkUnavailable|fileDamaged|${path}`) : e; } // a read of the file that failed outside a table's rows: said as damaged, nothing is imported
       finally {
@@ -2730,7 +2761,7 @@ export class Session {
     try {
       const r = await compactBase({
         db: () => this.conn(), path: this.path,
-        beforeCopy: () => { purgeOrphanSets(this.conn()); resetAutoNumbers(this.conn()); this.keyRuleAtCompact(); purgeTextKeys(this.conn()); order = applyPendingSortOrder(this.conn()); }, // unreferenced files go first. C7: the copy, and the reopened base, take the new order; the backup keeps the old
+        beforeCopy: () => { purgeOrphanSets(this.conn()); purgeOrphanHistory(this.conn()); resetAutoNumbers(this.conn()); this.keyRuleAtCompact(); purgeTextKeys(this.conn()); order = applyPendingSortOrder(this.conn()); }, // unreferenced files go first. C7: the copy, and the reopened base, take the new order; the backup keeps the old
         close: () => { this.db?.close(); this.db = null; },
         reopen: () => {
           trustNextOpening(); // the compacted copy is BaseCraft's own

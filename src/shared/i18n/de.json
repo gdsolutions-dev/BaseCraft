@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Spaltenverlauf",
+    "empty": "Keine Version aufgezeichnet."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Das ausgewählte Objekt im Rich Text Format exportieren", "sharepoint": "&SharePoint-Liste", "sharepointDesc": "Das ausgewählte Objekt als Liste nach SharePoint exportieren", "odbc": "&ODBC-Datenbank", "odbcDesc": "Das ausgewählte Objekt in eine ODBC-Datenbank wie SQL Server exportieren", "xml": "&XML-Datei", "xmlDesc": "Das ausgewählte Objekt in eine XML-Datei exportieren", "html": "&HTML-Dokument", "htmlDesc": "Das ausgewählte Objekt in ein HTML-Dokument exportieren", "dbf": "d&BASE-Datei", "dbfDesc": "Das ausgewählte Objekt in eine dBASE-Datei exportieren", "access": "&Access", "accessDesc": "Das ausgewählte Objekt in eine andere Access-Datenbank exportieren"},
     "layoutMenu": {"controlMargins": {"none": "Keine", "narrow": "Schmal", "medium": "Mittel", "wide": "Breit"}, "controlPadding": {"none": "Keine", "narrow": "Schmal", "medium": "Mittel", "wide": "Breit"}, "anchoring": {"topLeft": "Oben links", "stretchDown": "Nach unten strecken", "bottomLeft": "Unten links", "stretchTop": "Oben quer strecken", "stretchAll": "Nach unten und quer strecken", "stretchBottom": "Unten quer strecken", "topRight": "Oben rechts", "stretchDownRight": "Nach unten und rechts strecken", "bottomRight": "Unten rechts"}, "layoutGridlines": {"both": "Beides", "vertical": "Vertikal", "horizontal": "Horizontal", "top": "Oben", "bottom": "Unten", "outline": "Gliederung", "none": "Keine", "width": "Breite", "style": "Format", "color": "Farbe"}},
     "scrollLeft": "Menüband nach links scrollen",
     "scrollRight": "Menüband nach rechts scrollen",
@@ -1277,6 +1283,9 @@
     "allowZeroLength": "Leere Zeichenfolge",
     "textFormat": "Textformat",
     "textFormats": { "plain": "Nur Text", "rich": "Rich-Text" },
+    "appendOnly": "Nur anfügen",
+    "appendOnlyDropConfirm_one": "{{count}} Version aus dem Verlauf eines gelöschten oder im Typ geänderten Felds wird beim Speichern gelöscht. Fortfahren?",
+    "appendOnlyDropConfirm_other": "{{count}} Versionen aus dem Verlauf gelöschter oder im Typ geänderter Felder werden beim Speichern gelöscht. Fortfahren?",
     "showDatePicker": "Datumsauswahl anzeigen",
     "showDatePickerValues": { "forDates": "Für Datumsangaben", "never": "Nie" },
     "indexed": "Indiziert",
@@ -1365,6 +1374,8 @@
     "tooManyFields": "Eine Tabelle kann höchstens 1.999 Felder haben.",
     "tableDamaged": "ihre Definition kann nicht gelesen werden: Die Datei scheint beschädigt zu sein",
     "autoNumberNotPrimaryKey": "Ein AutoWert-Feld muss der einzige Primärschlüssel der Tabelle sein.",
+    "appendOnlyType": "„Nur anfügen“ ist nur für Felder vom Typ „Langer Text“ verfügbar",
+    "appendOnlyNeedsKey": "„Nur anfügen“ erfordert einen Primärschlüssel in der Tabelle",
     "shortTextSize": "Die Größe eines Felds vom Typ „Kurzer Text“ ist eine ganze Zahl von 1 bis 255.",
     "decimalPrecision": "Die Genauigkeit eines Decimal ist eine ganze Zahl von 1 bis 28, seine Skalierung eine ganze Zahl von 0 bis zur Genauigkeit.",
     "reservedFieldName": "Die Feldnamen rowid, oid und _rowid_ sind reserviert.",
@@ -1558,6 +1569,7 @@
       "cut": "Au&sschneiden",
       "copy": "&Kopieren",
       "paste": "Ein&fügen",
+      "showColumnHistory": "Spaltenverlauf an&zeigen",
       "insert": "E&infügen",
       "merge": "Ver&binden/Teilen",
       "delete": "&Löschen",
@@ -1760,6 +1772,7 @@
       "DStDevP": "Gibt die Standardabweichung (Grundgesamtheit) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
       "DVar": "Gibt die Varianz (Stichprobe) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
       "DVarP": "Gibt die Varianz (Grundgesamtheit) der Werte eines Felds einer Tabelle oder Abfrage für die Datensätze zurück, die das Kriterium erfüllen.",
+      "ColumnHistory": "Gibt die Versionen eines Felds „Nur anfügen“ für einen Datensatz (den, der die Bedingung erfüllt) zurück, die älteste zuerst, jeweils mit Datum.",
       "IsEmpty": "Gibt an, ob der Wert Empty ist (kein Wert angegeben).",
       "IsError": "Gibt an, ob der Wert ein Fehlerwert ist.",
       "IsMissing": "Gibt an, ob ein optionales Argument weggelassen wurde.",
@@ -2090,6 +2103,11 @@
         "Ausdruck",
         "Domäne",
         "Kriterien"
+      ],
+      "ColumnHistory": [
+        "Tabelle",
+        "Feld",
+        "Bedingung"
       ],
       "IsEmpty": [
         "wert"
@@ -4737,6 +4755,8 @@
         "codeFromPython": "„{{object}}“: Der Code ist in Python geschrieben und steht als VBA-Kommentar in der Datei; er muss in VBA neu geschrieben werden.",
         "layoutNotCarried_one": "„{{object}}“: {{n}} Steuerelement-Layout wurde nicht übernommen; das Steuerelement behält seine Position.",
         "layoutNotCarried_other": "„{{object}}“: {{n}} Steuerelement-Layouts wurden nicht übernommen; die Steuerelemente behalten ihre Positionen.",
+        "historyDatesNotCarried_one": "„{{object}}“: {{n}} Feld „Nur anfügen“ behält seinen aktuellen Wert als einzige Version, datiert auf den Export; die früheren Versionen und ihre Datumsangaben wurden nicht übernommen.",
+        "historyDatesNotCarried_other": "„{{object}}“: {{n}} Felder „Nur anfügen“ behalten ihren aktuellen Wert als einzige Version, datiert auf den Export; die früheren Versionen und ihre Datumsangaben wurden nicht übernommen.",
         "macroActionNotCarried": "Makro „{{object}}“: Die Aktion {{part}} hat in Access keine Entsprechung; sie bleibt als Kommentar erhalten.",
         "eventNotCarried": "„{{object}}“, {{part}}: Das Ereignis wurde nicht übernommen ({{reason}}).",
         "controlNotCarried": "„{{object}}“: „{{part}}“ wurde nicht übernommen ({{reason}}).",

@@ -26,6 +26,18 @@ describe('evalControlSource', () => {
     ['=[Total] * 2', {}, { Total: num(4) }, '8'],
     ['=IIf([Actif], "oui", "non")', { Actif: bool(true) }, {}, 'oui'],
   ])('%s', async (src, f, c, text) => expect(await evalControlSource(calcCtl(src), env(f, c))).toMatchObject({ ok: true, text }));
+  it('a bare [RecordSource] is the form record source; a field or control of that name wins', async () => {
+    expect(await evalControlSource(calcCtl('=[RecordSource]'), { ...env(), recordSource: 'Opportunités' })).toMatchObject({ ok: true, text: 'Opportunités' });
+    expect(await evalControlSource(calcCtl('=[RecordSource]'), { ...env({ RecordSource: str('f') }), recordSource: 'Opportunités' })).toMatchObject({ text: 'f' });
+    expect(await evalControlSource(calcCtl('=[RecordSource]'), env())).toMatchObject({ ok: false, code: 'name' });
+    expect(await evalControlSource(calcCtl('=[RecordSource]'), { ...env({}, { RecordSource: str('c') }), recordSource: 'Opportunités' })).toMatchObject({ text: 'c' });   // a control of that name wins over the property
+  });
+  it('a conditional format of a form control reads [RecordSource] the same way', async () => {
+    const t: ControlDef = { ...calcCtl('=[N]', { FormatConditions: JSON.stringify([{ op: 'expression', a: '[RecordSource] = "Orders"', back: '#ff0000' }]) }), name: 'T' };
+    const base = { locale: 'fr-FR', lang: 'fr' as const, now: () => new Date(2026, 9, 21, 14, 5), recordSource: 'Orders' };
+    const r = await buildCalcEnv([t], infoWith(sf('N', 'number')), { N: 1 }, {}, base);
+    expect(r.results['cf:T']?.text).toContain('#ff0000');
+  });
   it('control wins over field', async () => expect(await evalControlSource(calcCtl('=[X]'), env({ X: num(1) }, { X: num(2) }))).toMatchObject({ text: '2' }));
   it('control wins over field whatever the case', async () =>
     expect(await evalControlSource(calcCtl('=[x]'), env({ x: num(1) }, { X: num(2) }))).toMatchObject({ text: '2' }));

@@ -152,7 +152,7 @@ try {
   New-Item -ItemType Directory (Join-Path $Out 'queries'), (Join-Path $Out 'forms'), (Join-Path $Out 'reports'), (Join-Path $Out 'macros'), (Join-Path $Out 'modules') -Force | Out-Null
 
   # structure.json
-  $fieldProps = 'Caption','Description','Format','InputMask','ShowDatePicker','DecimalPlaces','TextFormat','DisplayControl','RowSourceType','RowSource','BoundColumn','ColumnCount','ColumnHeads','ColumnWidths','ListRows','ListWidth','LimitToList','AllowValueListEdits'
+  $fieldProps = 'Caption','Description','Format','InputMask','ShowDatePicker','DecimalPlaces','TextFormat','AppendOnly','DisplayControl','RowSourceType','RowSource','BoundColumn','ColumnCount','ColumnHeads','ColumnWidths','ListRows','ListWidth','LimitToList','AllowValueListEdits'
   $tables = New-Object Collections.Generic.List[object]
   foreach ($td in $dao.TableDefs) {
     $n = $td.Name

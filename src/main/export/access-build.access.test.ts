@@ -13,11 +13,16 @@ import { localeInfo } from '../../shared/locale-format';
 import { f, t } from '../../shared/test-fixtures';
 
 const installed = process.platform === 'win32' && spawnSync('reg', ['query', 'HKCR\\Access.Application'], { stdio: 'ignore' }).status === 0 && process.env.BASECRAFT_ACCESS_TESTS === '1';
+// The header Access writes before a version, compared by char codes: `[Version`, U+00A0, `: ` (fr), then the date.
+const HEADER_TEXT = '[Version\u00a0: ';
+const codes = (s: string): string => [...s].map((c) => c.charCodeAt(0)).join(',');   // joined: a failure prints every code
+const HEADER_FR = codes(HEADER_TEXT);
+const header = (s: string): string => codes(s.slice(0, HEADER_TEXT.length));
 const ROOT = join(__dirname, '../../..');
 const announced = new Set<number>();
 afterAll(() => { for (const p of announced) try { process.kill(p); } catch { /* already gone */ } });
 
-interface Verified { tables: { name: string; rows: number | null; connect: string; fields: Record<string, unknown>[]; indexes: { name: string; primary: boolean; unique: boolean; fields: string[] }[]; validationRule: string }[]; queries: { name: string; type: number; ok: boolean; fields: number; error: string; sql: string; connect: string }[]; relations: { name: string; table: string; foreignTable: string; attributes: number; fields: string[] }[]; properties: Record<string, string>; calc: number[]; attachment: string[] }
+interface Verified { history?: string[]; tables: { name: string; rows: number | null; connect: string; fields: Record<string, unknown>[]; indexes: { name: string; primary: boolean; unique: boolean; fields: string[] }[]; validationRule: string }[]; queries: { name: string; type: number; ok: boolean; fields: number; error: string; sql: string; connect: string }[]; relations: { name: string; table: string; foreignTable: string; attributes: number; fields: string[] }[]; properties: Record<string, string>; calc: number[]; attachment: string[] }
 /** The .accdb opened in a hidden Access. */
 const verify = (file: string): Promise<Verified> => new Promise((done, fail) => {
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'tests/helpers/verify-accdb.ps1'), '-Path', file], { windowsHide: true });
@@ -158,6 +163,30 @@ describe.skipIf(!installed)('a table related to itself (BASECRAFT_ACCESS_TESTS=1
       if (r.ok) expect(r.report.lines).toContainEqual(expect.objectContaining({ code: 'relationExported', object: 'StaffStaff' }));
       const v = await verify(target);
       expect(v.relations).toContainEqual(expect.objectContaining({ name: 'StaffStaff', table: 'Staff', foreignTable: 'Staff', fields: ['Id>Boss'] }));
+    } finally { fx.close(); }
+  }, 400_000);
+});
+
+describe.skipIf(!installed)('an Append Only field (BASECRAFT_ACCESS_TESTS=1)', () => {
+  it('goes out with AppendOnly on and the current value as one version per row', async () => {
+    const fx = makeFixture();
+    try {
+      createTable(fx.db, t('Journal', [f('Id', 'autoNumber'), f('Note', 'longText', { appendOnly: true })]));
+      fx.db.exec(`INSERT INTO "Journal" ("Note") VALUES ('first'), (''), (NULL)`);
+      fx.db.exec(`CREATE TABLE IF NOT EXISTS bc_history (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, fld TEXT NOT NULL, k TEXT NOT NULL, at TEXT NOT NULL, v TEXT NOT NULL)`);
+      fx.db.exec(`INSERT INTO bc_history (tbl, fld, k, at, v) VALUES ('Journal','Note','[1]','2020-01-01 00:00:00','first')`);
+      const target = join(fx.dir, 'journal.accdb');
+      const r = await exportToAccdb({ db: fx.db, source: 'f', target, script: join(ROOT, 'resources/access-build.ps1'), timeoutMs: 200_000 });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.report.lines).toContainEqual({ code: 'historyDatesNotCarried', object: 'Journal', n: 1 });
+      if (r.ok) expect(r.report.lines).toContainEqual({ code: 'valuesLost', object: 'Journal', part: 'Note', reason: 'emptyString' });   // an empty string would be saved as a version of its stand-in
+      const v = await verify(target);
+      expect(v.tables.find((x) => x.name === 'Journal')!.fields.find((x) => x.name === 'Note')).toMatchObject({ AppendOnly: 'True' });
+      expect(header(v.history![0]!)).toEqual(HEADER_FR);
+      expect(v.history![0]).toMatch(/\] first$/);
+      expect(header(v.history![1]!)).toEqual(HEADER_FR);   // the load gives every row one version, an empty one too
+      expect(header(v.history![2]!)).toEqual(HEADER_FR);
+      expect(v.history!.slice(1).every((x) => x.endsWith('] '))).toBe(true);
     } finally { fx.close(); }
   }, 400_000);
 });

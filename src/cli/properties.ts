@@ -24,6 +24,7 @@ export const FIELD_PROP_DOC: Record<KnownKeys<FieldProps>, ValueDoc> = {
   required: { kind: 'boolean', doc: 'A value is required (default false).' },
   allowZeroLength: { kind: 'boolean', doc: 'Text: an empty text is allowed (default true for Short Text). The command line, Python and update queries store a text exactly as given: its spaces are kept, and "" (an empty string) is the empty text, refused when this is false. Typing in a datasheet or a form keeps the spaces before a text and cuts those after it; a cleared cell is Null, and "" typed is the empty text.' },
   textFormat: { kind: 'enum', values: ['plain', 'rich'], doc: 'Long Text: plain text or rich text.' },
+  appendOnly: { kind: 'boolean', doc: "Long Text: every change adds a dated version to the field's history" },
   indexed: { kind: 'enum', values: ['no', 'yesDuplicates', 'yesNoDuplicates'], doc: 'The Indexed property: no index, an index that allows duplicates, an index that refuses them (unique).' },
   primaryKey: { kind: 'boolean', doc: 'The field is (part of) the primary key; an AutoNumber is one.' },
   defaultValue: { kind: 'string', doc: 'The default value, as a canonical expression (a text between double quotes, a number, a function call).' },

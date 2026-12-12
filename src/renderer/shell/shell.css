@@ -188,6 +188,11 @@ button:disabled { opacity: .45; }
 .ctxmenu { position: fixed; z-index: 40; min-width: 180px; max-height: calc(100vh - 8px); overflow-y: auto; padding: 4px; box-shadow: var(--shadow-pop); }
 .ctxmenu button { display: flex; align-items: center; width: 100%; height: 28px; padding: 0 var(--bc-space-2); border-radius: 4px; text-align: left; }
 .ctxmenu button:hover:not(:disabled), .ctxmenu button:focus-visible { background: var(--hover); outline: none; }
+/* External Data › More (Access): an icon, the name in bold, what it does below it */
+.ctxmenu button.xmore-item { height: auto; width: 340px; align-items: flex-start; gap: var(--bc-space-3); padding: 8px var(--bc-space-2); white-space: normal; }
+.xmore-ic { flex: none; width: 28px; height: 28px; margin-top: 2px; stroke-width: 1.5; }
+.xmore-item b { display: block; font-weight: 600; }
+.xmore-desc { display: block; margin-top: 2px; color: var(--bc-text-muted); }
 .ctxmenu-sep { height: 1px; margin: 4px 2px; background: var(--bc-border); }
 .ctxmenu-heading { padding: 4px var(--bc-space-2); font-weight: 600; color: var(--bc-text-muted); }
 .ctxmenu button { gap: var(--bc-space-2); }

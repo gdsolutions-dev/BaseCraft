@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Kolomgeschiedenis",
+    "empty": "Geen versie vastgelegd."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Het geselecteerde object exporteren naar RTF-indeling", "sharepoint": "&SharePoint-lijst", "sharepointDesc": "Het geselecteerde object als lijst naar SharePoint exporteren", "odbc": "&ODBC-database", "odbcDesc": "Het geselecteerde object exporteren naar een ODBC-database, zoals SQL Server", "xml": "&XML-bestand", "xmlDesc": "Het geselecteerde object exporteren naar een XML-bestand", "html": "&HTML-document", "htmlDesc": "Het geselecteerde object exporteren naar een HTML-document", "dbf": "d&BASE-bestand", "dbfDesc": "Het geselecteerde object exporteren naar een dBASE-bestand", "access": "&Access", "accessDesc": "Het geselecteerde object exporteren naar een andere Access-database"},
     "layoutMenu": {"controlMargins": {"none": "Geen", "narrow": "Smal", "medium": "Gemiddeld", "wide": "Breed"}, "controlPadding": {"none": "Geen", "narrow": "Smal", "medium": "Gemiddeld", "wide": "Breed"}, "anchoring": {"topLeft": "Linksboven", "stretchDown": "Omlaag uitrekken", "bottomLeft": "Linksonder", "stretchTop": "Boven over de breedte uitrekken", "stretchAll": "Omlaag en over de breedte uitrekken", "stretchBottom": "Onder over de breedte uitrekken", "topRight": "Rechtsboven", "stretchDownRight": "Omlaag en naar rechts uitrekken", "bottomRight": "Rechtsonder"}, "layoutGridlines": {"both": "Beide", "vertical": "Verticaal", "horizontal": "Horizontaal", "top": "Boven", "bottom": "Onder", "outline": "Overzicht", "none": "Geen", "width": "Breedte", "style": "Stijl", "color": "Kleur"}},
     "scrollLeft": "Het lint naar links schuiven",
     "scrollRight": "Het lint naar rechts schuiven",
@@ -1277,6 +1283,9 @@
     "allowZeroLength": "Lege tekenreeks toegestaan",
     "textFormat": "Tekstindeling",
     "textFormats": { "plain": "Tekst zonder opmaak", "rich": "Opgemaakte tekst" },
+    "appendOnly": "Alleen toevoegen",
+    "appendOnlyDropConfirm_one": "{{count}} versie van de geschiedenis van een verwijderd of van type gewijzigd veld wordt bij het opslaan verwijderd. Doorgaan?",
+    "appendOnlyDropConfirm_other": "{{count}} versies van de geschiedenis van verwijderde of van type gewijzigde velden worden bij het opslaan verwijderd. Doorgaan?",
     "showDatePicker": "Datumkiezer weergeven",
     "showDatePickerValues": { "forDates": "Voor datums", "never": "Nooit" },
     "indexed": "Geïndexeerd",
@@ -1365,6 +1374,8 @@
     "tooManyFields": "Een tabel kan maximaal 1.999 velden hebben.",
     "tableDamaged": "de definitie kan niet worden gelezen: het bestand lijkt beschadigd",
     "autoNumberNotPrimaryKey": "Een AutoNummering-veld moet de enige primaire sleutel van de tabel zijn.",
+    "appendOnlyType": "Alleen toevoegen is alleen beschikbaar voor velden van het type Lange tekst",
+    "appendOnlyNeedsKey": "Alleen toevoegen vereist een primaire sleutel in de tabel",
     "shortTextSize": "De grootte van een veld Korte tekst is een geheel getal van 1 tot 255.",
     "decimalPrecision": "De precisie van een decimaal getal is een geheel getal van 1 tot 28 en de schaal een geheel getal van 0 tot de precisie.",
     "reservedFieldName": "De veldnamen rowid, oid en _rowid_ zijn gereserveerd.",
@@ -1558,6 +1569,7 @@
       "cut": "K&nippen",
       "copy": "&Kopiëren",
       "paste": "&Plakken",
+      "showColumnHistory": "Kolomgeschiedenis &weergeven",
       "insert": "&Invoegen",
       "merge": "Sa&menvoegen/Splitsen",
       "delete": "Ver&wijderen",
@@ -1760,6 +1772,7 @@
       "DStDevP": "Geeft de standaarddeviatie (populatie) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
       "DVar": "Geeft de variantie (steekproef) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
       "DVarP": "Geeft de variantie (populatie) van de waarden van een veld in een tabel of query voor de records die aan het criterium voldoen.",
+      "ColumnHistory": "Geeft de versies van een veld Alleen toevoegen voor één record (dat aan de voorwaarde voldoet), oudste eerst, elk met zijn datum.",
       "IsEmpty": "Geeft aan of de waarde Empty is (geen waarde opgegeven).",
       "IsError": "Geeft aan of de waarde een foutwaarde is.",
       "IsMissing": "Geeft aan of een optioneel argument is weggelaten.",
@@ -2090,6 +2103,11 @@
         "expressie",
         "domein",
         "criteria"
+      ],
+      "ColumnHistory": [
+        "tabel",
+        "veld",
+        "voorwaarde"
       ],
       "IsEmpty": [
         "waarde"
@@ -4737,6 +4755,8 @@
         "codeFromPython": "“{{object}}”: de code is in Python geschreven en staat als VBA-opmerking in het bestand, om in VBA te herschrijven.",
         "layoutNotCarried_one": "“{{object}}”: {{n}} besturingselementlay-out is niet overgenomen; de besturingselementen behouden hun positie.",
         "layoutNotCarried_other": "“{{object}}”: {{n}} besturingselementlay-outs zijn niet overgenomen; de besturingselementen behouden hun positie.",
+        "historyDatesNotCarried_one": "“{{object}}”: {{n}} veld “Alleen toevoegen” behoudt zijn huidige waarde als enige versie, gedateerd op de export; de eerdere versies en hun data zijn niet overgenomen.",
+        "historyDatesNotCarried_other": "“{{object}}”: {{n}} velden “Alleen toevoegen” behouden hun huidige waarde als enige versie, gedateerd op de export; de eerdere versies en hun data zijn niet overgenomen.",
         "macroActionNotCarried": "Macro “{{object}}”: de actie {{part}} heeft geen equivalent in Access; ze blijft als opmerking bewaard.",
         "eventNotCarried": "“{{object}}”, {{part}}: de gebeurtenis is niet overgenomen ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” is niet overgenomen ({{reason}}).",

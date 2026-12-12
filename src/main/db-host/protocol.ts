@@ -34,7 +34,7 @@ export interface HostOpen { path: string; create: boolean; /** The new base's so
 export const HOST_METHODS: ReadonlySet<string> = new Set<keyof Session>([
   'listTables', 'tableDesign', 'saveTable', 'renameTable', 'dropTable', 'testRules', 'dataMacros', 'saveDataMacros', 'runDataMacro', 'copyTable', 'appendTable',
   'count', 'page', 'insert', 'insertMany', 'update', 'updateMany', 'delete', 'scriptTransaction', 'lookup',
-  'attachmentList', 'attachmentAdd', 'attachmentRemove', 'attachmentGet', 'attachmentPreview', 'attachmentFaces',
+  'historyList', 'historyCounts', 'attachmentList', 'attachmentAdd', 'attachmentRemove', 'attachmentGet', 'attachmentPreview', 'attachmentFaces',
   'listRelations', 'saveRelation', 'deleteRelation', 'relationsLayout', 'saveRelationsLayout', 'saveColumnWidths', 'saveSheetLayout', 'cascadeChildren',
   'importPreview', 'importRun', 'importExcelPreview', 'importExcelRun', 'importSpecs', 'saveImportSpec', 'deleteImportSpec',
   'objectsListing', 'objectsNeeds', 'objectsNeedsTo', 'objectsCopyFrom', 'objectsCopyTo',
@@ -62,7 +62,7 @@ export const PARALLEL_METHODS: ReadonlySet<string> = new Set(['exportText', 'exp
 
 /** R16: the HOST_METHODS that only read (retried once on a transient SQLITE_CORRUPT). */
 export const READ_METHODS: ReadonlySet<string> = new Set<keyof Session>([
-  'listTables', 'tableDesign', 'dataMacros', 'count', 'page', 'lookup', 'attachmentList', 'attachmentGet', 'attachmentPreview', 'attachmentFaces', 'cascadeChildren', 'listRelations', 'relationsLayout',
+  'listTables', 'tableDesign', 'dataMacros', 'count', 'page', 'lookup', 'historyList', 'historyCounts', 'attachmentList', 'attachmentGet', 'attachmentPreview', 'attachmentFaces', 'cascadeChildren', 'listRelations', 'relationsLayout',
   'describeSource', 'pageSource', 'chartData', 'domain', 'autoLookup', 'actionCount', 'listObjects', 'getObject', 'importSpecs', 'savedExports', 'savedImports', 'startup', 'webApp', 'sortOrder', 'baseTheme', 'listResources', 'getResources', 'autoCorrectDependents',
   'activeContent', 'dbUuid', 'dataStamp', 'dataSequence',
 ]);

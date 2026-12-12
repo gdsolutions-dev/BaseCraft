@@ -17,7 +17,7 @@ import { toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { foldName, sameName, type FieldDef } from '../../shared/field-types';
 import { localeInfo } from '../../shared/locale-format';
 import { passThroughOf } from '../../shared/query/definition';
-import type { RecordSourceRef, SourceField, SourceInfo } from '../../shared/record-source';
+import { keylessRow, type RecordSourceRef, type SourceField, type SourceInfo } from '../../shared/record-source';
 import { api } from '../bridge';
 import { promptParameters } from '../query/prompt-parameters';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
@@ -35,6 +35,7 @@ import { activeFilter, filterValues, NO_FILTER, selectionCriteria, lookupTextCri
 import { FilterMenu, type BuiltList, type FilterMenuState } from '../datasheet/FilterMenu';
 import { askTyped, CellMenu, shortcutMenusOn, type CellMenuState } from '../datasheet/CellMenu';
 import { cellKind, cellMenuGroups } from '../datasheet/cell-menu';
+import { isAppendOnly, noColumnHistory, showColumnHistory } from '../datasheet/ColumnHistoryModal';
 import { fieldMenu } from '../datasheet/filter-menu-data';
 import { FindDialog, type FindTab } from '../datasheet/FindDialog';
 import { matchText, replaceText } from '../datasheet/find-commands';
@@ -386,7 +387,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     if (k === undefined) return fail('unknownField');
     return subForms.current.get(k)!.value(p[1]!);
   };
-  const base = useMemo(() => ({ locale: region, lang, ...(year4 ? { fourDigitYear: true } : {}), now: () => new Date(), member: (p: string[]) => (p.length === 2 && !memberRoot(p[0]!) ? subformValue(p) : memberValue(p)), callUser: callUserFunction }), [region, lang, year4]);   // [Forms]!, [TempVars]! (R11)
+  const base = useMemo(() => ({ locale: region, lang, ...(year4 ? { fourDigitYear: true } : {}), now: () => new Date(), member: (p: string[]) => (p.length === 2 && !memberRoot(p[0]!) ? subformValue(p) : memberValue(p)), callUser: callUserFunction, ...(doc.recordSource ? { recordSource: doc.recordSource.kind === 'sql' ? doc.recordSource.sql : doc.recordSource.name } : {}) }), [region, lang, year4, doc.recordSource]);   // [Forms]!, [TempVars]! (R11)
   // the design as shown: with its runtime properties (SetProperty, R9), for the views and the tab order
   useEffect(() => { hub.didShow(); }, [hub]);   // its form actions are set (hub.form): On Load may run
   const overrides = useSyncExternalStore(useCallback((cb) => hub.subscribe(cb), [hub]), () => hub.overrides);
@@ -1287,6 +1288,11 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     const en = controlEnabled(hit.c, s, hit.f);
     const editable = mayEditLink({ ro, ...en });
     const apply = (criteria: string) => void setCriteria(field.name, criteria);
+    // Show column history: a table's field, or a query column that is a field of its key table (as FormDatasheet's attachments)
+    const hSrc = records.source, hQuery = s.info?.updatable !== false && hit.f.origin && s.info?.keyTable !== undefined && sameName(hit.f.origin.table, s.info.keyTable) ? hit.f.origin : undefined;
+    const hOrigin = hSrc?.kind === 'table' ? { table: hSrc.name, field: field.name } : hQuery;
+    const hRowid = s.rowid;
+    const hist = hOrigin && typeof hRowid === 'number' && !keylessRow(hRowid) && !s.isNew && (hSrc?.kind === 'table' ? !!field.props.appendOnly : await isAppendOnly(hOrigin));
     setCellMenu({ ...at, groups: cellMenuGroups(t, {
       field, value, shown, canPaste, canEdit: editable, form: view !== 'datasheet',
       ...(field.props.type === 'hyperlink' ? { link: {
@@ -1295,7 +1301,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         open: () => void openLinkValue(modal, linked ?? ''),
         copy: () => void api.app.writeClipboard(parseLink(linked ?? '').address),
         remove: () => { if (editable) records.edit(field.name, ''); },
-      } } : {}), selection, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)), lang: i18.language,
+      } } : {}), selection, noColumnHistory: noColumnHistory(), ...(hSrc?.kind === 'table' ? {} : { appendOnly: !!hist }), showColumnHistory: hist ? () => void showColumnHistory(modal, { table: hOrigin.table, field: hOrigin.field, rowid: hRowid as number, locale: ctx.region.locale }).catch((e) => void showError(e)) : undefined, textual: !!lookup, filtered: filterRef.current.items.some((x) => sameName(x.field, field.name)), lang: i18.language,
       run: {
         period: (p) => apply(periodCriteria(p, weekStartOf(ctx.region.locale))), part: (x) => apply(partCriteria(x, field.name)),
         clip: (cmd) => { focusCtl(name); void api.app.edit(cmd); },

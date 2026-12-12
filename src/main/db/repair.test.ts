@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { buildCorpus } from './repair-corpus';
 import { plainCreateTable, repairBase } from './repair';
 import { openBaseFile } from './file-format';
+import { ensure } from './history';
 import type { RepairReport } from '../../shared/repair';
 
 let dir: string, good: string;
@@ -77,6 +78,19 @@ function check(orig: Map<string, Map<number, string>>, target: string, rep: Repa
 }
 
 describe('Repair', () => {
+  it('keeps bc_history, its rows and its order', async () => {
+    const f = path.join(dir, 'hist.basecraft');
+    fs.copyFileSync(good, f);
+    const raw = new DatabaseSync(f);
+    ensure(raw);
+    for (const v of ['a', 'b', 'c']) raw.prepare(`INSERT INTO bc_history (tbl, fld, k, at, v) VALUES ('Table01', 'Note', '[1]', '2026-12-12 10:00:00', ?)`).run(v);
+    raw.close();
+    const r = await run(f);
+    expect(r.report.tables.map((t) => t.name)).not.toContain('bc_history');   // a bc_ table, not a user table of the report
+    const out = new DatabaseSync(r.target, { readOnly: true });
+    try { expect(out.prepare('SELECT id, v FROM bc_history ORDER BY id').all()).toEqual([{ id: 1, v: 'a' }, { id: 2, v: 'b' }, { id: 3, v: 'c' }]); } finally { out.close(); }
+  });
+
   it('a base that is not damaged comes out with the same content, complete', async () => {
     const t = path.join(dir, 'same.basecraft');
     const r = await repairBase(good, { target: t });

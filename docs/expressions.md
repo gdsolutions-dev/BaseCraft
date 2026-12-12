@@ -178,6 +178,7 @@ A text given to a number format is formatted when it reads as a number or a date
 | `DStDevP` | `DStDevP` | 2 to 3 |
 | `DVar` | `DVar` | 2 to 3 |
 | `DVarP` | `DVarP` | 2 to 3 |
+| `ColumnHistory` | `ColumnHistory` | 3 |
 
 The French Access of this PC has French names for the first eight only (checked with `Application.BuildCriteria`); the other four keep their English name.
 
@@ -189,6 +190,7 @@ They work as in Access, everywhere an expression runs: a calculated column, crit
 - **Linked tables.** A table linked from a file (text, Excel, Access) or from a server (PostgreSQL, SQL Server, ODBC) is read as a query reads it; from inside a query a server's table is refused with a clear message, a form or a report reads it.
 - **Where Access refuses them.** A table's validation rule, default value and calculated field refuse them (*Undefined function 'DCount' in validation expression or default value*).
 - **On the web.** The domain must be a table or a saved query the account may read, otherwise the answer is the one of a name that does not exist; a browser's text may name no subquery nor another domain function. A published query runs with its designer's rights as any query.
+- **`ColumnHistory(table, field, condition)`.** It reads the versions of one Append Only Long Text field of one row: the condition must find exactly one row, and the field must be an Append Only one of a local table (a table name only, no brackets, case ignored). No row matches: `""`. Several rows, a Null or empty condition, a field that is not Append Only (also one turned off), an unknown table or field: an error. The answer is one text, a line per version, oldest first, each as `[Version: date ] text` (the date in the General Date format of the region; French Access writes `[Version : date ] text`).
 - **Known differences.** Listed with their reason in `src/main/query/domain-access-gaps.json` (`Yes`/`No`, `Eval`, a date written with a month's name and Access's own system tables are refused with `#Error`; two answers differ only by their type).
 
 ### Totals (queries with grouping, report groups)

@@ -4,13 +4,17 @@ import { ExprRuntimeError, type ExprRuntimeErrorCode } from '../../shared/expr/a
 import { setDomainRunner } from '../../shared/expr/domain';
 import { api } from '../bridge';
 import { keptDomain } from './domain-cache';
+import { i18n } from '../i18n';
 
 const CODES = /\b(typeMismatch|divByZero|overflow|unknownField|badArgument)\b/;
-setDomainRunner((req) => keptDomain(JSON.stringify(req), async () => {
+setDomainRunner((req) => {
+  const full = { ...req, lang: i18n.language };   // lang is part of the cache key: a language switch never returns an old label
+  return keptDomain(JSON.stringify(full), async () => {
   try {
-    return await api.domain.run(req);
+    return await api.domain.run(full);
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     throw new ExprRuntimeError((CODES.exec(m)?.[1] as ExprRuntimeErrorCode | undefined) ?? 'badArgument', m);
   }
-}));
+  });
+});

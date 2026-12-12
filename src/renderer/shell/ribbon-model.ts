@@ -648,7 +648,7 @@ const exportText: RibbonCommand = { id: 'exportText', icon: FileText, labelKey: 
 // A5 Task 9: the report preview registers it; nothing is written into the base, so a read-only base keeps it.
 const exportPdf: RibbonCommand = { id: 'exportPdf', icon: FileType, labelKey: 'ribbon.cmd.exportPdf', size: 'lg', enabled: (c) => c.hasBase && !c.systemTable };
 // F5: a choice of formats (HTML document); the datasheet, the report's Print Preview or the Navigation Pane's selection registers the handler
-const exportMore: RibbonCommand = { id: 'exportMore', icon: Ellipsis, labelKey: 'ribbon.cmd.exportMore', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable };
+const exportMore: RibbonCommand = { id: 'exportMore', icon: Ellipsis, labelKey: 'ribbon.cmd.exportMore', size: 'sm', popup: true, enabled: (c) => c.hasBase && !c.systemTable };
 // F1: Access's data XML; F4: the saved exports of the base (no write needed to list or run them)
 const exportXml: RibbonCommand = { id: 'exportXml', icon: FileCode, labelKey: 'ribbon.cmd.exportXml', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable };
 const relationshipsGroup = group('relationships', relationships, objectDependencies);
@@ -835,7 +835,7 @@ export const RIBBON: RibbonTab[] = [
         { id: 'exportAccess', icon: Database, labelKey: 'ribbon.cmd.exportAccess', size: 'sm', enabled: (c) => c.hasBase },   // the whole base, as File > Save As > Access Database
         // Word's mail merge is for tables and queries (a form or a report has no data file of its own to merge)
         { id: 'exportMerge', icon: Mails, labelKey: 'ribbon.cmd.exportMerge', size: 'sm', enabled: (c) => c.hasBase && !c.systemTable && c.kind !== 'form' && c.kind !== 'report' },
-        exportXml, exportMore),
+        { ...exportXml, visible: () => false }, exportMore),   // XML File is in More, as in Access (the command stays: Quick Access Toolbar, handlers)
     ],
   },
   {

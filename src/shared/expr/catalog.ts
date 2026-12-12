@@ -9,7 +9,7 @@ export interface FnInfo { name: string; fr: string; min: number; max: number; ca
 const RET = new Map(Object.entries({
   shortText: 'Left Right Mid Trim LTrim RTrim UCase LCase Replace Space String Format CStr Str Chr ChrW StrReverse StrConv Hex Oct '
     + 'Partition FormatNumber FormatCurrency FormatPercent FormatDateTime MonthName WeekdayName TypeName '
-    + 'DLookup DMin DMax DFirst DLast', // a lookup is any value: shown as text (its column's type is not known here)
+    + 'DLookup DMin DMax DFirst DLast ColumnHistory', // a lookup is any value: shown as text (its column's type is not known here)
   number: 'RGB QBColor Len InStr StrComp Round Int Fix Abs Sgn Sqr Val CInt CLng CDbl Year Month Day Hour Minute Second Weekday DateDiff '
     + 'DatePart Count StDev StDevP Var VarP Asc AscB AscW InStrRev LenB Exp Log Sin Cos Tan Atn Rnd Timer CSng CByte VarType '
     + 'Pmt IPmt PPmt NPer Rate FV PV SLN SYD DDB DCount DSum DAvg DStDev DStDevP DVar DVarP',
@@ -68,6 +68,7 @@ export const FUNCTIONS: FnInfo[] = [
   f('domain', 'DFirst', 'PremDom', 2, 3), f('domain', 'DLast', 'DernDom', 2, 3),
   f('domain', 'DStDev', 'DStDev', 2, 3), f('domain', 'DStDevP', 'DStDevP', 2, 3), // measured in the French Access of this PC (BuildCriteria): RechDom, CpteDom, SomDom, MoyDom, MinDom, MaxDom, PremDom, DernDom exist, these four have no French name
   f('domain', 'DVar', 'DVar', 2, 3), f('domain', 'DVarP', 'DVarP', 2, 3),
+  f('domain', 'ColumnHistory', 'ColumnHistory', 3, 3),   // the versions of an Append Only field, as text (history-answer.ts); no French name (measured)
 ];
 
 /** French names written before they were checked against Access (BuildCriteria in a French Access gives these back unchanged, so Access does not know them): still read when typed, no longer shown. */

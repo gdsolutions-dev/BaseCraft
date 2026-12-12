@@ -19,7 +19,7 @@ export interface PlanField {
   name: string; type: AccType;
   size?: number; precision?: number; scale?: number;
   /** Hyperlink: a memo with the hyperlink attribute. Rich: a memo whose TextFormat is rich text. */
-  hyperlink?: true; richText?: true;
+  hyperlink?: true; richText?: true; /** Long Text: Access's Append Only (the current value goes out as the field's one version) */ appendOnly?: true;
   required: boolean; allowZeroLength: boolean;
   defaultValue?: string; validationRule?: string; validationText?: string;
   caption?: string; description?: string; format?: string; inputMask?: string;
@@ -127,6 +127,7 @@ export type ExportReportCode =
   | 'designPropertyNotCarried' // ignored   object, part: property, reason: 'tabOrder' | 'notHere' | 'unmapped'
   | 'embeddedActionNotCarried' // approximated object, part: action, event: Control.Event
   | 'multiValuesNotCarried' // approximated object: form or report, part: control, reason: the table of its values (the control is exported as an unbound combo box)
+  | 'historyDatesNotCarried' // approximated object: table, n: its Append Only fields (the history goes out as the current value, one version dated at the export)
   | 'eventMacroMissing'    // approximated object, part: control.event: the macro it names was not exported
   | 'expressionRisky'      // approximated object, part: the functions (Shell, CreateObject...) its expressions call
   | 'codeNotLoaded';       // ignored      object, reason: 'trust' | 'refused' (the VBA code was not put in the file)  // ignored      modules (P3)
@@ -139,7 +140,7 @@ export const EXPORT_LEVEL: Readonly<Record<ExportReportCode, ExportReportLevel>>
   queryNotExported: 'ignored', linkNotExported: 'ignored', startupNotCarried: 'ignored',
   formExported: 'carried', reportExported: 'carried', macroExported: 'carried', dataMacrosExported: 'carried', dataMacrosNotExported: 'ignored', moduleExported: 'carried',
   codeFromPython: 'approximated', layoutNotCarried: 'approximated', macroActionNotCarried: 'approximated',
-  eventNotCarried: 'ignored', controlNotCarried: 'ignored', conditionsNotCarried: 'ignored', formNotExported: 'ignored', reportNotExported: 'ignored', macroNotExported: 'ignored', moduleNotExported: 'ignored', codeNotLoaded: 'ignored', designPropertyNotCarried: 'ignored', embeddedActionNotCarried: 'approximated', eventMacroMissing: 'approximated', multiValuesNotCarried: 'approximated', expressionRisky: 'approximated',
+  eventNotCarried: 'ignored', controlNotCarried: 'ignored', conditionsNotCarried: 'ignored', formNotExported: 'ignored', reportNotExported: 'ignored', macroNotExported: 'ignored', moduleNotExported: 'ignored', codeNotLoaded: 'ignored', designPropertyNotCarried: 'ignored', embeddedActionNotCarried: 'approximated', eventMacroMissing: 'approximated', historyDatesNotCarried: 'approximated', multiValuesNotCarried: 'approximated', expressionRisky: 'approximated',
 };
 export interface ExportReportLine { code: ExportReportCode; object?: string; part?: string; n?: number; reason?: string; /** the event of an embedded macro: `Control.OnClick` */ event?: string }
 export interface AccessExportReport { source: string; target: string; lines: ExportReportLine[] }

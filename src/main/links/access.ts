@@ -221,6 +221,7 @@ export function accessDesign(t: Table, jet3 = false, o?: { files: true }): { des
       multi.push({ name: c.name, type: m.valueType, size: m.valueSize ?? 0, ...(m.precision !== undefined ? { precision: m.precision } : {}), ...(m.scale !== undefined ? { scale: m.scale } : {}), after: fields.at(-1)?.name ?? null });
       continue;
     }
+    if (c.type === 'complex' && special.complex.get(c.name.toLowerCase())?.kind === 'history') continue; // the Append Only history: read by the import, not a field
     const fd = fieldOf(c, jet3, attachments.has(c.name.toLowerCase()));
     if (fd && o?.files && fd.props.type === 'longText' && !fd.props.textFormat && special.hyperlink.has(c.name.toLowerCase())) fd.props.type = 'hyperlink'; // the value stays Access's whole string (text#address#subaddress#tip)
     if (fd) fields.push(fd); else skipped.push(c.name);
@@ -241,7 +242,7 @@ export function inspectAccess(r: MDBReader, o?: { files: true }): AccessTableInf
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 /** mdb-reader gives the wall-clock time as a UTC Date: read it with the UTC getters, whatever the machine's time zone. */
-const dateText = (d: Date | string) => typeof d === 'string' ? d.slice(0, 19) : // an extended date: 'YYYY-MM-DD HH:MM:SS.fffffff', whole seconds
+export const dateText = (d: Date | string) => typeof d === 'string' ? d.slice(0, 19) : // an extended date: 'YYYY-MM-DD HH:MM:SS.fffffff', whole seconds
    `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 
 /** True when a Currency value (the library's text, four decimals) does not come out of BaseCraft's storage as it went in: a Currency field is stored as a number

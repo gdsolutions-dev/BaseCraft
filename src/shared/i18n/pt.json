@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Histórico da coluna",
+    "empty": "Nenhuma versão registrada."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Exportar o objeto selecionado para o formato RTF", "sharepoint": "Lista do &SharePoint", "sharepointDesc": "Exportar o objeto selecionado para o SharePoint como uma lista", "odbc": "Banco de dados &ODBC", "odbcDesc": "Exportar o objeto selecionado para um banco de dados ODBC, como o SQL Server", "xml": "Arquivo &XML", "xmlDesc": "Exportar o objeto selecionado para um arquivo XML", "html": "Documento &HTML", "htmlDesc": "Exportar o objeto selecionado para um documento HTML", "dbf": "Arquivo d&BASE", "dbfDesc": "Exportar o objeto selecionado para um arquivo dBASE", "access": "&Access", "accessDesc": "Exportar o objeto selecionado para outro banco de dados do Access"},
     "layoutMenu": {"controlMargins": {"none": "Nenhum", "narrow": "Estreito", "medium": "Médio", "wide": "Largo"}, "controlPadding": {"none": "Nenhum", "narrow": "Estreito", "medium": "Médio", "wide": "Largo"}, "anchoring": {"topLeft": "Superior esquerdo", "stretchDown": "Esticar para baixo", "bottomLeft": "Inferior esquerdo", "stretchTop": "Esticar na parte superior", "stretchAll": "Esticar para baixo e na largura", "stretchBottom": "Esticar na parte inferior", "topRight": "Superior direito", "stretchDownRight": "Esticar para baixo e para a direita", "bottomRight": "Inferior direito"}, "layoutGridlines": {"both": "Ambas", "vertical": "Vertical", "horizontal": "Horizontal", "top": "Superior", "bottom": "Inferior", "outline": "Estrutura de Tópicos", "none": "Nenhuma", "width": "Largura", "style": "Estilo", "color": "Cor"}},
     "scrollLeft": "Rolar a faixa de opções para a esquerda",
     "scrollRight": "Rolar a faixa de opções para a direita",
@@ -1282,6 +1288,10 @@
     "allowZeroLength": "Permitir Comprimento Zero",
     "textFormat": "Formato de texto",
     "textFormats": { "plain": "Texto sem formatação", "rich": "Texto Rich" },
+    "appendOnly": "Somente acréscimo",
+    "appendOnlyDropConfirm_one": "Ao salvar, {{count}} versão do histórico de um campo excluído ou com tipo alterado será excluída. Continuar?",
+    "appendOnlyDropConfirm_many": "Ao salvar, {{count}} versões do histórico de campos excluídos ou com tipo alterado serão excluídas. Continuar?",
+    "appendOnlyDropConfirm_other": "Ao salvar, {{count}} versões do histórico de campos excluídos ou com tipo alterado serão excluídas. Continuar?",
     "showDatePicker": "Mostrar Seletor de Data",
     "showDatePickerValues": { "forDates": "Para datas", "never": "Nunca" },
     "indexed": "Indexado",
@@ -1370,6 +1380,8 @@
     "tooManyFields": "Uma tabela pode ter no máximo 1.999 campos.",
     "tableDamaged": "a definição não pode ser lida: o arquivo parece danificado",
     "autoNumberNotPrimaryKey": "Um campo AutoNumeração deve ser a única chave primária da tabela.",
+    "appendOnlyType": "Somente acréscimo só existe para campos Texto longo",
+    "appendOnlyNeedsKey": "Somente acréscimo exige uma chave primária na tabela",
     "shortTextSize": "O tamanho de um campo Texto Curto é um número inteiro de 1 a 255.",
     "decimalPrecision": "A precisão de um Decimal é um número inteiro de 1 a 28, e sua escala um número inteiro de 0 até a precisão.",
     "reservedFieldName": "Os nomes de campo rowid, oid e _rowid_ são reservados.",
@@ -1567,6 +1579,7 @@
       "cut": "Reco&rtar",
       "copy": "&Copiar",
       "paste": "Co&lar",
+      "showColumnHistory": "Mostrar &histórico da coluna",
       "insert": "In&serir",
       "merge": "&Mesclar/Dividir",
       "delete": "E&xcluir",
@@ -1769,6 +1782,7 @@
       "DStDevP": "Retorna o desvio padrão (população) dos valores de um campo de uma tabela ou consulta, para os registros que atendem ao critério.",
       "DVar": "Retorna a variância (amostra) dos valores de um campo de uma tabela ou consulta, para os registros que atendem ao critério.",
       "DVarP": "Retorna a variância (população) dos valores de um campo de uma tabela ou consulta, para os registros que atendem ao critério.",
+      "ColumnHistory": "Retorna as versões de um campo Somente acréscimo de um registro (o que atende à condição), da mais antiga à mais recente, cada uma com sua data.",
       "IsEmpty": "Indica se o valor é Empty (nenhum valor).",
       "IsError": "Indica se o valor é um valor de erro.",
       "IsMissing": "Indica se um argumento opcional foi omitido.",
@@ -2099,6 +2113,11 @@
         "expr",
         "domínio",
         "critérios"
+      ],
+      "ColumnHistory": [
+        "tabela",
+        "campo",
+        "condição"
       ],
       "IsEmpty": [
         "valor"
@@ -4760,6 +4779,8 @@
         "codeFromPython": "“{{object}}”: o código foi escrito em Python; está no arquivo como comentários VBA, para reescrever em VBA.",
         "layoutNotCarried_one": "“{{object}}”: {{n}} layout de controles não foi transposto; os controles mantêm a sua posição.",
         "layoutNotCarried_other": "“{{object}}”: {{n}} layouts de controles não foram transpostos; os controles mantêm a sua posição.",
+        "historyDatesNotCarried_one": "“{{object}}”: {{n}} campo «Somente acréscimo» mantém o valor atual como versão única, com a data da exportação; as versões anteriores e suas datas não foram transferidas.",
+        "historyDatesNotCarried_other": "“{{object}}”: {{n}} campos «Somente acréscimo» mantêm o valor atual como versão única, com a data da exportação; as versões anteriores e suas datas não foram transferidas.",
         "macroActionNotCarried": "Macro “{{object}}”: a ação {{part}} não tem equivalente no Access; foi mantida como comentário.",
         "eventNotCarried": "“{{object}}”, {{part}}: o evento não foi transposto ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” não foi transposto ({{reason}}).",

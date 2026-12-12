@@ -308,6 +308,16 @@ describe('field rules (A2)', () => {
     expect(all('Cmd').map((x) => (x as Record<string, unknown>).Qte)).toEqual([1, 3]);
     expect(all('Cmd_ErreursImportation')).toEqual([{ Erreur: en.fieldError.noParent.replace('{{table}}', 'Clients'), Champ: 'Client', Ligne: 3 }]);
   });
+  it('a row taken out for a missing parent (DEFERRABLE key) leaves no Append Only version behind', async () => {
+    createTable(db, { name: 'Clients', fields: [{ name: 'Code', props: { ...defaultProps('shortText'), primaryKey: true } }] });
+    createTable(db, { name: 'Cmd', fields: [{ name: 'ID', props: defaultProps('autoNumber') }, { name: 'Client', props: defaultProps('shortText') }, { name: 'Note', props: { ...defaultProps('longText'), appendOnly: true } }] });
+    db.exec(`INSERT INTO "Clients" VALUES ('A')`);
+    db.exec('PRAGMA foreign_keys = OFF; ALTER TABLE "Cmd" RENAME TO "Cmd0"');
+    db.exec('CREATE TABLE "Cmd" ("ID" INTEGER PRIMARY KEY AUTOINCREMENT, "Client" TEXT REFERENCES "Clients" ("Code") DEFERRABLE INITIALLY DEFERRED, "Note" TEXT); DROP TABLE "Cmd0"; PRAGMA foreign_keys = ON');
+    const p = file('cmd.csv', 'Client;Note\nA;n1\nZ;n2\nA;n3\n');
+    expect(await runImport(db, p, { spec: planFor(p, 'x').spec, target: { kind: 'append', table: 'Cmd', mapping: ['Client', 'Note'] } }, fr, texts)).toMatchObject({ imported: 2, errors: 1 });
+    expect(all('bc_history').map((x) => (x as { v: string }).v)).toEqual(['n1', 'n3']);
+  });
 });
 
 describe('error table name', () => {

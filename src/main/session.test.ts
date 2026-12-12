@@ -8,7 +8,8 @@ import { BaseFileError, createBaseFile, openBaseFile } from './db/file-format';
 import type { LockInfo } from './db/lock';
 import type { RiskProbe } from './db/location-risk';
 import { ReadOnlyError, Session, type SessionDeps } from './session';
-import { reconcile } from './db/schema';
+import { createTable, reconcile, tableDesign } from './db/schema';
+import { insertRow } from './db/write-layer';
 import { clients, f, t as table } from '../shared/test-fixtures';
 import type { NameChange } from '../shared/api';
 import type { FieldProps } from '../shared/field-types';
@@ -866,5 +867,60 @@ describe('session (the data sequence an open view compares, batch 35)', () => {
     expect(s.dataSequence()).toBe(at);
     await s.insert('Clients', { Nom: 'Dupont' });
     expect(s.dataSequence()).not.toBe(at);
+  });
+});
+
+describe('session: edits made where no version was recorded (D10)', () => {
+  it('a writable opening adds one version for a raw edit; a read-only opening adds none', async () => {
+    createBaseFile(p, '0.0.0');
+    const raw = openBaseFile(p, 'write', '0.0.0').db;
+    createTable(raw, table('N', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: true })]));
+    await insertRow(raw, tableDesign(raw, 'N'), { Note: 'a' }, localeInfo('fr-FR'));
+    raw.exec(`UPDATE N SET Note = 'raw' WHERE ID = 1`);
+    raw.close();
+    const versions = (db: DatabaseSync) => db.prepare('SELECT v FROM bc_history ORDER BY id').all().map((r) => (r as { v: string }).v);
+    const a = open();
+    expect(a.state.readOnly).toBe(false);
+    expect(versions(rawDb(a))).toEqual(['a', 'raw']);
+    const other = new DatabaseSync(p);
+    other.exec(`UPDATE N SET Note = 'again' WHERE ID = 1`);
+    other.close();
+    const b = open({ sessionId: 'b' });
+    expect(b.state.readOnly).toBe(true);
+    expect(versions(rawDb(b))).toEqual(['a', 'raw']);
+  });
+  it('a table whose repair fails does not stop the repair of the others', async () => {
+    createBaseFile(p, '0.0.0');
+    const raw = openBaseFile(p, 'write', '0.0.0').db;
+    createTable(raw, table('N', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: true })]));
+    await insertRow(raw, tableDesign(raw, 'N'), { Note: 'a' }, localeInfo('fr-FR'));
+    createTable(raw, table('A', [f('ID', 'number', { primaryKey: true }), f('Note', 'longText', { appendOnly: true })]));
+    raw.exec('PRAGMA ignore_check_constraints = 1');
+    raw.exec(`INSERT INTO A (ID, Note) VALUES (9007199254740993, 'x'); INSERT INTO bc_history (tbl, fld, k, at, v) VALUES ('A', 'Note', '[1]', '2026-01-01 10:00:00', 'x')`);   // a key the reader cannot hold: A's repair fails
+    raw.exec(`UPDATE N SET Note = 'raw' WHERE ID = 1`);
+    raw.close();
+    const a = open();
+    expect(rawDb(a).prepare(`SELECT v FROM bc_history WHERE tbl = 'N' ORDER BY id`).all().map((r) => (r as { v: string }).v)).toEqual(['a', 'raw']);
+  });
+});
+
+describe('session: Append Only history list and counts', () => {
+  const setup = async () => {
+    const s = create();
+    await s.saveTable({ originalName: null, design: table('N', [f('ID', 'autoNumber', { primaryKey: true }), f('Note', 'longText', { appendOnly: true }), f('Other', 'longText')]), mapping: [], allowDataLoss: false });
+    const r = await s.insert('N', { Note: 'a', Other: 'x' });
+    if (!r.ok) throw new Error('insert refused');
+    await s.update('N', r.rowid, { Note: 'b' }, {});
+    return { s, rowid: r.rowid };
+  };
+  it('historyList returns the versions oldest first; a non Append Only field throws', async () => {
+    const { s, rowid } = await setup();
+    expect(s.historyList('N', 'Note', rowid).map((x) => x.text)).toEqual(['a', 'b']);
+    expect(s.historyList('N', 'Note', rowid)[0]!.at).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+    expect(() => s.historyList('N', 'Other', rowid)).toThrow();
+  });
+  it('historyCounts counts the versions of the named fields', async () => {
+    const { s } = await setup();
+    expect(s.historyCounts('N', ['Note', 'Other'])).toEqual({ Note: 2, Other: 0 });
   });
 });

@@ -33,7 +33,7 @@ import { UpdateBand } from './shell/UpdateBand';
 import { DialogHost } from './shell/DialogHost';
 import { DocumentTabs } from './shell/DocumentTabs';
 import { OverlappingWindows, windowOps } from './shell/OverlappingWindows';
-import { ExternalDataMenus, externalDataOps } from './shell/ExternalDataMenus';
+import { ExportMoreMenu, ExternalDataMenus, externalDataOps } from './shell/ExternalDataMenus';
 import { parseFormDoc } from './form/form-def';
 import { PopupHost } from './shell/PopupHost';
 import { chrome, formWinOf, DEFAULT_WIN } from './shell/form-window';
@@ -1005,6 +1005,7 @@ function Shell() {
       {design && immediate.seen && session && <design.ImmediateWindow visible={immediate.open} focusKey={immediate.focus} />}
       {(ui.statusBar || jobLine) && <StatusBar ctx={ctx} />}
       <ExternalDataMenus />
+      <ExportMoreMenu />
       {importing && session && design && (
         <design.ImportWizard tables={tables} queries={objects.filter((o) => o.kind === 'query').map((o) => o.name)} pendingRow={(name) => hasPendingRow(live.current.state.tabs, name)}
           source={importing.source} appendTo={importing.appendTo} file={importing.file} onClose={() => setImporting(false)} onImported={onImported} />

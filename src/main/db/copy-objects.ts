@@ -17,6 +17,7 @@ import { describeQuerySource, pageQuerySource } from '../query/source';
 import { linkRows } from '../links/store';
 import { activeContent } from './active-content';
 import { attachmentFields } from './attachments';
+import { copyVersions, keyFields, keysByRowid } from './history';
 import { definitionJson, deleteObject, getObject, listObjects, saveObject, setObjectDescription } from './objects';
 import { navOptions, saveNavOptions } from './navigation';
 import { dataDesign, createTable, dropTable, listRelations, listTables, tableDesign, DesignValidationError, NameExistsError } from './schema';
@@ -168,6 +169,9 @@ function copyRows(src: DatabaseSync, dst: DatabaseSync, d: TableDesign, to: stri
     }
     dst.prepare(`UPDATE ${quoteIdent(to)} SET ${quoteIdent(fd.name)} = ${quoteIdent(fd.name)} + ? WHERE ${quoteIdent(fd.name)} IS NOT NULL`).run(off);
   }
+  let kept: Set<string> | undefined;
+  if (refused && keyFields(d).length) kept = new Set(keysByRowid(dst, tableDesign(dst, to)).values());   // a refused row's versions stay behind
+  copyVersions(src, dst, d.name, to, kept);
   return { rows, refused };
 }
 

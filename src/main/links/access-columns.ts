@@ -21,13 +21,15 @@ import { extendedDate } from './access-extended-date';
 const CALCULATED = 0xc0, EXT_FLAGS = 16, FLAGS = 15, HYPERLINK = 0x80; // in a column's definition
 const BINARY = 0x09, LONG_BINARY = 0x0b, LONG = 0x04, MEMO = 0x0c, COMPLEX = 0x12, EXTENDED = 0x14; // column types
 
-export interface ComplexColumn { flatPage: number; kind: 'attachment' | 'value'; valueType?: Column['type']; valueSize?: number; precision?: number; scale?: number; /** the hidden table's own properties blob: the list of choices of a multivalued field is kept there, on its Value column */ list?: Buffer }
+export interface ComplexColumn { flatPage: number; kind: 'attachment' | 'value' | 'history'; valueType?: Column['type']; valueSize?: number; precision?: number; scale?: number; /** the hidden table's own properties blob: the list of choices of a multivalued field is kept there, on its Value column */ list?: Buffer }
 /** What is special in a table, by lower-case column name. `calculated`: the ResultType (-1: none known, the column is left out). */
 export interface SpecialColumns { calculated: ReadonlyMap<string, number>; extended: ReadonlySet<string>; hyperlink: ReadonlySet<string>; complex: ReadonlyMap<string, ComplexColumn>; ole: ReadonlySet<string> }
 
 const EMPTY: SpecialColumns = { calculated: new Map(), extended: new Set(), hyperlink: new Set(), complex: new Map(), ole: new Set() };
 const known = new WeakMap<Table, SpecialColumns>();
 const pagesOf = new WeakMap<Table, () => Database>();
+/** The page reader of a table `openAccess`'s reader gave (undefined: out of reach). */
+export const pagesFor = (t: Table): Database | undefined => pagesOf.get(t)?.();
 /** The special columns of a table `openAccess`'s reader gave. */
 export const specialColumns = (t: Table): SpecialColumns => known.get(t) ?? EMPTY;
 
@@ -113,7 +115,7 @@ function walkColumns(def: Buffer, fn: (key: string, at: number) => void): void {
 }
 const pagesOfDb = (db: Database) => (n: number): Buffer | undefined => { try { return db.getPage(n); } catch { return undefined; } };
 /** `name` at `page` as a table whose definition `edit` has changed (its pages joined: no next one). */
-function editedTable(name: string, db: Database, page: number, edit: (def: Buffer) => void): Table | undefined {
+export function editedTable(name: string, db: Database, page: number, edit: (def: Buffer) => void): Table | undefined {
   const def = definition(pagesOfDb(db), page);
   if (!def) return undefined;
   def.writeUInt32LE(0, 4);
@@ -194,6 +196,7 @@ export function readSpecialColumns(r: MDBReader, file: Buffer, password?: string
             if (flat.some((c) => c.name === 'FileData')) return { flatPage, kind: 'attachment' };
             const value = flat.find((c) => c.name === 'Value');
             const list = [...(tables?.values() ?? [])].find((x) => x.page === flatPage)?.lv;
+            if (!value && flat.some((c) => /^Modified_/i.test(c.name))) return { flatPage, kind: 'history' }; // the Append Only history
             return value ? { flatPage, kind: 'value', valueType: value.type, valueSize: value.size, ...(list ? { list } : {}), ...(value.precision !== undefined ? { precision: value.precision } : {}), ...(value.scale !== undefined ? { scale: value.scale } : {}) } : undefined;
           } catch { return undefined; }
         };

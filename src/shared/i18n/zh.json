@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "列历史记录",
+    "empty": "没有已记录的版本。"
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "Word(&W)", "rtfDesc": "将所选对象导出为 RTF 格式", "sharepoint": "SharePoint 列表(&S)", "sharepointDesc": "将所选对象作为列表导出到 SharePoint", "odbc": "ODBC 数据库(&O)", "odbcDesc": "将所选对象导出到 ODBC 数据库，如 SQL Server", "xml": "XML 文件(&X)", "xmlDesc": "将所选对象导出到 XML 文件", "html": "HTML 文档(&H)", "htmlDesc": "将所选对象导出到 HTML 文档", "dbf": "dBASE 文件(&B)", "dbfDesc": "将所选对象导出到 dBASE 文件", "access": "Access(&A)", "accessDesc": "将所选对象导出到另一个 Access 数据库"},
     "layoutMenu": {"controlMargins": {"none": "无", "narrow": "窄", "medium": "中", "wide": "宽"}, "controlPadding": {"none": "无", "narrow": "窄", "medium": "中", "wide": "宽"}, "anchoring": {"topLeft": "左上", "stretchDown": "向下拉伸", "bottomLeft": "左下", "stretchTop": "在顶部横向拉伸", "stretchAll": "向下并横向拉伸", "stretchBottom": "在底部横向拉伸", "topRight": "右上", "stretchDownRight": "向下并向右拉伸", "bottomRight": "右下"}, "layoutGridlines": {"both": "两者(O)", "vertical": "垂直", "horizontal": "水平", "top": "顶部", "bottom": "底部", "outline": "大纲(O)", "none": "无", "width": "宽度", "style": "样式", "color": "颜色"}},
     "scrollLeft": "向左滚动功能区",
     "scrollRight": "向右滚动功能区",
@@ -1267,6 +1273,8 @@
     "allowZeroLength": "允许空字符串",
     "textFormat": "文本格式",
     "textFormats": { "plain": "纯文本", "rich": "格式文本" },
+    "appendOnly": "仅追加",
+    "appendOnlyDropConfirm_other": "保存时将删除已删除字段或已更改类型字段的历史记录({{count}} 个版本)。是否继续?",
     "showDatePicker": "显示日期选取器",
     "showDatePickerValues": { "forDates": "用于日期", "never": "从不" },
     "indexed": "已索引",
@@ -1355,6 +1363,8 @@
     "tooManyFields": "一个表最多可以有 1,999 个字段。",
     "tableDamaged": "无法读取其定义：文件似乎已损坏",
     "autoNumberNotPrimaryKey": "自动编号字段必须是表的唯一主键。",
+    "appendOnlyType": "“仅追加”只适用于长文本字段",
+    "appendOnlyNeedsKey": "“仅追加”要求表中有主键",
     "shortTextSize": "短文本字段的大小为 1 到 255 之间的整数。",
     "decimalPrecision": "小数的精度为 1 到 28 之间的整数，其小数位数为 0 到精度之间的整数。",
     "reservedFieldName": "字段名 rowid、oid 和 _rowid_ 为保留名称。",
@@ -1539,6 +1549,7 @@
       "cut": "剪切(&T)",
       "copy": "复制(&Q)",
       "paste": "粘贴(&P)",
+      "showColumnHistory": "显示列历史记录(&H)",
       "insert": "插入(&I)",
       "merge": "合并/拆分(&M)",
       "delete": "删除(&D)",
@@ -1745,6 +1756,7 @@
       "DStDevP": "返回表或查询中满足条件的记录的字段值的标准偏差（总体）。",
       "DVar": "返回表或查询中满足条件的记录的字段值的方差（样本）。",
       "DVarP": "返回表或查询中满足条件的记录的字段值的方差（总体）。",
+      "ColumnHistory": "返回满足条件的一条记录的仅追加字段的各个版本，按时间从旧到新排列，每个版本附带日期。",
       "IsEmpty": "指示值是否为 Empty（未提供值）。",
       "IsError": "指示值是否为错误值。",
       "IsMissing": "指示是否省略了可选参数。",
@@ -2074,6 +2086,11 @@
       "DVarP": [
         "表达式",
         "域",
+        "条件"
+      ],
+      "ColumnHistory": [
+        "表",
+        "字段",
         "条件"
       ],
       "IsEmpty": [
@@ -4698,6 +4715,7 @@
         "moduleExported": "模块“{{object}}”已导出。",
         "codeFromPython": "“{{object}}”: 其代码是用 Python 编写的,因此以 VBA 注释的形式放在文件中,需要用 VBA 重写。",
         "layoutNotCarried": "“{{object}}”: {{n}} 个控件布局未带过来;控件保持原来的位置。",
+        "historyDatesNotCarried": "“{{object}}”: {{n}} 个仅追加字段以当前值作为唯一版本保留,日期为导出时间;之前的版本及其日期未带过来。",
         "macroActionNotCarried": "宏“{{object}}”: 操作 {{part}} 在 Access 中没有对应项,已作为注释保留。",
         "eventNotCarried": "“{{object}}”,{{part}}: 该事件未带过来({{reason}})。",
         "controlNotCarried": "“{{object}}”: “{{part}}”未带过来({{reason}})。",

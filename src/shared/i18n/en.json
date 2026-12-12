@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Column History",
+    "empty": "No version recorded."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -408,6 +413,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Export the selected object to Rich Text Format", "sharepoint": "&SharePoint List", "sharepointDesc": "Export the selected object to SharePoint as a list", "odbc": "&ODBC Database", "odbcDesc": "Export the selected object to an ODBC database, such as SQL Server", "xml": "&XML File", "xmlDesc": "Export the selected object to an XML file", "html": "&HTML Document", "htmlDesc": "Export the selected object to an HTML document", "dbf": "d&BASE File", "dbfDesc": "Export the selected object to a dBASE file", "access": "&Access", "accessDesc": "Export the selected object to another Access database"},
     "layoutMenu": {"controlMargins": {"none": "None", "narrow": "Narrow", "medium": "Medium", "wide": "Wide"}, "controlPadding": {"none": "None", "narrow": "Narrow", "medium": "Medium", "wide": "Wide"}, "anchoring": {"topLeft": "Top Left", "stretchDown": "Stretch Down", "bottomLeft": "Bottom Left", "stretchTop": "Stretch Across Top", "stretchAll": "Stretch Down and Across", "stretchBottom": "Stretch Across Bottom", "topRight": "Top Right", "stretchDownRight": "Stretch Down and Right", "bottomRight": "Bottom Right"}, "layoutGridlines": {"both": "Both", "vertical": "Vertical", "horizontal": "Horizontal", "top": "Top", "bottom": "Bottom", "outline": "Outline", "none": "None", "width": "Width", "style": "Style", "color": "Color"}},
     "scrollLeft": "Scroll the ribbon left",
     "scrollRight": "Scroll the ribbon right",
@@ -1267,6 +1273,9 @@
     "allowZeroLength": "Allow Zero Length",
     "textFormat": "Text Format",
     "textFormats": { "plain": "Plain Text", "rich": "Rich Text" },
+    "appendOnly": "Append Only",
+    "appendOnlyDropConfirm_one": "{{count}} version of the history of a dropped or retyped field will be deleted when you save. Continue?",
+    "appendOnlyDropConfirm_other": "{{count}} versions of the history of dropped or retyped fields will be deleted when you save. Continue?",
     "showDatePicker": "Show Date Picker",
     "showDatePickerValues": { "forDates": "For dates", "never": "Never" },
     "indexed": "Indexed",
@@ -1355,6 +1364,8 @@
     "tooManyFields": "A table can have at most 1,999 fields.",
     "tableDamaged": "its definition cannot be read: the file looks damaged",
     "autoNumberNotPrimaryKey": "An AutoNumber field must be the table's only primary key.",
+    "appendOnlyType": "Append Only is only for Long Text fields",
+    "appendOnlyNeedsKey": "Append Only needs a primary key in the table",
     "shortTextSize": "The size of a Short Text field is a whole number from 1 to 255.",
     "decimalPrecision": "The precision of a Decimal is a whole number from 1 to 28, and its scale a whole number from 0 to the precision.",
     "reservedFieldName": "The field names rowid, oid and _rowid_ are reserved.",
@@ -1535,6 +1546,7 @@
       "cut": "Cu&t",
       "copy": "Cop&y",
       "paste": "&Paste",
+      "showColumnHistory": "Show Column &History",
       "insert": "&Insert",
       "merge": "&Merge/Split",
       "delete": "&Delete",
@@ -1737,6 +1749,7 @@
       "DStDevP": "Returns the standard deviation (population) of the values of a field over a table or query, for the records that meet the criterion.",
       "DVar": "Returns the variance (sample) of the values of a field over a table or query, for the records that meet the criterion.",
       "DVarP": "Returns the variance (population) of the values of a field over a table or query, for the records that meet the criterion.",
+      "ColumnHistory": "Returns the versions of an Append Only field for one record (the one that meets the condition), oldest first, each with its date.",
       "IsEmpty": "Tells whether the value is Empty (no value given).",
       "IsError": "Tells whether the value is an error value.",
       "IsMissing": "Tells whether an optional argument was left out.",
@@ -2067,6 +2080,11 @@
         "expr",
         "domain",
         "criteria"
+      ],
+      "ColumnHistory": [
+        "table",
+        "field",
+        "condition"
       ],
       "IsEmpty": [
         "value"
@@ -4617,6 +4635,8 @@
         "codeFromPython": "“{{object}}”: its code was written in Python, so it is in the file as VBA comments, to be rewritten in VBA.",
         "layoutNotCarried_one": "“{{object}}”: {{n}} control layout was not carried over; the control keeps its position.",
         "layoutNotCarried_other": "“{{object}}”: {{n}} control layouts were not carried over; the controls keep their positions.",
+        "historyDatesNotCarried_one": "“{{object}}”: {{n}} Append Only field keeps its current value as a single version, dated at the export; the earlier versions and their dates were not carried over.",
+        "historyDatesNotCarried_other": "“{{object}}”: {{n}} Append Only fields keep their current values as a single version, dated at the export; the earlier versions and their dates were not carried over.",
         "macroActionNotCarried": "Macro “{{object}}”: the action {{part}} has no Access equivalent; it is kept as a comment.",
         "eventNotCarried": "“{{object}}”, {{part}}: the event was not carried over ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” was not carried over ({{reason}}).",

@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { addLinks } from '../links/store';
 import { vacuumInto } from './copy-file';
 import { openBaseFile } from './file-format';
+import { hasHistory } from './history';
 import { listTables, removeTable } from './schema';
 import { saveStartupOptions, startupOptions } from './startup';
 import { readSortOrder } from './sort-order';
@@ -32,6 +33,7 @@ export function splitDatabase(front: DatabaseSync, frontPath: string, target: st
     } finally { d.close(); }
     inTransaction(front, () => {
       front.exec('PRAGMA defer_foreign_keys=ON; DELETE FROM bc_relations; DELETE FROM bc_attachments'); // the files went with their tables, into the data file
+      if (hasHistory(front)) front.exec('DELETE FROM bc_history'); // and so did the versions (D6)
       for (const t of tables) remove(front, t);
       addLinks(front, frontPath, 'basecraft', target, tables);
       saveStartupOptions(front, { ...startupOptions(front), frontEnd: true, dataFile: false }); // a data file split again

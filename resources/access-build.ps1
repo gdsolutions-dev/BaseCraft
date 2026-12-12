@@ -164,6 +164,7 @@ try {
         $fld = $td.Fields.Item($f.name)
         if ($f.type -eq 'text' -or $f.type -eq 'memo') { $fld.AllowZeroLength = [bool]$f.allowZeroLength }
         if ($f.richText) { Set-Prop $fld 'TextFormat' 4 1 }
+        if ($f.appendOnly) { $fld.AppendOnly = $true }   # before the load: each non-empty row gets one version, dated now (Access takes no explicit date)
       } catch { Tr ("error: " + $_.Exception.Message); Rep 'propertyNotCarried' $tn $f.name 'refused' $null }
     }
     Tr "table $tn data"

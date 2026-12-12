@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type MDBReader from 'mdb-reader';
 import { FileDamaged, isFileFault, reading, takeUnread } from '../links/access-guard';
-import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../../shared/access-export';
+import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, ExportTable, FileReadFailure } from '../../shared/access-export';
 import type { AccessImportResult, ReportLine } from '../../shared/access-import';
 import type { Relation } from '../../shared/api';
 import { quoteIdent, sameName, validateDesign, type FieldDef, type LookupProps, type TableDesign } from '../../shared/field-types';
@@ -18,7 +18,7 @@ import { listObjects } from '../db/objects';
 import { linkRows } from '../links/store';
 import { inTransaction, inTransactionAsync, notifyRollback } from '../db/tx';
 import { accessDesign, currencyChanged, hasFraction, stored, type MultiField } from '../links/access';
-import { attachmentsOf, oleBytes, specialColumns, valueProps, valuesOf, type AccessFile } from '../links/access-columns';
+import { attachmentsOf, oleBytes, pagesFor, specialColumns, valueProps, valuesOf, type AccessFile } from '../links/access-columns';
 import { ATTACHMENT_MAX_BYTES } from '../../shared/attachments';
 import { oleFile } from './ole-object';
 import { recordKey } from './record-key';
@@ -33,9 +33,11 @@ import { saveStartupOptions, startupOptions } from '../db/startup';
 import { readAccessTheme } from './access-theme';
 import { importMacros } from './access-macros';
 import { brokenEnv, buildVbaEnv, importModules, settleCalls, settleVba, type VbaImportEnv } from './access-modules';
+import { historyOf, type HistoryRow } from '../links/access-history';
+import { appendOnlyFields, clock, ensure, keyText } from '../db/history';
 import { multiLookup, multiTable, withKey, type MultiTable } from './access-multivalue';
 import { importQueries } from './access-queries';
-import { withStructure } from './access-structure';
+import { withFileAppendOnly, withStructure } from './access-structure';
 import { mapNavPane, readNavPane, withNavMapping } from './access-nav-groups';
 import { navOptions, saveNavOptions } from '../db/navigation';
 
@@ -120,6 +122,8 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
   tick: (p: ImportProgress) => Promise<void>; stopped: () => boolean;
   /** The export folder of the file (E2): its tables, matched to `tables[].remote` by sameName, give exact keys, indexes and properties. */
   structure?: AccessExport;
+  /** The file's own properties (readFileStructure), when readable: Append Only survives a table made from the plain design. */
+  fileProps?: ExportTable[];
   /** The queries of the export folder (E3), saved after the tables in the same transaction. */
   queries?: ExportQuery[];
   /** The forms and reports of the export folder (E4), saved after the queries in the same transaction. */
@@ -172,7 +176,7 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
     await inTransactionAsync(d.front, async () => {
       for (const { name, remote, table, jet3, structure } of read) {
         const { design: d0, skipped, multi: multiFields } = reading(name, () => accessDesign(table, jet3, { files: true }));
-        const plain = { ...d0, name };
+        const plain = withFileAppendOnly({ ...d0, name }, d.fileProps?.find((x) => sameName(x.name, remote)));
         const ext = structure?.tables.find((x) => sameName(x.name, remote));
         if (!ext) missing = true;
         const first = ext ? withStructure(plain, ext) : undefined;
@@ -187,7 +191,10 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           for (const field of multiFields) {
             try { const values = await valuesOf(table, field.name, between); usable.push({ field, values }); } catch (e) { if (e instanceof Error && e.message === 'bc:cancelled') throw e; unread.push(field.name); if (isFileFault(e)) damagedFields.add(field.name); }
           }
-          const { design, added } = usable.length ? withKey(given, multiFields.map((m) => m.name)) : { design: given, added: undefined };
+          // the Append Only history: its hidden column, read once; the table needs a key to carry it
+          const histColumn = reading(name, () => table.getColumns()).find((c) => specialColumns(table).complex.get(c.name.toLowerCase())?.kind === 'history')?.name;
+          const appendFields = appendOnlyFields(given);
+          const { design, added } = usable.length || appendFields.length ? withKey(given, multiFields.map((m) => m.name)) : { design: given, added: undefined };
           createTable(d.front, design);
           // The table is empty and the rows come in one go: its plain indexes (they refuse nothing) are built once at the end, not updated by each row. A unique index stays: it must refuse a repeated value at its row.
           const later = (d.front.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql LIKE 'CREATE INDEX %'`).all(design.name.normalize('NFC')) as { name: string; sql: string }[]);
@@ -244,7 +251,14 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           };
           // The rows are read a slice at a time. A slice the file cannot give (a page that is not a data page, a value whose pages are gone) is read again row by row,
           // up to the damage: the rows before it are kept, and the report says how many of the table's rows could be read.
-          const wanted = [...columns, ...multiColumns];
+          const wanted = [...columns, ...multiColumns, ...(histColumn && appendFields.length ? [histColumn] : [])];
+          let versions: Map<number, HistoryRow[]> | undefined;
+          if (histColumn && appendFields.length) {
+            try { versions = historyOf(pagesFor(table)!, specialColumns(table).complex.get(histColumn.toLowerCase())!); } catch (e) { if (e instanceof Error && e.message === 'bc:cancelled') throw e; for (const f of appendFields) shorts.push({ code: 'fieldUnread', object: name, part: f.name }); }
+          }
+          const historyOwners = new Set<number>(); // a complex id a record already took: a damaged file may give it to two
+          const byName = new Map(appendFields.map((f) => [f.name.toLowerCase(), f.name]));
+          let insertVersion: ReturnType<DatabaseSync['prepare']> | undefined;
           const readRows = (from: number, limit: number) => reading(name, () => table.getData({ columns: wanted, rowOffset: from, rowLimit: limit }));
           // the header's row count is not a proof of anything (a healthy file can state more or fewer rows than it holds): slices are read to the end of the table
           let rowsRead = 0, unreachable = false, exhausted = false, partial = false;
@@ -304,6 +318,19 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
                 values.push(set ?? null);
               }
               try { ins.run(...values); } catch (e) { throw refusal(e, design, values, offset + at + 1) ?? e; }
+              const histId = histColumn ? row[histColumn] : undefined;
+              if (versions && typeof histId === 'number' && versions.has(histId) && !historyOwners.has(histId)) {
+                historyOwners.add(histId);
+                const k = keyText(design, Object.fromEntries(design.fields.map((f, i) => [f.name, values[i]])));
+                for (const version of versions.get(histId)!) {
+                  for (const [key, v] of Object.entries(version.values)) {
+                    const field = byName.get(key.toLowerCase());
+                    if (v === null || !field) continue;
+                    if (!insertVersion) { ensure(d.front); insertVersion = d.front.prepare('INSERT INTO bc_history (tbl, fld, k, at, v) VALUES (?, ?, ?, ?, ?)'); }
+                    insertVersion.run(name, field, k, version.at, v);
+                  }
+                }
+              }
               for (const m of made) {
                 const id = row[m.field.name], list = typeof id === 'number' ? m.values.get(id) : undefined;
                 if (!list?.length) continue;

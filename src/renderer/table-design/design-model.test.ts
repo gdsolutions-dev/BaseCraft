@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clients, f, t } from '../../shared/test-fixtures';
-import { designOf, designReducer, emptyDesign, fromDesign, longFieldNames, savedModel, toSaveRequest, withDefaultPrimaryKey } from './design-model';
+import { savedHistoryCounts, historyAtRisk, designOf, designReducer, emptyDesign, fromDesign, longFieldNames, savedModel, toSaveRequest, withDefaultPrimaryKey } from './design-model';
 import { DESIGN_DEFAULTS, defaultProps, type FieldDefaults } from '../../shared/field-types';
 
 describe('design model', () => {
@@ -226,5 +226,26 @@ describe('O3 defaults and AutoIndex', () => {
     const old = fromDesign({ name: 'T', fields: [{ name: 'Ville', props: defaultProps('shortText') }] });
     const renamed = designReducer(designReducer(old, { type: 'setName', index: 0, name: 'CodeVille' }), { type: 'commitName', index: 0, autoIndex: 'code' });
     expect(renamed.rows[0]!.props.indexed).toBe('no');
+  });
+});
+
+describe('historyAtRisk', () => {
+  const m = () => fromDesign(t('N', [f('ID', 'autoNumber', { primaryKey: true }), f('Note', 'longText', { appendOnly: true }), f('Memo', 'longText')]));
+  it('counts the versions of a dropped field and of a field retyped away from Long Text, nothing else', () => {
+    const counts = { ID: 0, Note: 3, Memo: 2 };
+    expect(historyAtRisk(m(), counts)).toBe(0);
+    expect(historyAtRisk(designReducer(m(), { type: 'deleteRows', indices: [1] }), counts)).toBe(3);
+    expect(historyAtRisk(designReducer(m(), { type: 'setType', index: 2, fieldType: 'shortText' }), counts)).toBe(2);
+    expect(historyAtRisk(designReducer(m(), { type: 'setProp', index: 1, key: 'appendOnly', value: false }), counts)).toBe(0);
+    const renamed = designReducer(m(), { type: 'setName', index: 1, name: 'Remark' });
+    expect(historyAtRisk(renamed, counts)).toBe(0);
+  });
+});
+
+describe('savedHistoryCounts', () => {
+  it('a server link counts as none; any other failure is thrown (the save is aborted)', async () => {
+    expect(await savedHistoryCounts(async () => ({ A: 2 }))).toEqual({ A: 2 });
+    expect(await savedHistoryCounts(async () => { throw new Error("Error invoking remote method 'bc:history:counts': Error: bc:serverNotSupported|other|postgresql"); })).toEqual({});
+    await expect(savedHistoryCounts(async () => { throw new Error('bc:ioError'); })).rejects.toThrow('bc:ioError');
   });
 });

@@ -189,6 +189,7 @@ export const OTHER_FILES: Record<string, string> = {
   'App.tsx': 'opens ExportReportDialog and SourcePicker (source-picker step)',
   'database-tools/RepairReportDialog.tsx': 'NOT REACHED: needs a damaged file (repair.spec.ts opens it, and the whole e2e run with BASECRAFT_DIALOG_CHECK looks at it)',
   'datasheet/AttachmentsDialog.tsx': 'NOT REACHED: needs an attachment field (attachments*.spec.ts open it; run with BASECRAFT_DIALOG_CHECK)',
+  'datasheet/ColumnHistoryModal.tsx': 'NOT REACHED: needs an Append Only field with versions (cell menu > Show column history); look not observed in Access, plain modal',
   'datasheet/EditListDialog.tsx': 'NOT REACHED: edit-list items of a lookup (filters / form-lists specs open it; run with BASECRAFT_DIALOG_CHECK)',
   'datasheet/PasteErrors.tsx': 'NOT REACHED: a paste with refused cells (datasheet-clipboard spec)',
   'datasheet/SheetColors.tsx': 'NOT REACHED: colour dialog of the datasheet (datasheet-look spec)',

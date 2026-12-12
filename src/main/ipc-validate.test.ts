@@ -4,7 +4,7 @@ import { BaseFileError } from './db/file-format';
 import {
   basePath, excelOutputPath, textOutputPath, importReadPath, bcError, resourceNamesArg, relationsListOptions, cells, definition, description, exportSource, fieldFilters, importPath, importPlan, linkPath, splitPath, accessPassword, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, unlockPath, linkKindOrUndefined, nameList, linkPicks, importSpec, importSpecOrNull, linkFields, linkColumns, MAX_DEFINITION_CHARS, MAX_PAGE_ROWS,
   lookupName, nameArg, MAX_RULE_CHARS, MAX_SORT_KEYS, objectKind, objectKindOrAll, pageRequest, relation, relationsLayout, columnWidths, saveRequest, sourcePageRequest, sourceRef, str,
-  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, navSaveArgs, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink,
+  sheetLayoutArg, uint, rowRef, rowRefs, queryRef, queryParams, runActionOptions, startupOptions, navOptionsArg, navSaveArgs, themeArg, resourceNameArg, pictureDataUrlArg, iconBytes, sourceSaveRequest, autoLookupRequest, settingValue, expectedValues, MAX_EXPECTED_BYTES, clipboardText, hyperlinkUrl, nameChanges, propertyTargetsArg, chartDataRequest, reportBody, bareFileName, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportMacros, exportRelink, domainRequest,
 } from './ipc-validate';
 import { defaultSpec } from '../shared/import-text';
 import { MAX_AMONG } from '../shared/record-source';
@@ -754,6 +754,15 @@ describe('the datasheet of a query with multivalued columns asks for their keys'
     expect(sourcePageRequest({ offset: 0, limit: 10, multiKeys: true }).multiKeys).toBe(true);
     expect(sourcePageRequest({ offset: 0, limit: 10 }).multiKeys).toBeUndefined();
     for (const x of [false, 1, 'yes', null]) expect(() => sourcePageRequest({ offset: 0, limit: 10, multiKeys: x })).toThrow(INVALID);
+  });
+});
+
+describe('domainRequest (ColumnHistory)', () => {
+  it('accepts ColumnHistory and a lang of at most 35 characters', () => {
+    expect(domainRequest({ fn: 'ColumnHistory', expr: 'Note', domain: 'T', criteria: '[ID]=1', locale: 'fr-FR', lang: 'fr' })).toEqual({ fn: 'ColumnHistory', expr: 'Note', domain: 'T', criteria: '[ID]=1', locale: 'fr-FR', lang: 'fr' });
+    expect(domainRequest({ fn: 'DLookup', expr: 'a', domain: 'T', criteria: null }).lang).toBeUndefined();
+    expect(domainRequest({ fn: 'ColumnHistory', expr: 'Note', domain: 'T', criteria: 'x', lang: 'x'.repeat(36) }).lang).toBeUndefined();
+    expect(() => domainRequest({ fn: 'Nope', expr: 'a', domain: 'T', criteria: null })).toThrow();
   });
 });
 

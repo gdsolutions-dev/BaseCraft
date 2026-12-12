@@ -208,7 +208,7 @@ function subreports(data: ReportData, env: LayoutEnv, parentOf: (name: string, r
     const spec = r.src.withCharts ? await r.src.withCharts({ master: c.sub!.master, child: c.sub!.child, values }) : r.src.spec;
     const rows = r.index ? (key === null ? [] : (r.index.get(key) ?? []).map((i) => all.rows[i]!)) : all.rows;
     const { pageHeader: _ph, pageFooter: _pf, ...body } = spec;
-    const report = await layoutReport(body, { fields: all.fields, rows }, { ...rest, subPath: [...path, c.sub!.source], parent: (n) => parentOf(n, master) }, { flow: true });
+    const report = await layoutReport(body, { fields: all.fields, rows }, { ...rest, recordSource: r.src.recordSource, subPath: [...path, c.sub!.source], parent: (n) => parentOf(n, master) }, { flow: true });
     const g = pageGeometry(spec.page), items: LaidOutItem[] = [];
     let height = 0;
     for (const b of report.pages[0]?.bands ?? []) {

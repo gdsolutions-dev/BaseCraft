@@ -196,6 +196,10 @@ const api: BasecraftApi = {
     transaction: (op) => ipcRenderer.invoke(CH.rowsTransaction, op),
     lookup: (table, field) => ipcRenderer.invoke(CH.rowsLookup, table, field),
   },
+  history: {
+    list: (table, field, rowid) => ipcRenderer.invoke(CH.historyList, table, field, rowid),
+    counts: (table, fields) => ipcRenderer.invoke(CH.historyCounts, table, fields),
+  },
   attachments: {
     list: (table, field, rowid) => ipcRenderer.invoke(CH.attList, table, field, rowid),
     add: (table, field, rowid) => ipcRenderer.invoke(CH.attAdd, table, field, rowid),

@@ -167,4 +167,15 @@ describe('newFieldProps', () => {
     expect(newFieldProps('number', D)).toMatchObject({ numberSize: 'integer' });
     expect(newFieldProps('currency', D)).toEqual(defaultProps('currency'));
   });
+  it('appendOnly: Long Text only, not calculated, needs a primary key', () => {
+    const ok = t('T', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: true })])
+    expect(validateDesign(ok)).toEqual([])
+    expect(validateDesign(t('T', [f('ID', 'autoNumber'), f('N', 'shortText', { appendOnly: true })]))).toContainEqual({ code: 'appendOnlyType', field: 'N' })
+    expect(validateDesign(t('T', [f('Note', 'longText', { appendOnly: true })]))).toContainEqual({ code: 'appendOnlyNeedsKey', field: 'Note' })
+    expect(validateDesign(t('T', [f('ID', 'autoNumber'), f('C', 'longText', { appendOnly: true, calculated: '[ID]' })]))).toContainEqual({ code: 'appendOnlyType', field: 'C' })
+  })
+  it('changing the type away from longText drops appendOnly', () => {
+    expect(changeType(f('Note', 'longText', { appendOnly: true }).props, 'shortText').appendOnly).toBeUndefined()
+  })
+
 });

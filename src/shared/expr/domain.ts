@@ -10,11 +10,12 @@ import { QUERY_PARSE } from '../query/sql-parser';
 import { fromSerial, infoOf, toText } from './library';
 import type { CellInput } from '../coerce';
 import type { SelectQuery } from '../query/ast';
+import { historyRequest } from './column-history';
 
 export { DOMAIN_FUNCTIONS };
 
 /** What the data engine is asked: the function, then the three texts of the call (members already replaced by their values). */
-export interface DomainRequest { fn: string; expr: string; domain: string; criteria: string | null; params?: Record<string, CellInput>; locale?: string }
+export interface DomainRequest { fn: string; expr: string; domain: string; criteria: string | null; params?: Record<string, CellInput>; locale?: string; /** the UI language of the evaluating side (the « Version » label of ColumnHistory) */ lang?: string }
 /** What the data engine answers: the value, and whether anyone may keep it (not when it depends on the clock, on chance, on an open transaction). */
 export interface DomainAnswer { value: Value; keep: boolean }
 export type DomainRunner = (req: DomainRequest) => Promise<Value>;   // the application's runner gives the value; keeping answers is its business
@@ -115,6 +116,7 @@ export async function domainRequest(fn: string, args: Value[], env: Pick<EvalEnv
     try { e = parseCanonical(t, PARSE); } catch { return t; }   // the engine says what is wrong with it
     return serialize(await bindMembers(e, async (p) => (await env.member!(p)) ?? null));
   };
+  if (fn === 'ColumnHistory') { const h = historyRequest([expr, domain, criteria]); return { ...h, criteria: await bind(h.criteria), locale: env.locale }; }   // (table, column, condition) are the request's domain, expr, criteria
   return { fn, expr: expr.trim() === '*' ? '*' : await bind(expr), domain, criteria: criteria === null ? null : await bind(criteria), locale: env.locale };
 }
 

@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Historia kolumny",
+    "empty": "Brak zapisanych wersji."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "Serwer SQL"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Eksportuj zaznaczony obiekt do formatu RTF", "sharepoint": "Lista programu &SharePoint", "sharepointDesc": "Eksportuj zaznaczony obiekt do programu SharePoint jako listę", "odbc": "Baza danych &ODBC", "odbcDesc": "Eksportuj zaznaczony obiekt do bazy danych ODBC, takiej jak SQL Server", "xml": "Plik &XML", "xmlDesc": "Eksportuj zaznaczony obiekt do pliku XML", "html": "Dokument &HTML", "htmlDesc": "Eksportuj zaznaczony obiekt do dokumentu HTML", "dbf": "Plik d&BASE", "dbfDesc": "Eksportuj zaznaczony obiekt do pliku dBASE", "access": "&Access", "accessDesc": "Eksportuj zaznaczony obiekt do innej bazy danych programu Access"},
     "layoutMenu": {"controlMargins": {"none": "Brak", "narrow": "Wąski", "medium": "Średni", "wide": "Szeroki"}, "controlPadding": {"none": "Brak", "narrow": "Wąski", "medium": "Średni", "wide": "Szeroki"}, "anchoring": {"topLeft": "Lewy górny", "stretchDown": "Rozciągnij w dół", "bottomLeft": "Lewy dolny", "stretchTop": "Rozciągnij w poprzek u góry", "stretchAll": "Rozciągnij w dół i w poprzek", "stretchBottom": "Rozciągnij w poprzek u dołu", "topRight": "Prawy górny", "stretchDownRight": "Rozciągnij w dół i w prawo", "bottomRight": "Prawy dolny"}, "layoutGridlines": {"both": "Tabele i kwerendy", "vertical": "Pion", "horizontal": "Poziom", "top": "Góra", "bottom": "Dół", "outline": "Konspekt", "none": "Brak", "width": "Szerokość", "style": "Styl", "color": "Kolor"}},
     "scrollLeft": "Przewiń wstążkę w lewo",
     "scrollRight": "Przewiń wstążkę w prawo",
@@ -1297,6 +1303,11 @@
     "allowZeroLength": "Zezwalaj na ciąg o zerowej długości",
     "textFormat": "Format tekstu",
     "textFormats": { "plain": "Zwykły tekst", "rich": "Tekst sformatowany" },
+    "appendOnly": "Tylko dołączanie",
+    "appendOnlyDropConfirm_one": "Przy zapisie zostanie usunięta {{count}} wersja historii usuniętego pola lub pola ze zmienionym typem. Kontynuować?",
+    "appendOnlyDropConfirm_few": "Przy zapisie zostaną usunięte {{count}} wersje historii usuniętych pól lub pól ze zmienionym typem. Kontynuować?",
+    "appendOnlyDropConfirm_many": "Przy zapisie zostanie usuniętych {{count}} wersji historii usuniętych pól lub pól ze zmienionym typem. Kontynuować?",
+    "appendOnlyDropConfirm_other": "Przy zapisie zostanie usuniętych {{count}} wersji historii usuniętych pól lub pól ze zmienionym typem. Kontynuować?",
     "showDatePicker": "Pokaż selektor dat",
     "showDatePickerValues": { "forDates": "Dla dat", "never": "Nigdy" },
     "indexed": "Indeksowane",
@@ -1385,6 +1396,8 @@
     "tooManyFields": "Tabela może mieć co najwyżej 1999 pól.",
     "tableDamaged": "nie można odczytać jej definicji: plik wygląda na uszkodzony",
     "autoNumberNotPrimaryKey": "Pole typu Autonumerowanie musi być jedynym kluczem podstawowym tabeli.",
+    "appendOnlyType": "Tylko dołączanie jest dostępne tylko dla pól typu Tekst długi",
+    "appendOnlyNeedsKey": "Tylko dołączanie wymaga klucza podstawowego w tabeli",
     "shortTextSize": "Rozmiar pola typu Tekst krótki to liczba całkowita od 1 do 255.",
     "decimalPrecision": "Precyzja typu Dziesiętna to liczba całkowita od 1 do 28, a jej skala to liczba całkowita od 0 do wartości precyzji.",
     "reservedFieldName": "Nazwy pól rowid, oid i _rowid_ są zarezerwowane.",
@@ -1588,6 +1601,7 @@
       "cut": "Wy&tnij",
       "copy": "&Kopiuj",
       "paste": "Wkle&j",
+      "showColumnHistory": "Pokaż &historię kolumny",
       "insert": "&Wstaw",
       "merge": "&Scal/Podziel",
       "delete": "&Usuń",
@@ -1790,6 +1804,7 @@
       "DStDevP": "Zwraca odchylenie standardowe (populacja) wartości pola tabeli lub kwerendy dla rekordów, które spełniają kryterium.",
       "DVar": "Zwraca wariancję (próba) wartości pola tabeli lub kwerendy dla rekordów, które spełniają kryterium.",
       "DVarP": "Zwraca wariancję (populacja) wartości pola tabeli lub kwerendy dla rekordów, które spełniają kryterium.",
+      "ColumnHistory": "Zwraca wersje pola Tylko dołączanie dla jednego rekordu (spełniającego warunek), od najstarszej, każdą z datą.",
       "IsEmpty": "Wskazuje, czy wartość jest pusta (Empty).",
       "IsError": "Wskazuje, czy wartość jest wartością błędu.",
       "IsMissing": "Wskazuje, czy pominięto argument opcjonalny.",
@@ -2120,6 +2135,11 @@
         "wyrażenie",
         "domena",
         "kryteria"
+      ],
+      "ColumnHistory": [
+        "tabela",
+        "pole",
+        "warunek"
       ],
       "IsEmpty": [
         "wartość"
@@ -4815,6 +4835,10 @@
         "layoutNotCarried_few": "„{{object}}”: {{n}} układy kontrolek nie zostały przeniesione; kontrolki zachowują swoje położenie.",
         "layoutNotCarried_many": "„{{object}}”: {{n}} układów kontrolek nie zostało przeniesionych; kontrolki zachowują swoje położenie.",
         "layoutNotCarried_other": "„{{object}}”: {{n}} układów kontrolek nie zostało przeniesionych; kontrolki zachowują swoje położenie.",
+        "historyDatesNotCarried_one": "„{{object}}”: {{n}} pole „Tylko dołączanie” zachowuje bieżącą wartość jako jedyną wersję, z datą eksportu; wcześniejsze wersje i ich daty nie zostały przeniesione.",
+        "historyDatesNotCarried_few": "„{{object}}”: {{n}} pola „Tylko dołączanie” zachowują bieżące wartości jako jedyną wersję, z datą eksportu; wcześniejsze wersje i ich daty nie zostały przeniesione.",
+        "historyDatesNotCarried_many": "„{{object}}”: {{n}} pól „Tylko dołączanie” zachowuje bieżące wartości jako jedyną wersję, z datą eksportu; wcześniejsze wersje i ich daty nie zostały przeniesione.",
+        "historyDatesNotCarried_other": "„{{object}}”: {{n}} pola „Tylko dołączanie” zachowuje bieżące wartości jako jedyną wersję, z datą eksportu; wcześniejsze wersje i ich daty nie zostały przeniesione.",
         "macroActionNotCarried": "Makro „{{object}}”: akcja {{part}} nie ma odpowiednika w programie Access; zachowano ją jako komentarz.",
         "eventNotCarried": "„{{object}}”, {{part}}: zdarzenie nie zostało przeniesione ({{reason}}).",
         "controlNotCarried": "„{{object}}”: „{{part}}” nie zostało przeniesione ({{reason}}).",

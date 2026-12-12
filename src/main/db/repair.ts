@@ -767,7 +767,7 @@ export async function repairBase(source: string, opts: RepairOptions = {}): Prom
       if (!made) { tables.push({ ...emptyTable(e.name), unreadable: true }); continue; }
       const rep = await copyTable(e.name, null);
       if (e.partial) rep.lostRanges.push(...e.partial);
-      tables.push(rep);
+      (e.name === 'bc_history' ? sysReps : tables).push(rep);   // a bc_ table, not a user table of the report
       await yieldLoop();
     }
     // tables the design lists that the file no longer names
@@ -799,7 +799,7 @@ export async function repairBase(source: string, opts: RepairOptions = {}): Prom
     for (const rep of sysReps) {
       if (!(rep.lostRanges.length || rep.unreadable)) continue;
       const kind: LostKind = rep.name === 'bc_objects' ? 'form' : rep.name === 'bc_resources' ? 'picture' : rep.name === 'bc_attachments' ? 'attachment' : rep.name === 'bc_relations' ? 'relation' : rep.name === 'bc_links' ? 'link' : rep.name === 'bc_sources' ? 'source' : 'table';
-      lost.push({ kind, name: rep.name === 'bc_tables' || rep.name === 'bc_fields' ? rep.name : null, n: rep.lostCount ?? undefined });
+      lost.push({ kind, name: rep.name === 'bc_tables' || rep.name === 'bc_fields' || rep.name === 'bc_history' ? rep.name : null, n: rep.lostCount ?? undefined });
     }
     for (const t of tables) if (!t.unreadable) t.suspect = suspectRows(out, t.name);
     // the autonumber counters

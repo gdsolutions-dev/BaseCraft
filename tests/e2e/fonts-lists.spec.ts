@@ -47,11 +47,18 @@ for (const doubled of [false, true]) test(`font lists: order, headings, typing b
       mo.observe(document.body, { childList: true, subtree: true });
       (document.querySelector(`[data-testid="${id}-toggle"]`) as HTMLElement).click();
     }), id);
-    const small = await opening('cmd-fontSize');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('cmd-fontSize-list')).toHaveCount(0);
-    const inPage = await opening('cmd-font');
-    console.log(`FONT-LIST-OPEN-MS ${doubled ? 'doubled ' : ''}${Math.round(inPage)} (size list ${Math.round(small)})`);
+    // The least of three openings each, taken one after the other: one slow sample (CI saw 372 ms once, 22 ms in the other runs) is the runner's
+    // load, a list that is really slow is slow every time.
+    const times = { 'cmd-fontSize': [] as number[], 'cmd-font': [] as number[] };
+    for (let i = 0; i < 3; i++) for (const id of ['cmd-fontSize', 'cmd-font'] as const) {
+      times[id].push(await opening(id));
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId(`${id}-list`)).toHaveCount(0);
+    }
+    const small = Math.min(...times['cmd-fontSize']), inPage = Math.min(...times['cmd-font']);
+    console.log(`FONT-LIST-OPEN-MS ${doubled ? 'doubled ' : ''}${Math.round(inPage)} (size list ${Math.round(small)}; all ${times['cmd-font'].map(Math.round)} / ${times['cmd-fontSize'].map(Math.round)})`);
+    await page.getByTestId('cmd-font-toggle').click();   // the list is read below
+    await expect(page.getByTestId('cmd-font-list')).toBeVisible();
     expect(inPage).toBeLessThan(Math.max(250, small * 3 + 100));
     const list = page.getByTestId('cmd-font-list');
     await list.waitFor();

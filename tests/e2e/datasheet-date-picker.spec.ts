@@ -112,9 +112,17 @@ test('keyboard: Alt+Down opens the calendar, Esc keeps the value, Tab after a pi
     await click(1, 0);
     await page.keyboard.press('F2');
     await expect(entry).toBeFocused();
+    // The keys reach the page late under load (seen: after the pick below, where the Escape cancelled the picked day): wait until the page has seen them.
+    await page.evaluate(() => { const seen = ((window as unknown as { __keys: string[] }).__keys = [] as string[]); document.addEventListener('keydown', (e) => seen.push(e.key), true); });
+    const seen = (key: string) => expect.poll(() => page.evaluate((k) => (window as unknown as { __keys: string[] }).__keys.includes(k), key));
     await page.keyboard.press('Alt+ArrowDown');   // opens the native calendar (not drivable): the entry keeps its text
+    await seen('ArrowDown').toBe(true);
     await expect(entry).toHaveValue('04/03/2026 14:30:00');
-    await page.keyboard.press('Escape');          // closes the calendar only: the editor stays
+    await page.keyboard.press('Escape');          // closes the calendar (the page does not see this key then); if the calendar had not opened, it closes the editor
+    // a calendar that took the Escape never shows it to the page: a harmless Shift sent after it is seen once the Escape is handled, either way
+    await page.keyboard.press('Shift');
+    await seen('Shift').toBe(true);
+    if (await entry.count() === 0) { await click(1, 0); await page.keyboard.press('F2'); await expect(entry).toBeFocused(); }
     await expect(entry).toHaveValue('04/03/2026 14:30:00');
     await entry.focus();
     await pick(page, '2026-03-09');

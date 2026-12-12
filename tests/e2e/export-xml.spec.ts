@@ -31,7 +31,11 @@ test('XML: export a table, import it as a new table; Saved Exports run and delet
     // Export XML of the selected table, and keep its steps
     await page.getByTestId('ribbon-tab-externalData').click();
     await page.getByTestId('nav-item-Clients').click();
-    await page.getByTestId('cmd-exportXml').click();
+    await page.getByTestId('cmd-exportMore').click();   // XML File is in More, as in Access
+    await expect(page.getByTestId('export-more-odbc')).toBeEnabled();
+    await expect(page.getByTestId('export-more-sharepoint')).toBeDisabled();
+    await expect(page.getByTestId('export-more-access')).toBeEnabled();
+    await page.getByTestId('export-more-xml').click();
     await finish(page, 4, 'Clients en XML');
     const text = readFileSync(xml, 'utf8');
     expect(text).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\r\n<dataroot /);

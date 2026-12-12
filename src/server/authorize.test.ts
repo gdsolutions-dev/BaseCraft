@@ -63,6 +63,15 @@ describe('authorization matrix', () => {
     expect(refused(staff, 'domainRun', dom('Clients', 'DLookup("Nom","Salaries")'))).toBe('bc:invalidArgument');
     expect(refused(staff, 'domainRun', null)).toBe('bc:notFound');
   });
+  it('ColumnHistory (a domain call: table, column, condition) is refused for a table the account may not read, as DLookup', () => {
+    const ch = (domain: string, criteria: string | null = '[Id]=1') => ({ fn: 'ColumnHistory', expr: 'Remarks', domain, criteria });
+    expect(refused(staff, 'domainRun', ch('Clients'))).toBe(false);
+    expect(refused(staff, 'domainRun', ch('[Clients]'))).toBe(false);
+    expect(refused(staff, 'domainRun', ch('Salaries'))).toBe('bc:notFound');
+    expect(refused(staff, 'domainRun', ch('[Salaries]'))).toBe('bc:notFound');
+    expect(refused(hr, 'domainRun', ch('Salaries'))).toBe(false);
+    expect(refused(staff, 'domainRun', ch('Clients', 'Id In (SELECT Id FROM Salaries)'))).toBe('bc:invalidArgument');
+  });
   it('objects: get by kind and role, list filtered', () => {
     expect(refused(staff, 'objectsGet', 'form', 'Home')).toBe(false);
     expect(refused(staff, 'objectsGet', 'form', 'Admin')).toBe('bc:notFound');

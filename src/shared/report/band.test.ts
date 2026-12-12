@@ -113,6 +113,15 @@ describe('formatBand: values', () => {
     const b = await fmt(sec([tb('A', '=Sum([Page])'), tb('P', '=[Pages] + 1')]), row(), { ctx: { page: 3, pages: null } });
     expect(text(b, 'A')).toBe('#Nom?'); expect(text(b, 'P')).toBe('1');   // pages inconnu au premier passage : 0
   });
+  it('a bare [RecordSource] is the report record source; a field of that name wins', async () => {
+    const b = await fmt(sec([tb('R', '=[RecordSource]')]), row(), { env: { recordSource: 'Opportunités' } });
+    expect(text(b, 'R')).toBe('Opportunités');
+    const f = [...FIELDS, sf('RecordSource', 'shortText')];
+    const spec = readReport({ formatVersion: '1.0', recordSource: null, props: {}, sections: [sec([tb('R', '=[RecordSource]')])] }, f).detail!;
+    const env: LayoutEnv = { ...fr, now: () => new Date(0), errorText: { error: '#Erreur', name: '#Nom?' }, recordSource: 'Opportunités' };
+    const b2 = await formatBand(spec, { fields: f, rows: [[...stored({}), 'mine']] }, { row: 0, scope: [0], page: 1, pages: null, formatCount: 1 }, env);
+    expect(text(b2, 'R')).toBe('mine');
+  });
   it('a provisional [Pages] is Null for the evaluator, « ? » only alone or in a text: one evaluation, a user function called once', async () => {
     let calls = 0;
     setUserFunctions(['fn']);

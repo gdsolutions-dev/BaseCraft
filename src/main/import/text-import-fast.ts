@@ -95,7 +95,7 @@ export interface FastImport {
  * default, Required, Yes/No filler), calculated, an attachment or ruled; a table rule; a data macro that fires on insert; text keys.
  */
 export function fastImport(db: DatabaseSync, design: TableDesign, columns: (string | null)[], spec: ImportSpec, exact: boolean, info: LocaleInfo): FastImport | null {
-  if (design.validationRule) return null;
+  if (design.validationRule || design.fields.some((fd) => fd.props.type === 'longText' && fd.props.appendOnly)) return null;   // a version per write: the slow lane
   const events = dataMacrosOf(db, design).events;
   if (events?.beforeChange || events?.afterInsert) return null;
   const mapped = new Set(columns.filter((c): c is string => c !== null));

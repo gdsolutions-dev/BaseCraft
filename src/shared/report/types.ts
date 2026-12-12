@@ -49,6 +49,8 @@ export interface LayoutEnv { locale: string; lang: 'fr' | 'en'; fourDigitYear?: 
   chartLabels?: import('../chart/option').ChartLabels;
   /** The condition the report opened with (OpenReport's Where Condition or its own Filter): [Report].[Filter], [Report].[FilterOn]. */
   filter?: string | undefined;
+  /** D9: the report's record source (a table or query name, or the SQL text): a bare [RecordSource] in its expressions. */
+  recordSource?: string | undefined;
   hooks?: LayoutHooks; signal?: AbortSignal; tick?(): Promise<void>;
   /** [Forms]! / [Reports]! / [TempVars]! in the report's own expressions (absent: unknownField, #Nom?). */
   member?(path: string[]): Value | Promise<Value>;
@@ -63,7 +65,7 @@ export interface LayoutEnv { locale: string; lang: 'fr' | 'en'; fourDigitYear?: 
   subPath?: string[];
   /** A control of the main report, read from a subreport as [Parent]![x]. */
   parent?(name: string): Promise<Value> }
-export interface SubreportSource { spec: ReportSpec; data: ReportData;
+export interface SubreportSource { spec: ReportSpec; data: ReportData; recordSource?: string | undefined;
   /** The subreport's spec with its charts' data read for one master record (their Link Master / Child Fields = the control's; charts-V02); absent: it holds no chart. */
   withCharts?(link: { master: string[]; child: string[]; values: import('../coerce').CellInput[] | null }): Promise<ReportSpec> }
 /** A subreport laid out for one row of its master: items relative to the inside of its control, and the content's height. */

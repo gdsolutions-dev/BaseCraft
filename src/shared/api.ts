@@ -418,6 +418,8 @@ export const CH = {
   rowsDelete: 'bc:rows:delete',
   rowsLookup: 'bc:rows:lookup',
   rowsTransaction: 'bc:rows:transaction',
+  historyList: 'bc:history:list', // Append Only: the versions of one saved cell (« Show column history »)
+  historyCounts: 'bc:history:counts', // the Design view's drop confirmation: versions per field (design channel)
   attList: 'bc:attachments:list', // C5: the files of an Attachment cell (table, field, row)
   attAdd: 'bc:attachments:add', // main asks for the files (system dialog), reads them (25 MB each) and stores them
   attRemove: 'bc:attachments:remove',
@@ -837,6 +839,11 @@ export interface BasecraftApi {
   /** Attachment fields (C5): `rowid` is the row's reference as the datasheet read it. Reads work read-only; add and remove reject
    *  bc:readOnly. Other rejections: bc:invalidArgument (not an Attachment field), bc:notFound, bc:attachmentTooLarge (a file over
    *  25 MB, nothing added), bc:serverNotSupported (a server link). */
+  /** Append Only history (Long Text): `list` the dated versions of a saved record's field, oldest first; `counts` the versions held per field of the table. */
+  history: {
+    list(table: string, field: string, rowid: number): Promise<{ at: string; text: string }[]>;
+    counts(table: string, fields: string[]): Promise<Record<string, number>>;
+  };
   attachments: {
     list(table: string, field: string, rowid: RowRef): Promise<AttachmentInfo[]>;
     /** The names stored; [] when the dialog is cancelled. */

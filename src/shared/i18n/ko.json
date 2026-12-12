@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "열 기록",
+    "empty": "기록된 버전이 없습니다."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "Word(&W)", "rtfDesc": "선택한 개체를 서식 있는 텍스트 형식으로 내보냅니다", "sharepoint": "SharePoint 목록(&S)", "sharepointDesc": "선택한 개체를 SharePoint에 목록으로 내보냅니다", "odbc": "ODBC 데이터베이스(&O)", "odbcDesc": "선택한 개체를 SQL Server 같은 ODBC 데이터베이스로 내보냅니다", "xml": "XML 파일(&X)", "xmlDesc": "선택한 개체를 XML 파일로 내보냅니다", "html": "HTML 문서(&H)", "htmlDesc": "선택한 개체를 HTML 문서로 내보냅니다", "dbf": "dBASE 파일(&B)", "dbfDesc": "선택한 개체를 dBASE 파일로 내보냅니다", "access": "Access(&A)", "accessDesc": "선택한 개체를 다른 Access 데이터베이스로 내보냅니다"},
     "layoutMenu": {"controlMargins": {"none": "없음", "narrow": "좁게", "medium": "보통", "wide": "넓게"}, "controlPadding": {"none": "없음", "narrow": "좁게", "medium": "보통", "wide": "넓게"}, "anchoring": {"topLeft": "왼쪽 위", "stretchDown": "아래로 늘이기", "bottomLeft": "왼쪽 아래", "stretchTop": "위쪽 가로로 늘이기", "stretchAll": "아래로 및 가로로 늘이기", "stretchBottom": "아래쪽 가로로 늘이기", "topRight": "오른쪽 위", "stretchDownRight": "아래로 및 오른쪽으로 늘이기", "bottomRight": "오른쪽 아래"}, "layoutGridlines": {"both": "모두(O)", "vertical": "세로", "horizontal": "가로", "top": "위쪽", "bottom": "아래쪽", "outline": "외곽선(O)", "none": "없음", "width": "두께", "style": "스타일", "color": "색"}},
     "scrollLeft": "리본 메뉴를 왼쪽으로 스크롤",
     "scrollRight": "리본 메뉴를 오른쪽으로 스크롤",
@@ -1267,6 +1273,8 @@
     "allowZeroLength": "빈 문자열 허용",
     "textFormat": "텍스트 형식",
     "textFormats": { "plain": "일반 텍스트", "rich": "서식 있는 텍스트" },
+    "appendOnly": "추가만",
+    "appendOnlyDropConfirm_other": "저장하면 삭제했거나 형식을 변경한 필드의 기록({{count}}개 버전)이 삭제됩니다. 계속하시겠습니까?",
     "showDatePicker": "날짜 선택 표시",
     "showDatePickerValues": { "forDates": "날짜용", "never": "안 함" },
     "indexed": "인덱싱됨",
@@ -1355,6 +1363,8 @@
     "tooManyFields": "테이블에는 필드를 최대 1,999개까지 둘 수 있습니다.",
     "tableDamaged": "정의를 읽을 수 없습니다. 파일이 손상된 것으로 보입니다",
     "autoNumberNotPrimaryKey": "일련 번호 필드는 테이블의 유일한 기본 키여야 합니다.",
+    "appendOnlyType": "'추가만'은 긴 텍스트 필드에만 사용할 수 있습니다",
+    "appendOnlyNeedsKey": "'추가만'을 사용하려면 테이블에 기본 키가 있어야 합니다",
     "shortTextSize": "짧은 텍스트 필드의 크기는 1에서 255 사이의 정수여야 합니다.",
     "decimalPrecision": "10진수의 전체 자릿수는 1에서 28 사이의 정수이고, 소수 자릿수는 0에서 전체 자릿수 사이의 정수여야 합니다.",
     "reservedFieldName": "필드 이름 rowid, oid, _rowid_는 예약되어 있습니다.",
@@ -1543,6 +1553,7 @@
       "cut": "잘라내기(&T)",
       "copy": "복사(&Q)",
       "paste": "붙여넣기(&P)",
+      "showColumnHistory": "열 기록 표시(&H)",
       "insert": "삽입(&I)",
       "merge": "병합/분할(&M)",
       "delete": "삭제(&D)",
@@ -1745,6 +1756,7 @@
       "DStDevP": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 표준 편차(모집단)를 반환합니다.",
       "DVar": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 분산(표본)을 반환합니다.",
       "DVarP": "조건을 만족하는 레코드에 대해 테이블 또는 쿼리 필드 값의 분산(모집단)을 반환합니다.",
+      "ColumnHistory": "조건을 만족하는 레코드 하나에 대해 추가 전용 필드의 버전을 날짜와 함께 오래된 순서로 반환합니다.",
       "IsEmpty": "값이 Empty(값 없음)인지 여부를 반환합니다.",
       "IsError": "값이 오류 값인지 여부를 반환합니다.",
       "IsMissing": "선택적 인수가 생략되었는지 여부를 반환합니다.",
@@ -2074,6 +2086,11 @@
       "DVarP": [
         "식",
         "도메인",
+        "조건"
+      ],
+      "ColumnHistory": [
+        "테이블",
+        "필드",
         "조건"
       ],
       "IsEmpty": [
@@ -4698,6 +4715,7 @@
         "moduleExported": "모듈 “{{object}}”을(를) 내보냈습니다.",
         "codeFromPython": "“{{object}}”: 코드가 Python으로 작성되어 VBA 주석으로 파일에 들어 있습니다. VBA로 다시 작성해야 합니다.",
         "layoutNotCarried": "“{{object}}”: 컨트롤 레이아웃 {{n}}개는 옮기지 못했습니다. 컨트롤은 위치를 그대로 유지합니다.",
+        "historyDatesNotCarried": "“{{object}}”: 추가 전용 필드 {{n}}개는 현재 값이 내보내기 날짜의 단일 버전으로 저장됩니다. 이전 버전과 그 날짜는 옮기지 못했습니다.",
         "macroActionNotCarried": "매크로 “{{object}}”: {{part}} 동작에 해당하는 Access 동작이 없어 주석으로 남겼습니다.",
         "eventNotCarried": "“{{object}}”, {{part}}: 이벤트를 옮기지 못했습니다({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}”을(를) 옮기지 못했습니다({{reason}}).",

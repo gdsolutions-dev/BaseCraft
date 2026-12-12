@@ -18,7 +18,7 @@ const COMPLEX = 0x12; // column type: attachment or multi-value
 export const OFF = { columns: 45, logical: 47, real: 51, realStart: 63, realEntry: 12, column: 25, colNum: 5, realDef: 52, logicalDef: 28, realMax: 10 };
 
 /** The properties DAO reports for a field, which the export keeps in `props` (the rest are fields of the export entry itself). */
-const FIELD_PROPS = ['Caption', 'Description', 'Format', 'InputMask', 'ShowDatePicker', 'DecimalPlaces', 'TextFormat', 'DisplayControl', 'RowSourceType', 'RowSource',
+const FIELD_PROPS = ['Caption', 'Description', 'Format', 'InputMask', 'ShowDatePicker', 'DecimalPlaces', 'TextFormat', 'AppendOnly', 'DisplayControl', 'RowSourceType', 'RowSource',
   'BoundColumn', 'ColumnCount', 'ColumnHeads', 'ColumnWidths', 'ListRows', 'ListWidth', 'LimitToList', 'AllowValueListEdits', 'Expression'];
 
 /** The properties of a field the export keeps (the display ones DAO restores), as the file stores them. */

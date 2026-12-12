@@ -92,7 +92,7 @@ export async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, dat
     return await evaluate(provisional ? shownPages(src.expr) : src.expr, { ...base, field: (name) => { if (totals.has(name)) return totals.get(name)!;
       if (name === SHOWN_PAGES) { const c = ctx.refs?.('Pages', ctx); return c ? read(c) : column('Pages') < 0 ? str('?') : field('Pages'); }   // a control named Pages wins, as in the full layout
       const r = ctx.refs?.(name, ctx);   // a control wins over a field of the same name (measured in Access)
-      return r ? read(r) : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? (ctx.pages === null ? (provisional ? null : num(0)) : num(ctx.pages)) : field(name); } });
+      return r ? read(r) : page(name, 'Page') ? num(ctx.page) : page(name, 'Pages') ? (ctx.pages === null ? (provisional ? null : num(0)) : num(ctx.pages)) : page(name, 'RecordSource') && env.recordSource !== undefined ? str(env.recordSource) : field(name); } });
   } catch (e) {
     if (e instanceof RefError) return e.text;
     if (e instanceof ExprRuntimeError) return e.code === 'unknownField' || e.code === 'unknownFunction' || e.code === 'contentDisabled' ? env.errorText.name : env.errorText.error;

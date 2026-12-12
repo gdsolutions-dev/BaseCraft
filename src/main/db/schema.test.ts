@@ -86,6 +86,21 @@ describe('schema', () => {
     for (const k of ['defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'lookup']) expect(cleared[k]).toBeUndefined();
   });
 
+  it('appendOnly and textFormat cleared stay cleared after save and reload', () => {
+    createTable(db, t('T', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: true, textFormat: 'rich' })]));
+    expect(tableDesign(db, 'T').fields[1]!.props).toMatchObject({ appendOnly: true, textFormat: 'rich' });
+    writeTableMetadata(db, t('T', [f('ID', 'autoNumber'), f('Note', 'longText')]));
+    expect(tableDesign(db, 'T').fields[1]!.props.appendOnly).toBeUndefined();
+    expect(tableDesign(db, 'T').fields[1]!.props.textFormat).toBeUndefined();
+    writeTableMetadata(db, t('T', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: false })]));
+    expect(tableDesign(db, 'T').fields[1]!.props.appendOnly).toBeFalsy();
+  });
+
+  it('a non-boolean appendOnly makes the props unusable', () => {
+    expect(usableProps({ ...f('N', 'longText').props, appendOnly: 'yes' })).toBe(false);
+    expect(usableProps({ ...f('N', 'longText').props, appendOnly: true })).toBe(true);
+  });
+
   it('Show Date Picker round-trips and clearing removes it; a type change away from Date/Time drops it', () => {
     createTable(db, t('T', [f('D', 'dateTime', { showDatePicker: 'never' })]));
     expect(tableDesign(db, 'T').fields[0]!.props.showDatePicker).toBe('never');

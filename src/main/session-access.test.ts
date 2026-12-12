@@ -17,6 +17,14 @@ vi.mock('./import/access-export', async (orig) => {
   return { ...real, hasAccess: () => !noAccess && real.hasAccess() };
 });
 
+// The file's own properties (readFileStructure): `fileStructure` replaces them for one test, `structureReads` counts the reads.
+let fileStructure: (() => unknown) | null = null;
+const structureReads = vi.fn();
+vi.mock('./import/access-file-structure', async (orig) => {
+  const real = await orig<typeof import('./import/access-file-structure')>();
+  return { ...real, readFileStructure: (...a: Parameters<typeof real.readFileStructure>) => { structureReads(); return fileStructure ? fileStructure() : real.readFileStructure(...a); } };
+});
+
 // C2 Task 3: a front-end with a local Notes; Ventes.accdb (`access`) and Ventes-mdp.accdb (`protectedCopy`) copied beside it.
 const fixture = (name: string) => join(__dirname, '../../tests/fixtures/access', name);
 let dir: string;
@@ -278,6 +286,24 @@ describe('Access import with the exact structure (E2 Task 4)', () => {
   it.skipIf(!present)('without the flag nothing changes', async () => {
     const r = await s.importAccessTables(complet, ['Clients'], undefined, { kind: 'folder', dir: FIXTURE });
     expect(r.ok && r.report.lines.at(-1)).toEqual({ code: 'tablesOnly' });
+  });
+  it('an export folder that lacks AppendOnly gets it from the own properties of the file, read once; the file alone reads once too', async () => {
+    const folder = join(dir, 'export');
+    fs.cpSync(join(__dirname, '../../tests/fixtures/access/Ventes-complet.export'), folder, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8').replace(/^﻿/, ''));
+    writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ ...manifest, source: 'Ventes.accdb' }));
+    const real = JSON.parse(readFileSync(join(folder, 'structure.json'), 'utf8').replace(/^﻿/, '')) as { tables: { name: string; fields: { name: string; props?: Record<string, unknown> }[] }[] };
+    fileStructure = () => ({ ...real, tables: real.tables.map((t) => ({ ...t, fields: t.fields.map((x) => ({ ...x, props: { ...x.props, ...(t.name === 'Clients' && x.name === 'Remarque' ? { AppendOnly: true } : {}) } })) })) }).tables;
+    try {
+      structureReads.mockClear();
+      const r = await s.importAccessTables(access, ['Clients'], undefined, { kind: 'folder', dir: folder });
+      expect(r.ok).toBe(true);
+      expect(s.tableDesign('Clients').fields.find((x) => x.name === 'Remarque')!.props.appendOnly).toBe(true);
+      expect(structureReads).toHaveBeenCalledTimes(1);
+      structureReads.mockClear();
+      await s.importAccessTables(access, ['Commandes'], undefined);   // no structure source: the file alone, still one read
+      expect(structureReads).toHaveBeenCalledTimes(1);
+    } finally { fileStructure = null; }
   });
   it('kind access without Access: failure noAccess, nothing created, no temporary folder', async () => {
     noAccess = true;

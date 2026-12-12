@@ -216,6 +216,22 @@ export function toSaveRequest(m: DesignModel, tableName: string, allowDataLoss: 
   };
 }
 
+/** The versions the save would delete: those of a saved field the design drops or retypes away from Long Text. `counts`: versions per saved field name (api.history.counts). */
+export function historyAtRisk(m: DesignModel, counts: Record<string, number>): number {
+  return Object.entries(counts).reduce((sum, [field, n]) => {
+    const r = m.rows.find((x) => x.sourceName === field);
+    return sum + (n > 0 && (!r || r.props.type !== 'longText') ? n : 0);
+  }, 0);
+}
+
+/** The saved fields' version counts; a server link has no history (bc:serverNotSupported: none). Any other failure is thrown: the save must not delete versions it could not count. */
+export async function savedHistoryCounts(read: () => Promise<Record<string, number>>): Promise<Record<string, number>> {
+  try { return await read(); } catch (e) {
+    if (String((e as Error)?.message ?? e).includes('bc:serverNotSupported')) return {};
+    throw e;
+  }
+}
+
 /** Access's "Yes" to "no primary key": an existing AutoNumber becomes the key, else a new one is added at the top. */
 export function withDefaultPrimaryKey(m: DesignModel, idName: string): DesignModel {
   const auto = m.rows.findIndex((r) => r.props.type === 'autoNumber');

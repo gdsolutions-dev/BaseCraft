@@ -209,37 +209,20 @@ export async function exportObjectAs(modal: ModalApi, kind: ObjectKind, name: st
 /** The line a report's export ends with: the records are exported, not the layout. */
 export const reportNote = (kind: ObjectKind): string | undefined => kind === 'report' ? i18n.t('exchange.reportRecordsOnly') : undefined;
 export type ObjectKind = 'table' | 'query' | 'form' | 'report';
-/** The Navigation Pane's Export submenu and the ribbon's More list offer the same entries; `kind` decides what is greyed and why. */
-export interface MoreEntry { id: string; labelKey: string; /** greyed: the tooltip's key */ titleKey?: string; /** what a click does: an export format or one of the targets */ choice?: ExportFormat | 'odbc' | 'access' }
+/** The ribbon's More list, Access's own (Word, SharePoint List, ODBC Database, XML File, HTML Document, dBASE File), then Access (title and description:
+ *  ribbon.exportMore.<id> and <id>Desc). `kind` decides what is greyed and why (the tooltip, as in the Navigation Pane's Export submenu). */
+export type MoreChoice = ExportFormat | 'odbc' | 'access';
+export interface MoreEntry { id: 'rtf' | 'sharepoint' | 'odbc' | 'xml' | 'html' | 'dbf' | 'access'; /** greyed: the tooltip's key */ titleKey?: string; /** what a click does */ choice?: MoreChoice }
 export const moreEntries = (kind: ObjectKind): MoreEntry[] => {
-  const dataOnly = kind === 'table' || kind === 'query';
-  const tableOnly = (id: string, labelKey: string, choice: MoreEntry['choice']): MoreEntry => dataOnly ? { id, labelKey, choice } : { id, labelKey, titleKey: 'nav.menu.exportTableOnly' };
-  return [
-    { id: 'rtf', labelKey: 'nav.menu.exportRtf', choice: 'rtf' },
-    ...(kind === 'report' ? [] : [{ id: 'pdf', labelKey: 'nav.menu.exportPdf', choice: 'pdf' as const }]),
-    { id: 'html', labelKey: 'nav.menu.exportHtml', choice: 'html' },
-    { id: 'access', labelKey: 'nav.menu.exportAccess', choice: 'access' },
-    tableOnly('odbc', 'nav.menu.exportOdbc', 'odbc'),
-    tableOnly('dbf', 'nav.menu.exportDbf', 'dbf'),
-    tableOnly('merge', 'nav.menu.exportMerge', 'merge'),
-    { id: 'dataverse', labelKey: 'nav.menu.exportDataverse', titleKey: 'nav.menu.exportOnline' },
-    { id: 'sharepoint', labelKey: 'nav.menu.exportSharePoint', titleKey: 'nav.menu.exportOnline' },
-  ];
+  const tableOnly = (id: 'odbc' | 'dbf'): MoreEntry => kind === 'table' || kind === 'query' ? { id, choice: id } : { id, titleKey: 'nav.menu.exportTableOnly' };
+  return [{ id: 'rtf', choice: 'rtf' }, { id: 'sharepoint', titleKey: 'nav.menu.exportOnline' }, tableOnly('odbc'), { id: 'xml', choice: 'xml' }, { id: 'html', choice: 'html' }, tableOnly('dbf'), { id: 'access', choice: 'access' }];
 };
-const plain = (label: string): string => label.replace(/\(&.\)/g, '').replace(/&/g, '');
+/** The More menu under the ribbon button (ExternalDataMenus.tsx registers `choose`): the entry picked, null when it is closed without one. */
+export const exportMoreOps: { choose?: (kind: ObjectKind) => Promise<MoreChoice | null> } = {};
 
-/** External Data › More: the formats beyond the ribbon's buttons, with the same greyed entries and tooltips as the Navigation Pane's Export submenu. */
-export function chooseMoreExport(modal: ModalApi, kind: ObjectKind): Promise<MoreEntry['choice'] | null> {
-  const t = i18n.t.bind(i18n);
-  return modal.custom<NonNullable<MoreEntry['choice']>>((close) => createElement('div', { className: 'modal-buttons' },
-    ...moreEntries(kind).map((e) =>
-      createElement('button', { key: e.id, type: 'button', className: e.id === 'rtf' ? 'btn btn-primary' : 'btn', 'data-testid': `export-more-${e.id}`,
-        ...(e.titleKey ? { disabled: true, 'aria-disabled': true, title: t(e.titleKey) } : { onClick: () => close(e.choice!) }) }, plain(t(e.labelKey)))),
-    createElement('button', { type: 'button', className: 'btn', 'data-testid': 'export-more-cancel', onClick: () => close(null) }, t('dialog.button.cancel'))), { titleKey: 'ribbon.cmd.exportMore' });
-}
 /** External Data › More, chosen and run: `run` exports the object the ribbon acts on in a format; Access and ODBC take the object by name. */
 export async function moreExport(modal: ModalApi, kind: ObjectKind, name: string, run: (format: ExportFormat) => Promise<void>): Promise<void> {
-  const c = await chooseMoreExport(modal, kind);
+  const c = await exportMoreOps.choose?.(kind);
   if (!c) return;
   if (c === 'access') return exportObjectToAccess(modal, kind, name);
   if (c === 'odbc') return exportToServer(modal, kind === 'query' ? 'query' : 'table', name);

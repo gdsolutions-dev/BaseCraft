@@ -6,7 +6,7 @@ import { BUILTIN_THEMES, DEFAULT_THEME, shade } from '../../shared/design/theme'
 import type { DesignDoc } from '../../shared/design/model';
 import { defaultProps } from '../../shared/field-types';
 import { ReportLoadError } from '../../shared/report/types';
-import { DATA_PAGE, docParameters, loadDocCharts, layoutSavedReport, loadDocData, loadReportData, printRequestFor, reportFilter, zoomFor } from './load';
+import { subreportLoader, DATA_PAGE, docParameters, loadDocCharts, layoutSavedReport, loadDocData, loadReportData, printRequestFor, reportFilter, zoomFor } from './load';
 
 const FIELDS = [{ name: 'N', type: 'number' as const, props: { type: 'number' as const } }] as unknown as SourceInfo['fields'];
 
@@ -300,6 +300,21 @@ describe('loadDocCharts (F4)', () => {
     expect(Object.values(out).map((d) => [d.rows.length, d.error])).toEqual(Object.values(out).map(() => [0, 'notFound']));
     expect(Object.keys(out).length).toBeGreaterThan(0);
     expect(Object.values(await loadDocCharts({ charts: { data: () => Promise.reject(new Error('boom')) } }, doc)).map((d) => d.error)[0]).toBe('failed');
+  });
+});
+
+describe('recordSource of the env', () => {
+  it('is the name of a table or query, the SQL text of an sql source, undefined without one', () => {
+    const of = (recordSource: unknown) => reportFilter({ props: {}, recordSource } as never).recordSource;
+    expect(of({ kind: 'table', name: 'Opportunités' })).toBe('Opportunités');
+    expect(of({ kind: 'query', name: 'Q' })).toBe('Q');
+    expect(of({ kind: 'sql', sql: 'SELECT 1' })).toBe('SELECT 1');
+    expect(of(null)).toBeUndefined();
+  });
+  it('a subreport has its own', async () => {
+    const api = { objects: { get: async () => ({ definition: { formatVersion: '1.0', recordSource: { kind: 'table', name: 'Lignes' }, props: {}, sections: [] } }) },
+      sources: { describe: async () => ({ fields: FIELDS, updatable: false, parameters: [] }), page: async () => ({ rows: [], rowids: [], total: 0 }) } } as never;
+    expect((await subreportLoader(api)('L'))?.recordSource).toBe('Lignes');
   });
 });
 

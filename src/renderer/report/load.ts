@@ -138,8 +138,11 @@ export function reportWhere(doc: DesignDoc, where?: string): string | undefined 
   return where || f || undefined;
 }
 
+/** D9: LayoutEnv's `recordSource`: the name of a table or query, the SQL text of an sql source (none: absent). */
+const recordSourceText = (doc: DesignDoc): string | undefined => { const s = doc.recordSource; return s ? (s.kind === 'sql' ? s.sql : s.name) : undefined; };
+
 /** LayoutEnv's `filter`: the report's [Report].[Filter] (none: absent). */
-export const reportFilter = (doc: DesignDoc, where?: string): { filter: string | undefined } => ({ filter: reportWhere(doc, where) });   // always set: a subreport never inherits its parent's
+export const reportFilter = (doc: DesignDoc, where?: string): { filter: string | undefined; recordSource: string | undefined } => ({ filter: reportWhere(doc, where), recordSource: recordSourceText(doc) });   // always set: a subreport never inherits its parent's
 
 /** Step 3: every row of the record source (none without one), with the parameter values (docParameters) and the Where
  *  Condition on every page read; `max`: at most that many rows. */
@@ -208,7 +211,7 @@ export function subreportLoader(api: Pick<BasecraftApi, 'objects' | 'sources'> &
         const labels = chartLabels ? { chartLabels } : {};
         // charts of a subreport are read per master record (its link), when the layout asks: withCharts
         const withCharts = api.charts && chartControls(doc).length ? async (link: { master: string[]; child: string[]; values: CellInput[] | null }) => readReport(doc, data.fields, { ...labels, charts: await loadDocCharts({ charts: api.charts! }, doc, undefined, undefined, link) }) : undefined;
-        return { spec: readReport(doc, data.fields, labels), data, ...(withCharts ? { withCharts } : {}) };
+        return { spec: readReport(doc, data.fields, labels), data, recordSource: recordSourceText(doc), ...(withCharts ? { withCharts } : {}) };
       } catch (e) {
         if ((e as Error | null)?.name === 'AbortError') throw e;
         return null;

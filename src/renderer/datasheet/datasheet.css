@@ -97,6 +97,8 @@
 .ff-box { display: flex; flex-direction: column; gap: var(--bc-space-3); width: min(720px, 85vw); max-width: 100%; box-sizing: border-box; }
 .ff-box input[type="text"], .ff-box select { min-width: 0; width: 100%; box-sizing: border-box; }
 .ff-box .modal-buttons { flex-wrap: wrap; }
+/* the column history box: as wide as the other BaseCraft dialogs, long versions wrap */
+.modal:has(.ch-box) { width: min(640px, 100%); }
 .ff-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
 .ff-tabs button { padding: 2px 10px; border: 1px solid var(--bc-border); border-bottom: none; background: transparent; }
 .ff-tabs button.is-on { background: var(--bc-surface-2, var(--bc-border)); font-weight: 600; }

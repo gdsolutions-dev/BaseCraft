@@ -16,6 +16,7 @@ import { printAccessSql } from '../../shared/query/print';
 import { parseSql } from '../../shared/query/sql-parser';
 import { listRelations, listTables, tableDesign } from '../db/schema';
 import { parseObject } from '../db/props';
+import { appendOnlyFields, countHistory } from '../db/history';
 import { serverOf } from '../links/network';
 import { startupOptions } from '../db/startup';
 import { baseTheme } from '../db/theme';
@@ -30,7 +31,7 @@ const q = (n: string): string => `"${n.replace(/"/g, '""')}"`;
 function emptyMark(db: DatabaseSync, table: string, f: FieldDef): { mark?: string; lost?: true } {
   const has = (v: string): boolean => db.prepare(`SELECT 1 FROM ${q(table)} WHERE ${q(f.name)} = ? LIMIT 1`).get(v) !== undefined;
   if (!has('')) return {};
-  if (f.props.allowZeroLength === false) return { lost: true };
+  if (f.props.allowZeroLength === false || (f.props.type === 'longText' && f.props.appendOnly)) return { lost: true };   // Append Only: a stand-in would be saved as a version
   const mark = EMPTY_MARKS.find((m) => !has(m));
   return mark === undefined ? { lost: true } : { mark };
 }
@@ -91,6 +92,7 @@ function fieldPlan(f: FieldDef, csv: number | undefined): PlanField {
   if (type === 'decimal') { out.precision = Math.min(28, p.precision ?? 18); out.scale = Math.min(out.precision, p.scale ?? 0); }
   if (p.type === 'hyperlink' || (p.type === 'longText' && p.accessHyperlink === true)) out.hyperlink = true; // a marked Long Text (read as Hyperlink since 0.9.5, see readTableDesign) goes out as one
   if (p.type === 'longText' && p.textFormat === 'rich') out.richText = true;
+  if (p.type === 'longText' && p.appendOnly) out.appendOnly = true;
   if (p.defaultValue) out.defaultValue = p.defaultValue;
   if (p.validationRule) out.validationRule = p.validationRule;
   if (p.validationText) out.validationText = p.validationText;
@@ -273,6 +275,8 @@ export function buildExportPlan(db: DatabaseSync, dir: string, source: string, o
       if (serverComputed(p) && !isCalculated(p)) report.push({ code: 'fieldApproximated', object: d.name, part: f.name, reason: 'format' });
     }
     for (const [field, n] of w.lost) report.push({ code: 'valuesLost', object: d.name, part: field, n, reason: d.fields.find((x) => x.name === field)?.props.type === 'attachment' ? 'attachmentKey' : 'dateRange' });
+    const versioned = appendOnlyFields(d).filter((x) => countHistory(db, d.name, x.name) > 0).length;
+    if (versioned) report.push({ code: 'historyDatesNotCarried', object: d.name, n: versioned });
     const ixs = indexesOf(d, report);
     tables.push({
       name: d.name, ...(d.description ? { description: d.description } : {}), ...(d.validationRule ? { validationRule: d.validationRule } : {}),

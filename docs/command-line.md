@@ -147,6 +147,7 @@ Field properties (in each entry of `fields`):
 | `required` | `boolean` | A value is required (default false). |
 | `allowZeroLength` | `boolean` | Text: an empty text is allowed (default true for Short Text). The command line, Python and update queries store a text exactly as given: its spaces are kept, and "" (an empty string) is the empty text, refused when this is false. Typing in a datasheet or a form keeps the spaces before a text and cuts those after it; a cleared cell is Null, and "" typed is the empty text. |
 | `textFormat` | `plain|rich` | Long Text: plain text or rich text. |
+| `appendOnly` | `boolean` | Long Text: every change adds a dated version to the field's history |
 | `indexed` | `no|yesDuplicates|yesNoDuplicates` | The Indexed property: no index, an index that allows duplicates, an index that refuses them (unique). |
 | `primaryKey` | `boolean` | The field is (part of) the primary key; an AutoNumber is one. |
 | `defaultValue` | `string` | The default value, as a canonical expression (a text between double quotes, a number, a function call). |

@@ -18,6 +18,7 @@ import { seedSales, seedSalesRelation } from '../query/test-db';
 import { Session, type SessionDeps } from '../session';
 import { localeInfo } from '../../shared/locale-format';
 import { f, t } from '../../shared/test-fixtures';
+import { insertRow } from './write-layer';
 
 // A front-end Ventes (seedSales + its relation, the saved query QLyon, a form, a macro, a lookup on Commandes.Client whose Row
 // Source is QLyon, a C1 link Notes to Ventes_notes.basecraft), split into Ventes_donnees.basecraft beside it.
@@ -73,6 +74,15 @@ describe('splitDatabase (C3 R12)', () => {
     const d = openBaseFile(data, 'write', '0.0.0').db;
     try { expect(listResources(d)).toEqual([]); } finally { d.close(); }
     expect(listResources(front!).map((r) => r.name)).toEqual(['logo']);
+  });
+
+  it('the versions of an Append Only field go with their table into the data file (D6)', async () => {
+    createTable(front!, t('Jrnl', [f('ID', 'autoNumber'), f('Note', 'longText', { appendOnly: true })]));
+    await insertRow(front!, tableDesign(front!, 'Jrnl'), { Note: 'v1' }, fr);
+    splitDatabase(front!, fe, data, '0.0.0');
+    expect(rows(front!, 'SELECT count(*) AS n FROM bc_history')).toEqual([{ n: 0 }]);
+    const d = openBaseFile(data, 'write', '0.0.0').db;
+    try { expect(rows(d, 'SELECT tbl, v FROM bc_history')).toEqual([{ tbl: 'Jrnl', v: 'v1' }]); } finally { d.close(); }
   });
 
   it('moves every local table with its rows, rules and relations', () => {

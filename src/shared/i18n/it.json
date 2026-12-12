@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Cronologia colonna",
+    "empty": "Nessuna versione registrata."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Esporta l'oggetto selezionato in formato RTF", "sharepoint": "Elenco &SharePoint", "sharepointDesc": "Esporta l'oggetto selezionato in SharePoint come elenco", "odbc": "Database &ODBC", "odbcDesc": "Esporta l'oggetto selezionato in un database ODBC, ad esempio SQL Server", "xml": "File &XML", "xmlDesc": "Esporta l'oggetto selezionato in un file XML", "html": "Documento &HTML", "htmlDesc": "Esporta l'oggetto selezionato in un documento HTML", "dbf": "File d&BASE", "dbfDesc": "Esporta l'oggetto selezionato in un file dBASE", "access": "&Access", "accessDesc": "Esporta l'oggetto selezionato in un altro database di Access"},
     "layoutMenu": {"controlMargins": {"none": "Nessuno", "narrow": "Stretto", "medium": "Medio", "wide": "Largo"}, "controlPadding": {"none": "Nessuno", "narrow": "Stretto", "medium": "Medio", "wide": "Largo"}, "anchoring": {"topLeft": "In alto a sinistra", "stretchDown": "Estendi verso il basso", "bottomLeft": "In basso a sinistra", "stretchTop": "Estendi in orizzontale in alto", "stretchAll": "Estendi verso il basso e in orizzontale", "stretchBottom": "Estendi in orizzontale in basso", "topRight": "In alto a destra", "stretchDownRight": "Estendi verso il basso e a destra", "bottomRight": "In basso a destra"}, "layoutGridlines": {"both": "Entrambe", "vertical": "Verticale", "horizontal": "Orizzontale", "top": "In alto", "bottom": "In basso", "outline": "Bordato", "none": "Nessuna", "width": "Spessore", "style": "Stile", "color": "Colore"}},
     "scrollLeft": "Scorri la barra multifunzione a sinistra",
     "scrollRight": "Scorri la barra multifunzione a destra",
@@ -1282,6 +1288,10 @@
     "allowZeroLength": "Consenti lunghezza zero",
     "textFormat": "Formato testo",
     "textFormats": { "plain": "Testo normale", "rich": "Rich Text" },
+    "appendOnly": "Solo aggiunta",
+    "appendOnlyDropConfirm_one": "Al salvataggio verrà eliminata {{count}} versione della cronologia di un campo eliminato o con tipo modificato. Continuare?",
+    "appendOnlyDropConfirm_many": "Al salvataggio verranno eliminate {{count}} versioni della cronologia di campi eliminati o con tipo modificato. Continuare?",
+    "appendOnlyDropConfirm_other": "Al salvataggio verranno eliminate {{count}} versioni della cronologia di campi eliminati o con tipo modificato. Continuare?",
     "showDatePicker": "Mostra selezione data",
     "showDatePickerValues": { "forDates": "Per le date", "never": "Mai" },
     "indexed": "Indicizzato",
@@ -1370,6 +1380,8 @@
     "tooManyFields": "Una tabella può avere al massimo 1.999 campi.",
     "tableDamaged": "la sua definizione non è leggibile: il file sembra danneggiato",
     "autoNumberNotPrimaryKey": "Un campo Contatore deve essere l'unica chiave primaria della tabella.",
+    "appendOnlyType": "Solo aggiunta è disponibile solo per i campi Testo lungo",
+    "appendOnlyNeedsKey": "Solo aggiunta richiede una chiave primaria nella tabella",
     "shortTextSize": "La dimensione di un campo Testo breve è un numero intero da 1 a 255.",
     "decimalPrecision": "La precisione di un Decimale è un numero intero da 1 a 28 e la sua scala un numero intero da 0 alla precisione.",
     "reservedFieldName": "I nomi di campo rowid, oid e _rowid_ sono riservati.",
@@ -1559,6 +1571,7 @@
       "cut": "T&aglia",
       "copy": "Co&pia",
       "paste": "I&ncolla",
+      "showColumnHistory": "Mostra &cronologia colonna",
       "insert": "&Inserisci",
       "merge": "&Unisci/Dividi",
       "delete": "&Elimina",
@@ -1769,6 +1782,7 @@
       "DStDevP": "Restituisce la deviazione standard (popolazione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
       "DVar": "Restituisce la varianza (campione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
       "DVarP": "Restituisce la varianza (popolazione) dei valori di un campo di una tabella o query, per i record che soddisfano il criterio.",
+      "ColumnHistory": "Restituisce le versioni di un campo Solo aggiunta per un record (quello che soddisfa la condizione), dalla più vecchia alla più recente, ciascuna con la sua data.",
       "IsEmpty": "Indica se il valore è Empty (nessun valore).",
       "IsError": "Indica se il valore è un valore di errore.",
       "IsMissing": "Indica se un argomento facoltativo è stato omesso.",
@@ -2099,6 +2113,11 @@
         "espressione",
         "dominio",
         "criteri"
+      ],
+      "ColumnHistory": [
+        "tabella",
+        "campo",
+        "condizione"
       ],
       "IsEmpty": [
         "valore"
@@ -4761,6 +4780,8 @@
         "codeFromPython": "“{{object}}”: il suo codice è scritto in Python; nel file si trova come commenti VBA, da riscrivere in VBA.",
         "layoutNotCarried_one": "“{{object}}”: {{n}} layout di controlli non è stato riportato; i controlli mantengono la loro posizione.",
         "layoutNotCarried_other": "“{{object}}”: {{n}} layout di controlli non sono stati riportati; i controlli mantengono la loro posizione.",
+        "historyDatesNotCarried_one": "“{{object}}”: {{n}} campo «Solo aggiunta» mantiene il valore attuale come versione unica, con la data dell’esportazione; le versioni precedenti e le loro date non sono state riportate.",
+        "historyDatesNotCarried_other": "“{{object}}”: {{n}} campi «Solo aggiunta» mantengono il valore attuale come versione unica, con la data dell’esportazione; le versioni precedenti e le loro date non sono state riportate.",
         "macroActionNotCarried": "Macro “{{object}}”: l’azione {{part}} non ha equivalente in Access; è conservata come commento.",
         "eventNotCarried": "“{{object}}”, {{part}}: l’evento non è stato riportato ({{reason}}).",
         "controlNotCarried": "“{{object}}”: “{{part}}” non è stato riportato ({{reason}}).",

@@ -1284,6 +1284,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
 
   // Attachment fields (C5): the main process alone touches the files (dialogs, reading, writing, opening).
   const att = (t: unknown, f: unknown, r: unknown) => [lookupName(t), lookupName(f), rowRef(r)] as const;
+  handle(CH.historyList, (t, f, r) => need().historyList(lookupName(t), lookupName(f), uint(r)));
+  handle(CH.historyCounts, (t, fs) => need().historyCounts(lookupName(t), Array.isArray(fs) ? fs.map(lookupName) : []));
   handle(CH.attList, (t, f, r) => need().attachmentList(...att(t, f, r)));
   handle(CH.attAdd, async (t, f, r) => {
     const a = att(t, f, r);

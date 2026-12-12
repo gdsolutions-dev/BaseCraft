@@ -14,6 +14,7 @@ import {
   createTable, createTableStatements, DanglingKeyError, danglingNames, DesignValidationError, foreignKeys, listTables, NameExistsError, quoteIdent, sqliteSameName, tableDesign,
 } from '../db/schema';
 import { inTransactionAsync } from '../db/tx';
+import { deleteHistory, historyOfRows } from '../db/history';
 import { insertRow } from '../db/write-layer';
 import { detectHeader, inferFields, SAMPLE } from './infer';
 import { fastImport } from './text-import-fast';
@@ -319,6 +320,7 @@ export async function runImport(
         lines.delete(v.rowid);
         const col = (db.prepare('SELECT "from" AS c FROM pragma_foreign_key_list(?) WHERE id = ? ORDER BY seq').get(design.name, v.fkid) as { c: string }).c;
         const field = design.fields.find((fd) => sqliteSameName(fd.name, col))?.name ?? col;
+        for (const h of historyOfRows(db, [[design.name, [v.rowid]]])) deleteHistory(db, h.design, h.rows);   // its Append Only versions go with it
         db.prepare(`DELETE FROM ${quoteIdent(design.name)} WHERE rowid = ?`).run(v.rowid);
         imported--;
         await logError(field, line, messageOf({ field, code: 'noParent', table: v.parent }, texts, design));

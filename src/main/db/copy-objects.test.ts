@@ -14,7 +14,9 @@ import { withSource, withTarget } from './copy-source';
 import { createBaseFile, openBaseFile } from './file-format';
 import { saveObject } from './objects';
 import { saveRelation } from './relations';
-import { createTable, setDataMacros } from './schema';
+import { createTable, setDataMacros, tableDesign } from './schema';
+import { insertRow } from './write-layer';
+import { localeInfo } from '../../shared/locale-format';
 
 const f = (name: string, type: FieldType, o: Partial<FieldProps> = {}): FieldDef => ({ name, props: { ...defaultProps(type), ...o } });
 let dir: string;
@@ -56,6 +58,28 @@ function source() {
 const rows = (db: DatabaseSync, sql: string) => db.prepare(sql).all() as Record<string, unknown>[];
 
 describe('copying objects between databases', () => {
+  it('a table copied with its data carries the versions of its Append Only fields', async () => {
+    const s = mk('s.basecraft'), t = mk('t.basecraft');
+    createTable(s.db, { name: 'Jrnl', fields: [f('Id', 'autoNumber'), f('Note', 'longText', { appendOnly: true })] });
+    await insertRow(s.db, tableDesign(s.db, 'Jrnl'), { Note: 'v1' }, localeInfo('fr-FR'));
+    copyObjects(s.db, t.db, sel({ tables: ['Jrnl'] }), DEFAULT_COPY_OPTIONS);
+    expect(rows(t.db, 'SELECT tbl, fld, k, v FROM bc_history')).toEqual([{ tbl: 'Jrnl', fld: 'Note', k: '[1]', v: 'v1' }]);
+    const u = mk('u.basecraft');
+    copyObjects(s.db, u.db, sel({ tables: ['Jrnl'] }), { ...DEFAULT_COPY_OPTIONS, data: false });
+    expect(rows(u.db, "SELECT name FROM sqlite_master WHERE name = 'bc_history'")).toEqual([]);
+  });
+
+  it('a row the new table refuses leaves its versions behind', async () => {
+    const s = mk('s.basecraft'), t = mk('t.basecraft');
+    createTable(s.db, { name: 'Jrnl', fields: [f('Id', 'autoNumber'), f('Tag', 'shortText', { size: 10 }), f('Note', 'longText', { appendOnly: true })] });
+    await insertRow(s.db, tableDesign(s.db, 'Jrnl'), { Tag: 'a', Note: 'v1' }, localeInfo('fr-FR'));
+    await insertRow(s.db, tableDesign(s.db, 'Jrnl'), { Note: 'v2' }, localeInfo('fr-FR'));   // Tag stays Null
+    s.db.prepare(`UPDATE bc_fields SET props = json_set(props, '$.required', json('true')) WHERE table_name = 'Jrnl' AND field_name = 'Tag'`).run();
+    copyObjects(s.db, t.db, sel({ tables: ['Jrnl'] }), DEFAULT_COPY_OPTIONS);
+    expect(rows(t.db, 'SELECT id FROM Jrnl').length).toBe(1);
+    expect(rows(t.db, 'SELECT k, v FROM bc_history')).toEqual([{ k: '[1]', v: 'v1' }]);
+  });
+
   it('tables with their data, attachments, lookups, indexes, relation, description; a name taken is numbered; the target is only added to', () => {
     const s = source(), t = mk('target.basecraft');
     createTable(t.db, { name: 'Customers', fields: [f('Id', 'autoNumber'), f('Mine', 'shortText')] });

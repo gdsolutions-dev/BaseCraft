@@ -376,7 +376,7 @@ export const PG_REFUSED: ReadonlySet<string> = new Set(['Format', 'Val', 'CStr',
   // the functions added with the Access parity batch: computed here, not by a server
   ...('IsEmpty IsError IsObject IsMissing Switch Choose InStrRev StrReverse StrConv Chr ChrW Asc AscB AscW Hex Oct LenB Partition FormatNumber FormatCurrency FormatPercent FormatDateTime Exp Log Sin Cos Tan Atn Rnd CSng CByte CVar TypeName VarType RGB QBColor DateValue TimeValue Timer MonthName WeekdayName Pmt IPmt PPmt NPer Rate FV PV SLN SYD DDB'.split(' ')),
   // the domain functions read tables of this base: a server does not know them
-  ...'DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP'.split(' ')]);
+  ...'DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP ColumnHistory'.split(' ')]);
 
 const plain = (f: F): PgFrag => ({ sql: f.sql, params: f.params });
 /** A value, R14's table; refusals: bc:serverFunction|<name>|postgresql. */

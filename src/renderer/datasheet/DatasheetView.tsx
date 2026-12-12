@@ -32,6 +32,7 @@ import { DATA_EVENTS } from '../../shared/macro/data-macro';
 import { currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
 import { AttachmentsDialog, type AttachmentTarget } from './AttachmentsDialog';
+import { isAppendOnly, noColumnHistory, showColumnHistory } from './ColumnHistoryModal';
 import { defaultValues, editText, fromEdit, inputCell, isLinkCell, lookupList, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
 import { mayEditLink, openLinkValue } from '../form/open-link';
 import { editHyperlink } from '../shell/EditHyperlinkDialog';
@@ -1440,8 +1441,13 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const canEdit = cell.kind !== GridCellKind.Loading && !(cell as { readonly?: boolean }).readonly;   // the cell's own lock (a query column, an AutoNumber, a calculated column, a read-only sheet…)
     const back = () => requestAnimationFrame(() => { if (!document.querySelector('[aria-modal="true"]') && !cellEditorOpen()) editor.current?.focus(); });
     const apply = (criteria: string) => void setCriteria(field.name, criteria);
+    // Show column history: a table's own field, or a query's column that is a field of its key table (as openAttachments)
+    const qOrigin = s.src?.info.fields[c]?.origin;
+    const hOrigin = s.src ? (s.src.info.updatable && qOrigin && s.src.info.keyTable !== undefined && sameName(qOrigin.table, s.src.info.keyTable) ? qOrigin : undefined) : { table: tab.name, field: field.name };
+    const hRowid = saved?.rowid;
+    const hist = hOrigin && typeof hRowid === 'number' && !keylessRow(hRowid) && (s.src ? await isAppendOnly(hOrigin) : !!field.props.appendOnly);
     setCellMenu({ ...at, groups: cellMenuGroups(t, {
-      field, value, shown, canPaste, canEdit, textual: !!lookup,
+      field, value, shown, canPaste, canEdit, textual: !!lookup, noColumnHistory: noColumnHistory(), ...(s.src ? { appendOnly: !!hist } : {}), showColumnHistory: hist ? () => void showColumnHistory(modal, { table: hOrigin.table, field: hOrigin.field, rowid: hRowid as number, locale: s.locale }).catch((e) => void showError(e)) : undefined,
       ...(field.props.type === 'hyperlink' && !s.multi?.some((m) => m.col === c) ? { link: {
         hasValue: cell.kind === GridCellKind.Text && cell.data !== '',
         edit: () => void editLink(c, r), open: () => { if (cell.kind === GridCellKind.Text) void openLinkValue(modal, cell.data); },

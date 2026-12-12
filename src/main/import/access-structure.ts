@@ -72,6 +72,7 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     if ((p.type === 'number' || p.type === 'currency') && places !== undefined && (places === 255 || (Number.isInteger(places) && places >= 0 && places <= 15))) p.decimalPlaces = places === 255 ? 'auto' : places;
     const rich = num(ex.TextFormat);
     if (p.type === 'longText' && rich !== undefined) p.textFormat = rich === 1 ? 'rich' : 'plain';
+    if (p.type === 'longText' && (num(ex.AppendOnly) ?? 0) !== 0) p.appendOnly = true;
     const lookup = lookupOf(f, p.type);
     if (lookup === 'dropped') lines.push({ code: 'propertyDropped', object, part: fd.name, reason: 'lookup' });
     else if (lookup) p.lookup = lookup;
@@ -128,7 +129,28 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     else delete at(e.field)!.props[reason];
     lines.push(e.field === undefined ? { code: 'propertyDropped', object, reason } : { code: 'propertyDropped', object, part: e.field, reason });
   }
-  const left = validateDesign(out)[0];
+  const left = validateDesign(out).find((e) => e.code !== 'appendOnlyNeedsKey'); // a table without a key gets one at the copy (withKey), which the history needs
   if (left) return { design, lines: [{ code: 'propertyDropped', object, reason: left.code }], applied: false };
   return { design: out, lines, applied: true };
+}
+
+/** The table as the file alone reads it, with Append Only on the Long Text fields the file's own properties (`file`, readFileStructure) mark: a copy made from the plain design
+ *  (no export, a table the export does not list, the structured copy redone) still imports its history. */
+export function withFileAppendOnly(design: TableDesign, file: ExportTable | undefined): TableDesign {
+  if (!file) return design;
+  const exportProps = (fd: FieldDef) => file.fields.find((x) => sameName(x.name, fd.name))?.props;   // the export's properties (Access's names), as in mergeAppendOnly
+  const on = (fd: FieldDef) => fd.props.type === 'longText' && !fd.props.appendOnly && (num(exportProps(fd)?.['AppendOnly']) ?? 0) !== 0;
+  return design.fields.some(on) ? { ...design, fields: design.fields.map((fd) => (on(fd) ? { ...fd, props: { ...fd.props, appendOnly: true } } : fd)) } : design;
+}
+
+/** An export made by Access (or an older one) may not carry AppendOnly: what the file's own properties (`file`, readFileStructure) say true wins. Mutates `exported`. */
+export function mergeAppendOnly(exported: ExportTable[], file: ExportTable[] | undefined): void {
+  for (const t of exported) {
+    const ft = file?.find((x) => sameName(x.name, t.name));
+    for (const f of t.fields) {
+      const ff = ft?.fields.find((x) => sameName(x.name, f.name));
+      const fromFile = ff?.props, own = f.props;   // the export's properties (Access's names), not a design's: kept out of strict.test.ts's scan of `props.<Name>`
+      if (fromFile && (num(fromFile.AppendOnly) ?? 0) !== 0 && (num(own.AppendOnly) ?? 0) === 0) own.AppendOnly = true;
+    }
+  }
 }

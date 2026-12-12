@@ -1,10 +1,14 @@
-// External Data › New Data Source (Access's menu): its entries open side lists, From File, From Database, From Online Services, From Other
+// External Data › New Data Source and More (Access's menus). New Data Source: its entries open side lists, From File, From Database, From Online Services, From Other
 // Sources. The entries are the old buttons' commands (test ids cmd-<id>, same handlers); clicking one closes the menu and runs it.
-import { Cable, Cloud, Database, DatabaseZap, FileCode, FileSpreadsheet, FileText, Globe, Link, ListChecks, Server, Cylinder, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Cable, Cloud, Database, DatabaseZap, FileCode, FileSpreadsheet, FileText, Globe, Link, ListChecks, Server, Sheet, Cylinder, type LucideIcon } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { RibbonPopup, SideList, useSideList } from '../designer/RibbonPopup';
+import { captionParts } from '../../shared/design/access-keys';
+import { exportMoreOps, moreEntries, type MoreChoice, type MoreEntry, type ObjectKind } from '../exchange/export';
+import { Caption } from '../form/Caption';
+import { foldKey } from './nav-menu';
 import { commandEnabledNow, runCommand, type CommandId } from './ribbon-model';
 
 /** The ribbon's New Data Source command opens the menu (App registers its handler; the component below sets `open`). */
@@ -52,5 +56,38 @@ export function ExternalDataMenus() {
       <SideList k="other" list={list} inMenu testId="nds-other" label={t('ribbon.cmd.importFromOther')} icon={<Link className="ic" aria-hidden />}>
         {item({ id: 'importOdbc', icon: Cable })}
       </SideList>
+    </RibbonPopup>, document.body);
+}
+
+const MORE_ICONS: Record<MoreEntry['id'], LucideIcon> = { rtf: FileText, sharepoint: ListChecks, odbc: Cable, xml: FileCode, html: Globe, dbf: Sheet, access: Database };
+
+/** External Data › More (Access's menu): under the ribbon button, each entry an icon, its name in bold with its key underlined, and what it does.
+ *  A letter picks the entry whose key it is; Escape, Tab or a click outside closes the menu without a choice. */
+export function ExportMoreMenu() {
+  const { t } = useTranslation();
+  const [req, setReq] = useState<{ kind: ObjectKind; resolve(c: MoreChoice | null): void } | null>(null);
+  exportMoreOps.choose = (kind) => new Promise((resolve) => setReq((old) => { old?.resolve(null); return { kind, resolve }; }));
+  if (!req) return null;
+  const done = (c: MoreChoice | null) => { setReq(null); req.resolve(c); };
+  const entries = moreEntries(req.kind);
+  const letter = (e: KeyboardEvent) => {
+    if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+    const hit = entries.find((x) => x.choice && foldKey(captionParts(t(`ribbon.exportMore.${x.id}`)).key) === foldKey(e.key));
+    if (!hit) return;
+    e.preventDefault();
+    done(hit.choice!);
+  };
+  return createPortal(
+    <RibbonPopup anchor="exportMore" testId="ribbon-export-more" labelKey="ribbon.cmd.exportMore" onClose={() => done(null)}>
+      <div onKeyDown={letter}>
+        {entries.map((x) => {
+          const Icon = MORE_ICONS[x.id];
+          return <button key={x.id} type="button" role="menuitem" className="xmore-item" data-testid={`export-more-${x.id}`}
+            {...(x.titleKey ? { disabled: true, 'aria-disabled': true, title: t(x.titleKey) } : { onClick: () => done(x.choice!) })}>
+            <Icon className="xmore-ic" aria-hidden />
+            <span><b><Caption text={t(`ribbon.exportMore.${x.id}`)} /></b><span className="xmore-desc">{t(`ribbon.exportMore.${x.id}Desc`)}</span></span>
+          </button>;
+        })}
+      </div>
     </RibbonPopup>, document.body);
 }

@@ -408,6 +408,7 @@ def DSum(expr, domain, criteria=MISSING): return _host('DSum', [expr, domain, cr
 def DMax(expr, domain, criteria=MISSING): return _host('DMax', [expr, domain, criteria])
 def DMin(expr, domain, criteria=MISSING): return _host('DMin', [expr, domain, criteria])
 def DAvg(expr, domain, criteria=MISSING): return _host('DAvg', [expr, domain, criteria])
+def ColumnHistory(table, field, condition): return _host('ColumnHistory', [table, field, condition])
 def DFirst(expr, domain, criteria=MISSING): return _host('DFirst', [expr, domain, criteria])
 def DLast(expr, domain, criteria=MISSING): return _host('DLast', [expr, domain, criteria])
 
@@ -551,7 +552,7 @@ _LIBRARY = ('IIf Nz IsNull IsNumeric IsDate IsEmpty IsError IsMissing IsObject S
             'Rnd Val CStr Str CInt CLng CDbl CCur CDate CBool CSng CByte CVar TypeName RGB QBColor VarType Date Time Now Year '
             'Month Day Hour Minute Second Weekday DateAdd DateDiff DatePart DateValue TimeValue Timer MonthName WeekdayName '
             'DateSerial TimeSerial Pmt IPmt PPmt NPer Rate FV PV SLN SYD DDB Sum Avg Count Min Max First Last StDev StDevP Var '
-            'VarP DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP').split()
+            'VarP DLookup DCount DSum DAvg DMin DMax DFirst DLast DStDev DStDevP DVar DVarP ColumnHistory').split()
 _BY_FOLD = {n.casefold(): n for n in _LIBRARY}
 
 

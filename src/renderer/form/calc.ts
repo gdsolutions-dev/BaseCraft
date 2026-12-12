@@ -28,7 +28,9 @@ export interface CalcEnv { fields: Record<string, CalcValue>; controls: Record<s
   callUser?(name: string, args: Value[]): Promise<Value>;
   /** The aggregates over the form's current recordset (filter and sort applied), for its header and footer controls named in `aggControls`; absent or null: #Erreur. A failing one comes back as its error. */
   aggregate?(specs: AggSpec[]): Promise<(Value | Error)[] | null>;
-  aggControls?: ReadonlySet<string> }
+  aggControls?: ReadonlySet<string>;
+  /** D9: the form's record source (a table or query name, or the SQL text): a bare [RecordSource] that is neither a control nor a field. */
+  recordSource?: string }
 type BaseEnv = Omit<CalcEnv, 'fields' | 'controls'>;
 
 // ponytail: unbounded, one entry per distinct expression text of the open forms; an LRU if definitions ever churn.
@@ -73,6 +75,7 @@ const CIRCULAR: CalcResult = { ok: false, code: 'error' }; // a circular referen
 
 /** `[name]` in the environment: a control first, even a Null one; a field only when no control has the name (unknownField,
  *  typeMismatch for a text that does not convert). */
+const hasName = (env: Pick<CalcEnv, 'fields' | 'controls'>, name: string): boolean => [env.controls, env.fields].some((r) => Object.keys(r).some((n) => sameName(n, name)));
 export function envValue(env: Pick<CalcEnv, 'fields' | 'controls'>, name: string): Value {
   const find = (rec: Record<string, CalcValue>): CalcValue | undefined => {
     const k = Object.keys(rec).find((n) => sameName(n, name));
@@ -83,10 +86,14 @@ export function envValue(env: Pick<CalcEnv, 'fields' | 'controls'>, name: string
   return v === undefined ? fail('unknownField') : v === FAILED ? fail('typeMismatch') : v;
 }
 
+/** A name of an expression of the form: a control, then a field, then (D9) the bare [RecordSource] property; control sources and conditional formats alike. */
+const envField = (env: Pick<CalcEnv, 'fields' | 'controls' | 'recordSource'>, name: string): Value =>
+  env.recordSource !== undefined && sameName(name, 'RecordSource') && !hasName(env, name) ? str(env.recordSource) : envValue(env, name);
+
 /** `=…` evaluated with a control's current value first, then the source field (case ignored), as `Me!X` in Access.
  *  Unknown name or unreadable definition: #Nom? ('name'); any other runtime error, aggregates included: #Erreur ('error'). */
 export async function evalControlSource(c: ControlDef, env: CalcEnv): Promise<CalcResult> {
-  const field = (name: string): Value => envValue(env, name);
+  const field = (name: string): Value => envField(env, name);
   let value: Value;
   try {
     const e = calcExpr(c);
@@ -171,7 +178,7 @@ export async function buildCalcEnv(controls: ControlDef[], info: SourceInfo, sto
     if ((c.kind !== 'textBox' && c.kind !== 'comboBox') || typeof c.props.FormatConditions !== 'string') continue;
     const v = ctlValues[c.name], rules = compileConditions(c.props.FormatConditions, parseExpr);
     if (!rules.length || v === FAILED) continue;
-    const at = { field: (n: string) => envValue(env, n), now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser };
+    const at = { field: (n: string) => envField(env, n), now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser };
     const fmt = await firstMatch(rules, v ?? null, at);
     if (fmt) results[`cf:${c.name}`] = { ok: true, value: null, text: JSON.stringify(fmt) };
     // « field has focus » rules: the format the control takes while it has the focus, put on by the CSS of conditionStyle (no re-render on focus)

@@ -158,12 +158,13 @@ export function sourceRef(v: unknown): RecordSourceRef {
 
 /** A domain function's call: the function, the three texts of its arguments (at most 4096 characters each), the locale; the data engine reads the texts and refuses what is not a column,
  *  a literal, an operator or a library function. */
-const DOMAIN_NAMES = new Set(['DLookup', 'DCount', 'DSum', 'DAvg', 'DMin', 'DMax', 'DFirst', 'DLast', 'DStDev', 'DStDevP', 'DVar', 'DVarP']);
+const DOMAIN_NAMES = new Set(['DLookup', 'DCount', 'DSum', 'DAvg', 'DMin', 'DMax', 'DFirst', 'DLast', 'DStDev', 'DStDevP', 'DVar', 'DVarP', 'ColumnHistory']);
 export function domainRequest(v: unknown): DomainRequest {
   if (!isObj(v) || typeof v.fn !== 'string' || !DOMAIN_NAMES.has(v.fn)) bad();
   const text = (x: unknown): string => (typeof x === 'string' && x.length <= 4096 ? x : bad());
   const r: DomainRequest = { fn: v.fn as string, expr: text(v.expr), domain: text(v.domain), criteria: v.criteria === null || v.criteria === undefined ? null : text(v.criteria) };
   if (typeof v.locale === 'string' && v.locale.length <= 35) r.locale = v.locale;
+  if (typeof v.lang === 'string' && v.lang.length <= 35) r.lang = v.lang;
   if (v.params !== undefined) { if (!isObj(v.params) || !Object.values(v.params).every((x) => isCell(x) && (typeof x !== 'string' || x.length <= 4096))) bad(); r.params = v.params as DomainRequest['params']; }
   return r;
 }

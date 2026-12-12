@@ -13,6 +13,7 @@ import { degraded, lookupSource, queryRowSource } from './rows';
 import { sourceHasValue } from '../query/source';
 import { inTransaction, inTransactionAsync } from './tx';
 import { endDeadline, startDeadline } from './deadline';
+import { appendOnlyFields, appendVersions, clock, copyHistory, deleteHistory, hasHistory, hasVersions, historyOfRows, keyFields, keyText, rekey, rowRecord } from './history';
 import { dataMacrosOf, runEvent, type Row } from './data-macro-run';
 import { MacroRunaway, type DataMacros } from '../../shared/macro/data-macro';
 
@@ -199,10 +200,18 @@ function blockingKey(db: DatabaseSync, table: string, rowids: number[], changed:
 
 /** The rows of the tables a CASCADE reaches from rows `rowids` of `table`, at any depth: by child table. `kind`: the action followed;
  *  `changed`: the referenced fields an update changes (null: a delete). Their text keys follow the cascade (a delete before it runs, an update after). */
+const allKeyCache = new WeakMap<DatabaseSync, { version: number; keys: ReturnType<typeof foreignKeys> }>();
+/** Every foreign key of the base, kept until the schema changes: cascadeReach runs on each update once history or text keys exist, and most tables have no cascading child. */
+function allKeys(db: DatabaseSync): ReturnType<typeof foreignKeys> {
+  const version = Number((db.prepare('PRAGMA schema_version').get() as { schema_version: number | bigint }).schema_version);
+  let c = allKeyCache.get(db);
+  if (c?.version !== version) allKeyCache.set(db, (c = { version, keys: foreignKeys(db) }));
+  return c.keys;
+}
 function cascadeReach(db: DatabaseSync, table: string, rowids: number[], kind: 'onDelete' | 'onUpdate', changed: string[] | null, out = new Map<string, number[]>()): Map<string, number[]> {
   if (!rowids.length) return out;
-  for (const k of foreignKeys(db).filter((x) => sqliteSameName(x.parent, table))) {
-    if (k[kind] !== 'CASCADE') continue;
+  for (const k of allKeys(db)) {
+    if (!sqliteSameName(k.parent, table) || k[kind] !== 'CASCADE') continue;
     const to = refColumns(db, k, table);
     if (changed && !to.some((c) => changed.some((n) => sqliteSameName(n, c)))) continue;
     const c = k.from.map(quoteIdent).join(', ');
@@ -382,6 +391,7 @@ async function insertRowIn(db: DatabaseSync, design: TableDesign, values: Record
       if (Number(r.changes) !== 1) throw new Error('insert changed an unexpected number of rows');
       const rowid = Number(r.lastInsertRowid);
       if (!plain) claimNewRowKeys(db, design, rowid, keyed);
+      if (appendOnlyFields(design).length) appendVersions(db, design, rowid, Object.fromEntries(cols.map((c) => [c.fd.name, c.value])), clock(now()));
       return { ok: true as const, rowid, values: opts.bulk && !dm!.events?.afterInsert ? [] : readBack(db, design, rowid), ...(nulled.length && { nulled }) };
     };
     if (plain) return write();
@@ -411,6 +421,17 @@ export function nextAutoNumber(db: DatabaseSync, table: string): number {
   const sequence = db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'`).get()
     ? (db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(table) as { seq: number } | undefined)?.seq ?? 0 : 0;
   return Math.max(Number(max), Number(sequence)) + 1;
+}
+
+/** Before a Cascade Update: the rows of other tables with Append Only fields that the cascade reaches, with their key as it is now. */
+function historyKids(db: DatabaseSync, design: TableDesign, rowid: number, changed: string[]): { design: TableDesign; rowid: number; k: string }[] {
+  const out: { design: TableDesign; rowid: number; k: string }[] = [];
+  for (const [child, ids] of cascadeReach(db, design.name, [rowid], 'onUpdate', changed)) {
+    const cd = tableDesign(db, child);
+    if (!hasVersions(db, cd.name)) continue;   // versions of a field turned off follow too
+    for (const id of ids) { const r = readRow(db, cd, id); if (r) out.push({ design: cd, rowid: id, k: keyText(cd, rowRecord(cd, r)) }); }
+  }
+  return out;
 }
 
 /** The first of the `changed` fields of `table` that a real key references: where a parent-side refusal goes. */
@@ -535,6 +556,7 @@ async function updateRowIn(db: DatabaseSync, design: TableDesign, rowid: number,
     const record = await checkRecordRule(design, row, now, info);
     if (record) return { ok: false, errors: [record] };
   }
+  const stamp = clock(now());   // `now` is shadowed inside the write
   try {
     const write = (): LocalWriteResult => {
       const c = opts.expected && expectedConflict(db, design, rowid, opts.expected);
@@ -544,6 +566,8 @@ async function updateRowIn(db: DatabaseSync, design: TableDesign, rowid: number,
       const clash = textKeyClash(db, design, keyed, rowid);
       if (clash !== undefined) throw new TextKeyClash(clash);
       for (const [name, text] of Object.entries(parentTexts(db, design, keyed, rowid))) { const c = cols.find((x) => x.fd.name === name); if (c) { c.value = text as SqlValue; keyed[name] = text as SqlValue; } }
+      const kept = cols.some((c) => keyFields(design).includes(c.fd)) && hasVersions(db, design.name) ? readRow(db, design, rowid) : undefined;
+      const kids = cols.length > 0 && hasHistory(db) ? historyKids(db, design, rowid, cols.map((c) => c.fd.name)) : [];   // children whose key follows a Cascade Update: their versions follow
       if (cols.length > 0) {
         const n = db.prepare(`UPDATE OR ABORT ${quoteIdent(design.name)} SET ${cols.map((c) => `${quoteIdent(c.fd.name)} = ?`).join(', ')} WHERE rowid = ?`)
           .run(...cols.map((c) => c.value), rowid).changes;
@@ -553,6 +577,9 @@ async function updateRowIn(db: DatabaseSync, design: TableDesign, rowid: number,
       const now = movedTo(db, design, rowid, cols);   // a key that is the rowid: the row now has the new key's number
       if (cols.length > 0 && hasTextKeys(db)) for (const [child, ids] of cascadeReach(db, design.name, [now], 'onUpdate', cols.map((c) => c.fd.name))) refreshRowKeys(db, tableDesign(db, child), ids); // Cascade Update rewrote the children
       recordTextKeys(db, design, now, keyed);
+      if (kept) { const after = readRow(db, design, now); if (after) rekey(db, design, keyText(design, rowRecord(design, kept)), keyText(design, rowRecord(design, after))); }
+      for (const kid of kids) { const moved = renumbered.find((r) => sqliteSameName(r.table, kid.design.name) && r.old === kid.rowid); const after = readRow(db, kid.design, moved ? moved.to : kid.rowid); if (after) rekey(db, kid.design, kid.k, keyText(kid.design, rowRecord(kid.design, after))); }
+      appendVersions(db, design, now, Object.fromEntries(cols.map((c) => [c.fd.name, c.value])), stamp);
       return { ok: true as const, rowid: now, values: readBack(db, design, now), ...(nulled.length && { nulled }), ...(renumbered.length && { renumbered }) };
     };
     const kids = cols.length > 0 ? cascadedUpdates(db, design, rowid, cols) : [];   // children whose key follows (ON UPDATE CASCADE) and that have an After Update macro
@@ -607,7 +634,9 @@ export function deleteRows(db: DatabaseSync, table: string, rowids: number[]): D
   try {
     const count = inTransaction(db, () => {
       let n = 0;
-      const reached = hasTextKeys(db) ? cascadeReach(db, table, rowids, 'onDelete', null) : new Map<string, number[]>(); // its children go with it: their keys too
+      const history = hasHistory(db);
+      const reached = hasTextKeys(db) || history ? cascadeReach(db, table, rowids, 'onDelete', null) : new Map<string, number[]>(); // its children go with it: their keys, and their versions, too
+      const versions = history ? historyOfRows(db, [[table, rowids], ...reached]) : [];   // read before the DELETE
       dropRowKeys(db, table, rowids);
       for (const [child, ids] of reached) dropRowKeys(db, child, ids);
       for (let i = 0; i < rowids.length; i += CHUNK) {
@@ -615,6 +644,7 @@ export function deleteRows(db: DatabaseSync, table: string, rowids: number[]): D
         n += Number(db.prepare(`DELETE FROM ${quoteIdent(table)} WHERE rowid IN (${ids.map(() => '?').join(', ')})`).run(...ids).changes);
       }
       purgeOrphanSets(db); // the files of the rows, and of the rows a CASCADE removed
+      for (const v of versions) deleteHistory(db, v.design, v.rows);
       return n;
     });
     return { ok: true, count };
@@ -745,5 +775,6 @@ export function copyRows(db: DatabaseSync, from: TableDesign, to: string): numbe
   const order = noRowid ? '' : ' ORDER BY rowid';
   const n = Number(db.prepare(`INSERT INTO ${quoteIdent(to)} (${cols}) SELECT ${cols} FROM ${quoteIdent(from.name)}${order}`).run().changes);
   copySets(db, from, to);
+  copyHistory(db, from, to);
   return n;
 }

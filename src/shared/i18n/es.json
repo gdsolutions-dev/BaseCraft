@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "Historial de la columna",
+    "empty": "No hay ninguna versión registrada."
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "&Word", "rtfDesc": "Exportar el objeto seleccionado a formato de texto enriquecido (RTF)", "sharepoint": "Lista de &SharePoint", "sharepointDesc": "Exportar el objeto seleccionado a SharePoint como lista", "odbc": "Base de datos &ODBC", "odbcDesc": "Exportar el objeto seleccionado a una base de datos ODBC, como SQL Server", "xml": "Archivo &XML", "xmlDesc": "Exportar el objeto seleccionado a un archivo XML", "html": "Documento &HTML", "htmlDesc": "Exportar el objeto seleccionado a un documento HTML", "dbf": "Archivo d&BASE", "dbfDesc": "Exportar el objeto seleccionado a un archivo dBASE", "access": "&Access", "accessDesc": "Exportar el objeto seleccionado a otra base de datos de Access"},
     "layoutMenu": {"controlMargins": {"none": "Ninguno", "narrow": "Estrecho", "medium": "Medio", "wide": "Ancho"}, "controlPadding": {"none": "Ninguno", "narrow": "Estrecho", "medium": "Medio", "wide": "Ancho"}, "anchoring": {"topLeft": "Superior izquierda", "stretchDown": "Estirar hacia abajo", "bottomLeft": "Inferior izquierda", "stretchTop": "Estirar a lo ancho en la parte superior", "stretchAll": "Estirar hacia abajo y a lo ancho", "stretchBottom": "Estirar a lo ancho en la parte inferior", "topRight": "Superior derecha", "stretchDownRight": "Estirar hacia abajo y a la derecha", "bottomRight": "Inferior derecha"}, "layoutGridlines": {"both": "Ambas", "vertical": "Vertical", "horizontal": "Horizontal", "top": "Superior", "bottom": "Inferior", "outline": "Contorno", "none": "Ninguno", "width": "Ancho", "style": "Estilo", "color": "Color"}},
     "scrollLeft": "Desplazar la cinta de opciones a la izquierda",
     "scrollRight": "Desplazar la cinta de opciones a la derecha",
@@ -1282,6 +1288,10 @@
     "allowZeroLength": "Permitir longitud cero",
     "textFormat": "Formato de texto",
     "textFormats": { "plain": "Texto sin formato", "rich": "Texto enriquecido" },
+    "appendOnly": "Solo anexar",
+    "appendOnlyDropConfirm_one": "Al guardar se eliminará {{count}} versión del historial de un campo eliminado o con otro tipo. ¿Continuar?",
+    "appendOnlyDropConfirm_many": "Al guardar se eliminarán {{count}} versiones del historial de campos eliminados o con otro tipo. ¿Continuar?",
+    "appendOnlyDropConfirm_other": "Al guardar se eliminarán {{count}} versiones del historial de campos eliminados o con otro tipo. ¿Continuar?",
     "showDatePicker": "Mostrar selector de fecha",
     "showDatePickerValues": { "forDates": "Para fechas", "never": "Nunca" },
     "indexed": "Indizado",
@@ -1370,6 +1380,8 @@
     "tooManyFields": "Una tabla puede tener como máximo 1.999 campos.",
     "tableDamaged": "no se puede leer su definición: el archivo parece dañado",
     "autoNumberNotPrimaryKey": "Un campo Autonumeración debe ser la única clave principal de la tabla.",
+    "appendOnlyType": "Solo anexar solo existe para los campos de Texto largo",
+    "appendOnlyNeedsKey": "Solo anexar requiere una clave principal en la tabla",
     "shortTextSize": "El tamaño de un campo Texto breve es un número entero de 1 a 255.",
     "decimalPrecision": "La precisión de un Decimal es un número entero de 1 a 28, y su escala un número entero de 0 hasta la precisión.",
     "reservedFieldName": "Los nombres de campo rowid, oid y _rowid_ están reservados.",
@@ -1567,6 +1579,7 @@
       "cut": "Cor&tar",
       "copy": "Co&piar",
       "paste": "Pe&gar",
+      "showColumnHistory": "Mostrar &historial de la columna",
       "insert": "&Insertar",
       "merge": "Combinar o di&vidir",
       "delete": "E&liminar",
@@ -1769,6 +1782,7 @@
       "DStDevP": "Devuelve la desviación estándar (población) de los valores de un campo de una tabla o consulta, para los registros que cumplen el criterio.",
       "DVar": "Devuelve la varianza (muestra) de los valores de un campo de una tabla o consulta, para los registros que cumplen el criterio.",
       "DVarP": "Devuelve la varianza (población) de los valores de un campo de una tabla o consulta, para los registros que cumplen el criterio.",
+      "ColumnHistory": "Devuelve las versiones de un campo Solo anexar de un registro (el que cumple la condición), de la más antigua a la más reciente, cada una con su fecha.",
       "IsEmpty": "Indica si el valor es Empty (sin valor).",
       "IsError": "Indica si el valor es un valor de error.",
       "IsMissing": "Indica si se omitió un argumento opcional.",
@@ -2099,6 +2113,11 @@
         "expr",
         "dominio",
         "criterios"
+      ],
+      "ColumnHistory": [
+        "tabla",
+        "campo",
+        "condición"
       ],
       "IsEmpty": [
         "valor"
@@ -4760,6 +4779,8 @@
         "codeFromPython": "«{{object}}»: su código está escrito en Python; está en el archivo como comentarios VBA, para reescribirlo en VBA.",
         "layoutNotCarried_one": "«{{object}}»: {{n}} diseño de controles no se trasladó; los controles conservan su posición.",
         "layoutNotCarried_other": "«{{object}}»: {{n}} diseños de controles no se trasladaron; los controles conservan su posición.",
+        "historyDatesNotCarried_one": "«{{object}}»: {{n}} campo «Solo anexar» conserva su valor actual como única versión, con la fecha de la exportación; las versiones anteriores y sus fechas no se transfirieron.",
+        "historyDatesNotCarried_other": "«{{object}}»: {{n}} campos «Solo anexar» conservan su valor actual como única versión, con la fecha de la exportación; las versiones anteriores y sus fechas no se transfirieron.",
         "macroActionNotCarried": "Macro «{{object}}»: la acción {{part}} no tiene equivalente en Access; se conserva como comentario.",
         "eventNotCarried": "«{{object}}», {{part}}: el evento no se trasladó ({{reason}}).",
         "controlNotCarried": "«{{object}}»: «{{part}}» no se trasladó ({{reason}}).",

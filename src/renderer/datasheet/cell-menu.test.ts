@@ -45,6 +45,30 @@ describe('cell menu model', () => {
   });
 });
 
+describe('Show column history', () => {
+  const note = f('Note', 'longText', { appendOnly: true });
+  const g = (o: Partial<CellMenuInput> & Pick<CellMenuInput, 'field'>) => cellMenuGroups(t, { value: 'x', shown: 'x', filtered: false, canPaste: true, canEdit: true, run, showColumnHistory() {}, ...o });
+  it('is in the first group after Paste, only for an Append Only field', () => {
+    expect(g({ field: note })[0]!.map((i) => i.id)).toEqual(['cut', 'copy', 'paste', 'showColumnHistory']);
+    expect(g({ field: f('Note', 'longText') })[0]!.map((i) => i.id)).toEqual(['cut', 'copy', 'paste']);
+  });
+  it('a query column that maps to an Append Only field shows it through `appendOnly`', () => {
+    expect(g({ field: f('Note', 'longText'), appendOnly: true })[0]!.map((i) => i.id)).toContain('showColumnHistory');
+    expect(g({ field: note, appendOnly: false })[0]!.map((i) => i.id)).not.toContain('showColumnHistory');
+  });
+  it('is left out when the history channel is unavailable (the browser)', () => {
+    expect(g({ field: note, noColumnHistory: true })[0]!.map((i) => i.id)).toEqual(['cut', 'copy', 'paste']);
+  });
+  it('is enabled on a saved record only, and runs the callback', () => {
+    let n = 0;
+    const item = (o: Partial<CellMenuInput>) => g({ field: note, showColumnHistory: () => n++, ...o })[0]![3]!;
+    expect(item({}).enabled?.({} as never) ?? true).toBe(true);
+    item({}).run!({} as never);
+    expect(n).toBe(1);
+    expect(item({ value: undefined }).enabled?.({} as never)).toBe(false);
+  });
+});
+
 describe('date filters', () => {
   it('the typed items, then the periods and All Dates in the Period (quarters, then the months in the UI language)', () => {
     const picked: unknown[] = [];

@@ -1,5 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { purgeOrphanSets } from './attachments';
+import { dropTableHistory, moveHistory } from './history';
 import { inTransaction, setAfterRollback } from './tx';
 import { parseObject } from './props';
 import { readOptions, updateOptions } from './file-format';
@@ -308,6 +309,7 @@ export function usableProps(p: Record<string, unknown>): p is FieldProps {
     FIELD_TYPES.includes(p.type as string) &&
     INDEXED.includes(p.indexed as string) &&
     (p.numberSize === undefined || NUMBER_SIZES.includes(p.numberSize as string)) &&
+    (p.appendOnly === undefined || typeof p.appendOnly === 'boolean') &&
     typeof p.required === 'boolean' &&
     typeof p.primaryKey === 'boolean'
   );
@@ -320,7 +322,7 @@ export function sanitizeStoredProps(p: Record<string, unknown>): Record<string, 
 
 // Every key written from FieldProps must be listed: an unlisted key is treated as "unknown" and resurrected from the stored value once cleared.
 const KNOWN_KEYS = [
-  'type', 'size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'caption', 'description', 'required', 'allowZeroLength', 'indexed', 'primaryKey', 'external',
+  'type', 'size', 'numberSize', 'precision', 'scale', 'decimalPlaces', 'caption', 'description', 'required', 'allowZeroLength', 'textFormat', 'appendOnly', 'indexed', 'primaryKey', 'external',
   'defaultValue', 'validationRule', 'validationText', 'format', 'inputMask', 'lookup', 'calculated', 'showDatePicker',
 ];
 
@@ -778,6 +780,7 @@ export function renameTable(db: DatabaseSync, oldName: string, newName: string):
       alterRename(db, cur, tmp);
       alterRename(db, tmp, newName);
     } else alterRename(db, cur, newName);
+    moveHistory(db, cur, newName);
     for (const i of idx) {
       db.exec(`DROP INDEX ${quoteIdent(i.name)}`);
       db.exec(
@@ -858,6 +861,7 @@ export function removeTable(db: DatabaseSync, name: string): void {
     if (meta.table !== undefined) db.prepare('DELETE FROM bc_tables WHERE name = ?').run(meta.table);
     moveInLayout(db, cur, undefined);
     purgeOrphanSets(db);
+    dropTableHistory(db, cur); // its versions are not Compact's to find
   });
 }
 

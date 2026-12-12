@@ -12,6 +12,7 @@ import type { AlterResult, ConvertIssue, ConvertTexts, FieldMapping, Relation } 
 import { countViolations } from './rules';
 import { recomputeCalculated } from './calculated';
 import { purgeOrphanSets } from './attachments';
+import { carryHistory, hasHistory, keysByRowid } from './history';
 import { isLinkName } from '../links/store';
 import { busyOr, notifyRollback } from './tx';
 import { applyTextKeys, dropTextKeyRule, keySpecs, moveTextKeys } from './text-keys';
@@ -21,7 +22,7 @@ export { isExternal, sqlTokens } from './schema';
 /** beforeCommit (O4 R1): more writes in the alteration's transaction, awaited once it succeeded; a throw rolls all back. */
 interface AlterOptions { allowDataLoss: boolean; info: LocaleInfo; acceptExistingViolations?: boolean; beforeCommit?: (db: DatabaseSync) => Promise<void>; convertTexts?: ConvertTexts }
 /** What a conversion that was allowed to lose values leaves: the issues, for the Convert Errors table. */
-type Rebuilt = AlterResult & { issues?: ConvertIssue[] }
+type Rebuilt = AlterResult & { issues?: ConvertIssue[]; /** old rowid -> new rowid, as copied */ rowids?: Map<number, number> }
 
 /** The fields form the primary key, or are one field with a "no duplicates" index, or are exactly the fields of a unique index of several (in any order, ascending or not):
  *  what a foreign key needs in its parent. */
@@ -185,7 +186,9 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
       renameTable(db, old.name, design.name);
       from = { ...old, name: design.name };
     }
+    const before = hasHistory(db) && db.prepare('SELECT 1 FROM bc_history WHERE tbl = ? LIMIT 1').get(from.name) ? keysByRowid(db, from) : null; // the rows' keys, before the rebuild
     let r: AlterResult = rebuild(db, from, design, sources, opts);
+    if (r.ok) carryHistory(db, design, sources, before, (r as Rebuilt).rowids);
     const issues = (r as Rebuilt).issues;
     if (r.ok) await recomputeCalculated(db, design, opts.info); // a calculated field's expression, source field or type may have changed
     // ponytail: awaited inside the open transaction; the evaluator only awaits settled promises (microtasks), so no other
@@ -237,7 +240,7 @@ function rebuild(db: DatabaseSync, old: TableDesign, design: TableDesign, source
   const r = verbatim ? copyVerbatim(db, old, tmp) : copyConverted(db, old, design, sources, opts, tmp);
   if (!r.ok) return r;
   const done = replaceTable(db, old, design, sources, tmp);
-  return done.ok && (r as Rebuilt).issues ? { ok: true, issues: (r as Rebuilt).issues } : done;
+  return done.ok ? { ...done, ...((r as Rebuilt).issues && { issues: (r as Rebuilt).issues }), rowids: (r as Rebuilt).rowids } : done;
 }
 
 /** Same design: INSERT … SELECT, rowids kept (a constraint the old rows break: see rebuildSame). */
@@ -265,6 +268,7 @@ function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, 
   const note = (row: number, field: string, from: unknown, to: SqlValue, why: Why, fromProps?: FieldProps, toProps?: FieldProps) => {
     if (opts.allowDataLoss || issues.length < SAMPLES) issues.push({ row, field, from: shown(from, fromProps, opts.info), to: to === null ? null : shown(to, toProps, opts.info), why });
   };
+  const placed = new Map<number, number>(); // old rowid -> rowid written (an AutoNumber built from a field takes that field's value, a Null one a fresh number)
   const missing = design.fields.map(() => 0); // rows left without a value, per required field
   for (const row of select.iterate() as Iterable<Record<string, unknown>>) {
     let rowid = row.r as SqlValue;
@@ -303,12 +307,12 @@ function copyConverted(db: DatabaseSync, old: TableDesign, design: TableDesign, 
       values.push(value);
     });
     if (lossy) lossyRows++;
-    if (!skip) insert.run(rowid, ...values);
+    if (!skip) placed.set(Number(row.r), Number(insert.run(rowid, ...values).lastInsertRowid));
   }
   const req = missing.findIndex((n) => n > 0);
   if (req >= 0) return { ok: false, reason: 'required', field: design.fields[req]!.name, rows: missing[req]! };
   if (lossyRows > 0 && !opts.allowDataLoss) return { ok: false, reason: 'lossy', lossyRows, samples: issues };
-  return { ok: true, issues };
+  return { ok: true, issues, rowids: placed };
 }
 
 const SAMPLES = 10;

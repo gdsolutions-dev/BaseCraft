@@ -3,6 +3,7 @@
 # stdout: "started <pid>" first, then one JSON line. Access is quit and ended by id on exit.
 param([string]$Path)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)   # the test reads utf8: a non-breaking space of a version header must arrive as itself
 Add-Type -Namespace Win -Name U -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
@@ -34,7 +35,7 @@ try {
     if ($td.Name -like 'MSys*' -or $td.Name -like '~*') { continue }
     if ($td.Connect) { $tables += [ordered]@{ name = $td.Name; connect = [string]$td.Connect; rows = $null; fields = @(); indexes = @(); validationRule = '' }; continue }   # reading a server link's fields would ask for its password
     $fields = @(); foreach ($f in $td.Fields) { $o = [ordered]@{ name = $f.Name; type = [int]$f.Type; size = [int]$f.Size; required = [bool]$f.Required }
-      foreach ($pn in 'Expression', 'Caption', 'Description', 'Format', 'InputMask', 'DefaultValue', 'ValidationRule', 'ValidationText', 'RowSource', 'RowSourceType', 'DisplayControl', 'TextFormat', 'DecimalPlaces', 'Precision', 'Scale') { try { $v = $f.Properties.Item($pn).Value; if ($null -ne $v -and "$v" -ne '') { $o[$pn] = "$v" } } catch {} }
+      foreach ($pn in 'Expression', 'Caption', 'Description', 'Format', 'InputMask', 'DefaultValue', 'ValidationRule', 'ValidationText', 'RowSource', 'RowSourceType', 'DisplayControl', 'TextFormat', 'DecimalPlaces', 'Precision', 'Scale', 'AppendOnly') { try { $v = $f.Properties.Item($pn).Value; if ($null -ne $v -and "$v" -ne '') { $o[$pn] = "$v" } } catch {} }
       if ($o.type -in 10, 12) { try { $o.compressed = [bool]$cat.Tables.Item($td.Name).Columns.Item($f.Name).Properties.Item('Jet OLEDB:Compressed UNICODE Strings').Value } catch {} }
       $o.attributes = [int]$f.Attributes; $fields += $o }
     $idx = @(); foreach ($ix in $td.Indexes) { $c = @(); foreach ($x in $ix.Fields) { $c += $x.Name }; $idx += [ordered]@{ name = $ix.Name; primary = [bool]$ix.Primary; unique = [bool]$ix.Unique; fields = $c } }
@@ -51,8 +52,9 @@ try {
   $rels = @(); foreach ($r in $db.Relations) { if ($r.Name -like 'MSys*') { continue }; $f = @(); foreach ($x in $r.Fields) { $f += "$($x.Name)>$($x.ForeignName)" }; $rels += [ordered]@{ name = $r.Name; table = $r.Table; foreignTable = $r.ForeignTable; attributes = [int]$r.Attributes; fields = $f } }
   $calc = @(); try { $rs = $db.OpenRecordset('SELECT Id, [Double] FROM Customers ORDER BY Id'); while (-not $rs.EOF) { $calc += [int]$rs.Fields.Item(1).Value; $rs.MoveNext() } } catch {}
   $att = @(); try { $rs = $db.OpenRecordset('SELECT Photo.FileName, Photo.FileType FROM Customers WHERE Id = 1'); $att = @($rs.Fields.Item(0).Value, $rs.Fields.Item(1).Value) } catch {}
+  $hist = @(); try { foreach ($id in 1, 2, 3) { $hist += [string]$app.Eval("ColumnHistory(""Journal"",""Note"",""[Id]=$id"")") } } catch {}   # only when the file has a Journal table with an Append Only Note
   $dbp = [ordered]@{}; foreach ($pn in 'AppTitle', 'StartupShowDBWindow', 'AllowFullMenus') { try { $dbp[$pn] = "$($db.Properties.Item($pn).Value)" } catch {} }
-  Write-Output (ConvertTo-Json ([ordered]@{ tables = $tables; queries = $queries; relations = $rels; properties = $dbp; calc = $calc; attachment = $att }) -Depth 8 -Compress)
+  Write-Output (ConvertTo-Json ([ordered]@{ tables = $tables; queries = $queries; relations = $rels; properties = $dbp; calc = $calc; attachment = $att; history = $hist }) -Depth 8 -Compress)
 } finally {
   try { $app.CloseCurrentDatabase() } catch {}
   try { $app.Quit(2) } catch {}

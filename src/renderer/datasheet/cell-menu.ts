@@ -28,6 +28,12 @@ export interface CellMenuInput {
   textual?: boolean;
   /** A form's control (Form view): adds Insert, Merge/Split, Delete, Replace With, Form Properties. */
   form?: boolean;
+  /** Opens « Show column history »; the item shows for an Append Only field, enabled on a saved record. */
+  showColumnHistory?: () => void;
+  /** The history channel is not there (the browser: historyList is LATER): no item. */
+  noColumnHistory?: boolean;
+  /** The field is Append Only through its origin (a query's column): overrides the field's own property. */
+  appendOnly?: boolean;
   /** The UI language (the month names of Date Filters > All Dates in the Period). */
   lang?: string;
   /** A Hyperlink field's cell (it holds a value, or can take one): adds Hyperlink > Edit / Open / Copy / Remove. */
@@ -78,6 +84,7 @@ export function cellMenuGroups(t: TFunction, o: CellMenuInput): NavMenuItem[][] 
       item('cut', { icon: Scissors, enabled: () => o.canEdit, run: () => o.run.clip('cut') }),
       item('copy', { icon: Copy, run: () => o.run.clip('copy') }),
       item('paste', { icon: ClipboardPaste, enabled: () => o.canEdit && o.canPaste, run: () => o.run.clip('paste') }),
+      ...(!o.noColumnHistory && (o.appendOnly ?? o.field.props.appendOnly) ? [item('showColumnHistory', { enabled: () => !!o.showColumnHistory && o.value !== undefined, run: () => o.showColumnHistory?.() })] : []),
     ],
     ...(o.link ? [[item('hyperlink', { submenu: [
       item('hyperlinkEdit', { enabled: () => o.canEdit, run: () => o.link!.edit() }),

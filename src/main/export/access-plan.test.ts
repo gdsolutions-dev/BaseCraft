@@ -96,6 +96,22 @@ describe('export plan', () => {
     } finally { own.close(); }
   });
 
+  it('marks an Append Only Long Text field and reports once per table with versions (approximated)', () => {
+    const own = makeFixture();
+    try {
+      createTable(own.db, t('Journal', [f('Id', 'autoNumber'), f('Note', 'longText', { appendOnly: true }), f('Other', 'longText', { appendOnly: true }), f('Plain', 'longText')]));
+      own.db.exec(`INSERT INTO "Journal" ("Note") VALUES ('a')`);
+      const quiet = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft');
+      expect(quiet.plan.tables.find((x) => x.name === 'Journal')!.fields.map((x) => x.appendOnly)).toEqual([undefined, true, true, undefined]);
+      expect(quiet.report.some((l) => l.code === 'historyDatesNotCarried')).toBe(false);
+      own.db.exec(`CREATE TABLE IF NOT EXISTS bc_history (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, fld TEXT NOT NULL, k TEXT NOT NULL, at TEXT NOT NULL, v TEXT NOT NULL)`);
+      own.db.exec(`INSERT INTO bc_history (tbl, fld, k, at, v) VALUES ('Journal','Note','[1]','2026-01-01 00:00:00','a'), ('Journal','Other','[1]','2026-01-01 00:00:00','b')`);
+      const { report } = buildExportPlan(own.db, fs.mkdtempSync(join(own.dir, 'out-')), 'x.basecraft');
+      expect(report.filter((l) => l.code === 'historyDatesNotCarried')).toEqual([{ code: 'historyDatesNotCarried', object: 'Journal', n: 2 }]);
+      expect(EXPORT_LEVEL.historyDatesNotCarried).toBe('approximated');
+    } finally { own.close(); }
+  });
+
   it('carries the relation, orders queries by dependency and keeps pass-through apart', () => {
     const { plan, report } = buildExportPlan(fx.db, out(), 'x.basecraft');
     expect(plan.relations).toEqual([{ name: 'CustomersOrders', parent: 'Customers', child: 'Orders', parentFields: ['Id'], childFields: ['Customer'], enforce: true, cascadeUpdate: true, cascadeDelete: true, joinType: 1 }]);

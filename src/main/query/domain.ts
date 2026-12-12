@@ -20,6 +20,8 @@ import { scopeOf } from './scope';
 import { paramValues, queryConn, type QueryDb } from './source';
 import { authorizedPrepare, queryError } from './authorizer';
 import { compileSelect } from './compile';
+import { historyAnswer } from './history-answer';
+import { historyRequest } from '../../shared/expr/column-history';
 import type { StatementSync } from 'node:sqlite';
 
 /** Domain calls running inside each other (a saved query whose column reads the query itself): past this depth the call is an error, not a loop. */
@@ -78,7 +80,7 @@ export function domainAnswer(x: QueryDb, req: DomainRequest, params: Record<stri
   const db = c0.front;
   const k = keptOf(db, fresh);
   const c = { ...c0, catalog: (k.catalog ??= memoCatalog(c0.catalog)) };
-  const key = `${req.fn}\u0001${req.expr}\u0001${req.domain}\u0001${req.criteria ?? ''}\u0001${req.locale ?? ''}\u0001${JSON.stringify(params)}`;
+  const key = `${req.fn}\u0001${req.expr}\u0001${req.domain}\u0001${req.criteria ?? ''}\u0001${req.locale ?? ''}\u0001${req.lang ?? ''}\u0001${JSON.stringify(params)}`;
   const answer = k.answers.get(key);
   if (answer !== undefined) return { value: answer, keep: true };
   if (depth >= MAX_DEPTH) bad('recursion');
@@ -88,6 +90,7 @@ export function domainAnswer(x: QueryDb, req: DomainRequest, params: Record<stri
     const open = (db as unknown as { isTransaction?: boolean }).isTransaction === true;
     const native = nativeAnswer(c, req, k);
     if (native !== undefined) { if (!open) keep(k, key, native); return { value: native, keep: !open }; }
+    if (req.fn === 'ColumnHistory') { const h = historyAnswer(c, req); if (!open) keep(k, key, h.value); return { value: h.value, keep: !open }; }
     let plan = k.plans.get(key);
     if (plan === undefined) {
       plan = makePlan(c, req, params);   // an error is not kept: the table may be made a moment later
@@ -257,6 +260,7 @@ export function domainSqlFunction(db: DatabaseSync, name: string): (...a: unknow
     const locale = String(l);
     const text = (x: unknown): string | null => { const v = dec(x); return v === null ? null : v.t === 'empty' ? '' : toText(v, infoOf(locale)); };
     const [expr, domain, criteria] = [text(args[0]), text(args[1]), args.length > 2 ? text(args[2]) : null];
+    if (name === 'ColumnHistory') return domainValue(scopeOf(db), { ...historyRequest([expr, domain, criteria]), locale, lang: locale });   // (table, column, condition); the label's language comes from the locale
     if (expr === null || domain === null) bad('domain');
     try {
       return domainValue(scopeOf(db), { fn: name, expr: expr!, domain: domain!, criteria, locale });

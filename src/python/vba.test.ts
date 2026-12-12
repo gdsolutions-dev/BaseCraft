@@ -107,6 +107,11 @@ describe('basecraft.vba', () => {
     run('[vba.DStDev("a", "T"), vba.DStDevP("a", "T"), vba.DVar("a", "T"), vba.DVarP("a", "T")]')
     expect(calls.slice(-4).map((c) => (c[1] as unknown[])[0])).toEqual(['DStDev', 'DStDevP', 'DVar', 'DVarP'])
   })
+  it('ColumnHistory calls the host with three args', () => {
+    handler = () => '[Version: x ] a'
+    expect(run('vba.ColumnHistory("T", "Note", "[ID]=1")')).toBe('[Version: x ] a')
+    expect(calls.at(-1)).toEqual(['expr.call', ['ColumnHistory', ['T', 'Note', '[ID]=1']]])
+  })
   it('resume_next and err', () => {
     expect(js('with vba.resume_next():\n    1 / 0\n[vba.err.number, vba.err.description != "", vba.true(vba.err.number)]')).toEqual([11, true, true])
     expect(js('vba.err.clear()\nwith vba.resume_next():\n    raise vba.VbaError(53, "gone", "src")\n[vba.err.number, vba.err.description, vba.err.source]')).toEqual([53, 'gone', 'src'])

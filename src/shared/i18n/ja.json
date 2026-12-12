@@ -1,4 +1,9 @@
 {
+  "columnHistory": {
+    "header": "Version:",
+    "title": "列の履歴",
+    "empty": "記録されたバージョンはありません。"
+  },
   "app": {
     "title": "BaseCraft",
     "language": {
@@ -410,6 +415,7 @@
       "linkPostgreSql": "PostgreSQL",
       "linkSqlServer": "SQL Server"
     },
+    "exportMore": {"rtf": "Word(&W)", "rtfDesc": "選択したオブジェクトをリッチ テキスト形式でエクスポートします", "sharepoint": "SharePoint リスト(&S)", "sharepointDesc": "選択したオブジェクトをリストとして SharePoint にエクスポートします", "odbc": "ODBC データベース(&O)", "odbcDesc": "選択したオブジェクトを SQL Server などの ODBC データベースにエクスポートします", "xml": "XML ファイル(&X)", "xmlDesc": "選択したオブジェクトを XML ファイルにエクスポートします", "html": "HTML ドキュメント(&H)", "htmlDesc": "選択したオブジェクトを HTML ドキュメントにエクスポートします", "dbf": "dBASE ファイル(&B)", "dbfDesc": "選択したオブジェクトを dBASE ファイルにエクスポートします", "access": "Access(&A)", "accessDesc": "選択したオブジェクトを別の Access データベースにエクスポートします"},
     "layoutMenu": {"controlMargins": {"none": "なし", "narrow": "狭い", "medium": "標準", "wide": "広い"}, "controlPadding": {"none": "なし", "narrow": "狭い", "medium": "標準", "wide": "広い"}, "anchoring": {"topLeft": "左上", "stretchDown": "下方向に拡張", "bottomLeft": "左下", "stretchTop": "上部を横方向に拡張", "stretchAll": "下方向と横方向に拡張", "stretchBottom": "下部を横方向に拡張", "topRight": "右上", "stretchDownRight": "下方向と右方向に拡張", "bottomRight": "右下"}, "layoutGridlines": {"both": "両方(O)", "vertical": "垂直方向", "horizontal": "水平方向", "top": "上", "bottom": "下", "outline": "アウトライン(O)", "none": "なし", "width": "太さ", "style": "スタイル", "color": "色"}},
     "scrollLeft": "リボンを左にスクロール",
     "scrollRight": "リボンを右にスクロール",
@@ -1267,6 +1273,8 @@
     "allowZeroLength": "空文字列の許可",
     "textFormat": "テキスト形式",
     "textFormats": { "plain": "テキスト", "rich": "リッチ テキスト" },
+    "appendOnly": "追加のみ",
+    "appendOnlyDropConfirm_other": "保存すると、削除またはデータ型を変更したフィールドの履歴 ({{count}} バージョン) が削除されます。続行しますか?",
     "showDatePicker": "日付選択カレンダーの表示",
     "showDatePickerValues": { "forDates": "日付用", "never": "しない" },
     "indexed": "インデックス",
@@ -1355,6 +1363,8 @@
     "tooManyFields": "テーブルのフィールドは最大 1,999 個です。",
     "tableDamaged": "定義を読み取れません。ファイルが破損している可能性があります",
     "autoNumberNotPrimaryKey": "オートナンバー型のフィールドは、テーブルの唯一の主キーである必要があります。",
+    "appendOnlyType": "「追加のみ」は長いテキスト型のフィールドでのみ使用できます",
+    "appendOnlyNeedsKey": "「追加のみ」には、テーブルに主キーが必要です",
     "shortTextSize": "短いテキストのサイズは 1 ～ 255 の整数で指定します。",
     "decimalPrecision": "十進型の有効桁数は 1 ～ 28 の整数、小数点以下桁数は 0 ～ 有効桁数の整数で指定します。",
     "reservedFieldName": "フィールド名 rowid、oid、_rowid_ は予約されています。",
@@ -1539,6 +1549,7 @@
       "cut": "切り取り(&T)",
       "copy": "コピー(&Q)",
       "paste": "貼り付け(&P)",
+      "showColumnHistory": "列の履歴を表示(&H)",
       "insert": "挿入(&I)",
       "merge": "セルの結合/分割(&M)",
       "delete": "削除(&D)",
@@ -1745,6 +1756,7 @@
       "DStDevP": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の標準偏差（母集団）を返します。",
       "DVar": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の分散（標本）を返します。",
       "DVarP": "条件を満たすレコードについて、テーブルまたはクエリのフィールドの値の分散（母集団）を返します。",
+      "ColumnHistory": "条件を満たす 1 件のレコードについて、追加のみのフィールドのバージョンを日付付きで古い順に返します。",
       "IsEmpty": "値が Empty (値なし) かどうかを返します。",
       "IsError": "値がエラー値かどうかを返します。",
       "IsMissing": "省略可能な引数が省略されたかどうかを返します。",
@@ -2074,6 +2086,11 @@
       "DVarP": [
         "式",
         "ドメイン",
+        "条件"
+      ],
+      "ColumnHistory": [
+        "テーブル",
+        "フィールド",
         "条件"
       ],
       "IsEmpty": [
@@ -4698,6 +4715,7 @@
         "moduleExported": "モジュール「{{object}}」をエクスポートしました。",
         "codeFromPython": "「{{object}}」: コードは Python で書かれているため、VBA のコメントとしてファイルに入っています。VBA で書き直してください。",
         "layoutNotCarried": "「{{object}}」: コントロールのレイアウト {{n}} 件は引き継がれませんでした。コントロールの位置はそのままです。",
+        "historyDatesNotCarried": "「{{object}}」: 追記専用フィールド {{n}} 個は、現在の値がエクスポート日付の 1 つのバージョンとして保存されます。以前のバージョンとその日付は引き継がれませんでした。",
         "macroActionNotCarried": "マクロ「{{object}}」: アクション {{part}} に相当する Access のアクションはないため、コメントとして残しました。",
         "eventNotCarried": "「{{object}}」、{{part}}: イベントは引き継がれませんでした({{reason}})。",
         "controlNotCarried": "「{{object}}」: 「{{part}}」は引き継がれませんでした({{reason}})。",

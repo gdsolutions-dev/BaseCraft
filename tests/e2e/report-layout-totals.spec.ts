@@ -16,6 +16,9 @@ const item = (page: Page, name: string) => cur(page).getByTestId('layout-flow').
 const lw = async (page: Page, name: string) => Math.round((await item(page, name).boundingBox())!.width);
 const ctl = (page: Page, name: string) => cur(page).getByTestId(`ctl-${name}`);
 const x = async (page: Page, name: string) => Math.round((await ctl(page, name).boundingBox())!.x);
+// a flow re-layout replaces the item nodes in one step: a measure that lands in between finds the node detached (null box).
+// Inside expect.poll only, that reads as NaN so the poll tries again; a plain read still fails on a missing node.
+const polled = (m: Promise<number>) => m.catch(() => NaN);
 const settled = (page: Page) => expect(cur(page).getByTestId('report-layout-canvas')).toHaveAttribute('aria-busy', 'false');
 
 test('Instant report totals follow their column: width handle in Layout view, Totals, Insert Left and Select Column in Design view', async () => {
@@ -42,12 +45,12 @@ test('Instant report totals follow their column: width handle in Layout view, To
     await page.mouse.move(h.x + 40, h.y + h.height / 2, { steps: 4 });
     await page.mouse.move(h.x + 80, h.y + h.height / 2, { steps: 4 });
     await page.mouse.up();
-    await expect.poll(() => lw(page, 'Montant')).toBeGreaterThan(w + 40);
+    await expect.poll(() => polled(lw(page, 'Montant'))).toBeGreaterThan(w + 40);
     await settled(page);
     expect(await lw(page, 'Somme_Montant')).toBe(await lw(page, 'Montant'));
     await page.getByTestId('ribbon-tab-home').click();
     await page.keyboard.press('Control+z');
-    await expect.poll(() => lw(page, 'Montant')).toBe(w);
+    await expect.poll(() => polled(lw(page, 'Montant'))).toBe(w);
     await settled(page);
     expect(await lw(page, 'Somme_Montant')).toBe(w);
 
@@ -63,7 +66,7 @@ test('Instant report totals follow their column: width handle in Layout view, To
     await ctl(page, 'Quantite').click();
     await page.getByTestId('ribbon-tab-arrange').click();
     await page.getByTestId('cmd-insertLeft').click();
-    await expect.poll(() => x(page, 'Quantite')).toBeGreaterThan(q);
+    await expect.poll(() => polled(x(page, 'Quantite'))).toBeGreaterThan(q);
     const d = (await x(page, 'Quantite')) - q;
     expect((await x(page, 'Somme_Quantite')) - s).toBe(d);
 

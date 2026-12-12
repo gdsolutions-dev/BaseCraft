@@ -23,15 +23,18 @@
 //
 // Not given (null): an empty literal, one that starts with a character that is not plain, any `<>`, Not In, Not Like, ordering comparison (the engine's order is not byte order).
 
-/** How many leading characters of a literal the ranges look at. 3: selective on words, 22 ranges for a literal of letters (4 for 1, 10 for 2, 46 for 4). */
-export const PREFIX_CHARS = 3;
+/**
+ * The most leading characters of a literal the ranges ever look at (the compiler takes fewer when the range budget asks for it, see maxPrefix). 20: a business code (« FAC-2025-0042 ») is 13 to 17
+ * characters, and a literal of digits costs 2m + 1 ranges; past 20 characters the rows left are those of one value anyway. See maxPrefix for what the compiler really takes.
+ */
+export const PREFIX_CHARS = 20;
 
 export type TextRange = readonly [lo: string, hi: string | null];
 
 const SPECIAL_LIKE = '*?#[';
 const plain = (c: string, like: boolean): boolean => c >= ' ' && c <= '~' && !(like && SPECIAL_LIKE.includes(c));
 /** The string just after every text that starts with `v` (v is plain ASCII, not empty). */
-const after = (v: string): string => v.slice(0, -1) + String.fromCharCode(v.charCodeAt(v.length - 1) + 1);
+export const after = (v: string): string => v.slice(0, -1) + String.fromCharCode(v.charCodeAt(v.length - 1) + 1);
 
 /**
  * The head of `text`: its leading plain characters, at most `m`, once the trailing spaces are dropped (a Like pattern: once NFC-normalized); '' when it has none.
@@ -46,6 +49,30 @@ export function rangeHead(text: string, like: boolean, m: number = PREFIX_CHARS)
   let n = 0;
   while (n < m && n < end && plain(t[n]!, like)) n++;
   return t.slice(0, n);
+}
+
+/** The most letters of a literal the ranges look at: a letter doubles the case variants (22 ranges at 3 letters, 46 at 4, 94 at 5) and every range costs the planner about 7 microseconds, so a word is looked at as before (3 letters
+ *  select it); the characters after the third letter are only looked at up to the next letter: the digits and punctuation of a code (« CMD000123 », « FAC-2025-0042 »), which cost 2V ranges each, V the variants. */
+export const LETTERS_MAX = 3;
+
+/**
+ * The largest m (1 to PREFIX_CHARS) at which the compiler looks at `text`: `textRanges(text, like, m)` holds at most `budget` ranges, and m stops before the letter after the third (LETTERS_MAX).
+ * PREFIX_CHARS when the whole head qualifies, null when there is no head (textRanges is null). Counted, never built (2^20 variants): with a head of n characters and V_j the case variants of its
+ * first j, the ranges are per * (V_0 + ... + V_(n-1)) + V_n, per = 2 for `=` (NUL and non-ASCII at each position), 1 for Like. The count only grows with m: an upper bound of what the compiler's deduplicated ranges hold.
+ */
+export function maxPrefix(text: string, like: boolean, budget: number): number | null {
+  const head = rangeHead(text, like);
+  if (!head) return null;
+  const per = like ? 1 : 2;
+  let v = 1, sum = 0, letters = 0;
+  for (let m = 1; m <= head.length; m++) {
+    const c = head[m - 1]!, letter = c.toLowerCase() !== c.toUpperCase();
+    if (letter && ++letters > LETTERS_MAX) return m - 1;
+    sum += v;
+    if (letter) v *= 2;
+    if (per * sum + v > budget) return m - 1;
+  }
+  return PREFIX_CHARS;
 }
 
 /** The ranges for `text` looking at its first `m` characters, or null when there is no plain one. `like`: `text` is a Like pattern. */

@@ -17,7 +17,7 @@ import { AGGREGATES, FUNCTIONS } from '../../shared/expr/catalog';
 import { exactScale } from '../../shared/expr/aggregate';
 import { textKeyTable } from './text-keys';
 import { schemaOf } from './attach';
-import { headRanges, PREFIX_CHARS, rangeHead } from '../../shared/text-prefix-ranges';
+import { after, headRanges, maxPrefix, PREFIX_CHARS, rangeHead } from '../../shared/text-prefix-ranges';
 
 export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */ }
 export interface CompileOptions { locale: string; tick?: boolean | 'each' /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts); 'each': one term per source (a served call's limit only: true keeps the one term it always had) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
@@ -40,6 +40,17 @@ type ColumnKind = 'int' | 'bounded' | 'currency' | 'double';
 const MAX_REAL = '1.7976931348623157e308';
 /** The most byte ranges of a text pre-filter (textPrefilter): an OR of ranges is a MULTI-INDEX OR, one probe of the index each, and SQLite's expression depth is 1,000. A longer one looks at fewer characters. */
 const MAX_TEXT_RANGES = 100;
+/** The most byte ranges when the pre-filter looks past the third character (a code's digits: « CMD000123 » is 118 ranges at 9 characters, 294 at 20, and a list of codes adds up). Every range costs the planner a few
+ *  microseconds (about 5 for each prepare), a scan of the table hundreds of milliseconds; a criterion that fits in 100 ranges is looked at in no more than before. */
+const MAX_LONG_TEXT_RANGES = 300;
+/** The longest look that the first MAX_TEXT_RANGES allow: what the pre-filter looked at before the long look. */
+const SHORT_LOOK = 3;
+/** The long look takes the keyed form only where it reads this many rows or fewer (the short look read more than PROBE.rows): a value held by thousands of rows reads its last page faster by the plain form (5,000 of 100,000 rows: 3.7 ms against 21 ms keyed; 1,000 rows: 3.9 against 12.3, ahead 21 against 9 on the first page and 150 against 13 on the count). Speed only, J decides. */
+const LONG_ROWS = 250;
+/** The most leading characters the text pre-filter looks at: PREFIX_CHARS. An object so that a test can lower it (3 is the pre-0.9.4 look, 0 no pre-filter at all) and compare the rows. */
+export const TEXT_PREFIX = { max: PREFIX_CHARS };
+/** What a text pre-filter looks at (textPrefilter): 'long' as far as the budget allows, 'short' the first 3 characters (the look before the long one), 'exact' the long look but only the text as typed (no case variant): a subset of 'long'. */
+type TextLook = 'long' | 'short' | 'exact';
 type NativeInt = { ref: SqlRef; exact: boolean };
 /** Functions that return a text (or Null), whatever their arguments. */
 const TEXT_FUNCTIONS = new Set(FUNCTIONS.filter((x) => x.ret === 'shortText' || x.ret === 'longText').map((x) => x.name));
@@ -527,9 +538,10 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
    *   position 0 (no upper end) holds it, as J's error for it would do nothing (it excludes the row).
    * - Not given: an empty or non-plain literal (ranges null), <>, Not In, Not Like, > < Between (the engine's order is not byte order), a Long Text or Hyperlink (no such index), an adopted column
    *   (external: its declared type may keep a number as a number), a column of a saved query or a derived table, a branch of an Or that is not such a criterion.
-   * - Past MAX_TEXT_RANGES ranges the literals are looked at one character less (m), down to one.
+   * - The literals are looked at up to PREFIX_CHARS (20) characters each, at most 3 letters of them (maxPrefix: the characters after the third letter up to the next letter, a code's digits). The longest m
+   *   at which the deduplicated ranges of all of them together fit: MAX_LONG_TEXT_RANGES past the third character, MAX_TEXT_RANGES up to it (as before), one character less each time, down to one.
    */
-  const textPrefilter = (stack: Level[], x: Expr): F | null => {
+  const textPrefilter = (stack: Level[], x: Expr, mode: TextLook = 'long', sink?: F[]): F | null => {
     const bq = stack[stack.length - 1].b;
     const col = (e: Expr): { r: Extract<ResolvedRef, { kind: 'column' }>; v: SqlRef } | null => {
       const r = e.k === 'id' ? bq.refs.get(e) : undefined;
@@ -563,22 +575,32 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       return true;
     };
     if (!leaf(x, 0)) return null;
-    for (let m = PREFIX_CHARS; m >= 1; m--) {
+    // 'long': each literal has its own longest look (maxPrefix: letters make the ranges double, a code's digits do not); 'short': the first 3 characters of each, as before the long look
+    const longest = leaves.map(({ texts, like }) => texts.map((t) => (mode === 'short' ? SHORT_LOOK : maxPrefix(t, like, MAX_LONG_TEXT_RANGES))));
+    if (longest.some((ks) => ks.includes(null))) return null;
+    let top = 0;
+    for (const ks of longest) for (const k of ks) top = Math.max(top, k!);
+    for (let m = Math.min(top, TEXT_PREFIX.max, mode === 'short' ? SHORT_LOOK : PREFIX_CHARS); m >= 1; m--) {
       // The distinct ranges first, as keys only, and no further than the budget: a criterion can hold thousands of literals (an In list of 900 items in each branch of an Or:
       // a query text of a megabyte), and an attempt that cannot fit must cost no more than the hundred ranges that show it (it built every range and its SQL, three times over:
       // 2.2 s to compile such a query against 70 ms). The attempt that fits has read every literal, so one that gets no pre-filter (ranges null) is always seen before any is emitted.
       // And each head once (the ranges depend only on the first m plain characters of a literal): 54,000 literals of 60 beginnings build 60 sets of ranges.
-      const seen = new Map<string, { v: SqlRef; lo: string; hi: string | null }>(), heads = new Set<string>();
-      scan: for (const { v, texts, like } of leaves) for (const t of texts) {
-        const head = rangeHead(t, like, m);
+      const seen = new Map<string, { v: SqlRef; lo: string; hi: string | null }>(), heads = new Map<string, { v: SqlRef; head: string }>(), budget = m > SHORT_LOOK ? MAX_LONG_TEXT_RANGES : MAX_TEXT_RANGES;
+      scan: for (const [li, { v, texts, like }] of leaves.entries()) for (const [ti, t] of texts.entries()) {
+        const head = rangeHead(t, like, Math.min(m, longest[li]![ti]!));
         if (!head) return null;
         const h = `${v.sql}|${like}|${head}`;
         if (heads.has(h)) continue;
-        heads.add(h);
+        heads.set(h, { v, head });
         for (const [lo, hi] of headRanges(head, like)) { const key = `${v.sql}|${lo}|${hi}`; if (!seen.has(key)) seen.set(key, { v, lo, hi }); }
-        if (seen.size > MAX_TEXT_RANGES) break scan;
+        if (seen.size > budget) break scan;
       }
-      if (seen.size <= MAX_TEXT_RANGES) {
+      if (seen.size <= budget) {
+        if (mode === 'exact') {
+          const ts = [...heads.values()].map(({ v, head }) => cat('(', v, ' >= ', { sql: '?', params: [head] }, ' AND ', v, ' < ', { sql: '?', params: [after(head)] }, ')'));
+          sink?.push(...ts);
+          return cat('(', ...ts.flatMap((y, i) => (i ? [' OR ', y] : [y])), ')');
+        }
         const terms = [...seen.values()].map(({ v, lo, hi }) => cat('(', v, ' >= ', { sql: '?', params: [lo] }, ...(hi === null ? [] : [' AND ', v, ' < ', { sql: '?', params: [hi] }]), ')'));
         return cat('(', ...terms.flatMap((y, i) => (i ? [' OR ', y] : [y])), ')');
       }
@@ -622,10 +644,16 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     // a conjunct over an indexed amount or text gets `(P) AND J` (prefilter, textPrefilter): the index serves P, J decides. Only where plus is 0 (no part of the answer
     // depends on the order read): elsewhere an index walk reorders the tied rows of a sort, the variant a group shows, so P is put in the keyed form below only, which reads the
     // rows in the table's order; a HAVING never (`pre` false)
-    const pre0 = rest.map((x) => (pre && (!plus || key) ? prefilter(stack, x) ?? textPrefilter(stack, x) : null));
-    const pres = plus ? rest.map(() => null) : pre0;
+    const want = pre && (!plus || !!key);
+    const amt = rest.map((x) => (want ? prefilter(stack, x) : null));
+    const textP = (x: Expr, i: number, mode: TextLook): F | null => (want ? amt[i] ?? textPrefilter(stack, x, mode) : null);
+    // The short look (3 characters, what the probe has always read) is the one every conjunct carries: a longer one adds index seeks and narrows nothing where the codes share their
+    // beginning (100,000 codes 'FAC-202...': 86 ranges for the same rows, 10 % slower than 22). The long look only goes into the keyed form, and only where the probe shows it reads few rows.
+    const preS = rest.map((x, i) => textP(x, i, 'short'));
+    const pres = plus ? rest.map(() => null) : preS;
     const each = rest.map((x, i) => (pres[i] ? cat('(', pres[i]!, ') AND ', compileSql(x, c)) : compileSql(x, c)));
-    const bare = key ? [...native.flatMap((y) => (y.z ? [y.z] : [])), ...pre0.flatMap((y) => (y ? [y] : []))] : [];
+    const bareOf = (ps: (F | null)[]): F[] => [...native.flatMap((y) => (y.z ? [y.z] : [])), ...ps.flatMap((y) => (y ? [y] : []))];
+    const bare = key ? bareOf(preS) : [];
     if (!native.length && each.length < 2 && !pres[0] && !bare.length) return compileSql(e, c);
     // a scalar subquery (bc_one, at any depth) can fail the statement: SQLite may skip it after a false conjunct
     if (each.some((x) => x.sql.includes('bc_one('))) return compileSql(e, c);
@@ -635,10 +663,40 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       // 0.04 % of them). When few rows match, `rowid IN (SELECT rowid ...)` uses the index and still returns the table's order (rowids ascending, in every plan: tested).
       // The probe only CHOOSES between two forms that return the same rows in the same order, so nothing in an answer depends on what it read, only the speed: unknown (no
       // hook, an error, a busy file) or too many rows gives the plus form; a stale choice is only slow. The choice is made at each compile and kept nowhere.
-      const where = cat(...bare.flatMap((x, i) => (i ? [' AND ', x] : [x])));
-      let n: number | undefined;
-      try { n = opts.probe!(cat('SELECT 1 FROM ', key.from, ' WHERE ', where), PROBE.rows + 1); } catch { n = undefined; }
-      if (n !== undefined && Number.isInteger(n) && n >= 0 && n <= PROBE.rows) lead = [...native.filter((y) => !y.z).map((y) => y.n), cat(`${key.alias}.rowid IN (SELECT rowid FROM ${key.from} WHERE `, where, ')')];
+      // The short look first (as before the long look: a word, or a code whose first 3 characters already select). Only if it reads too many rows and a text criterion has a longer look
+      // (a code: « CMD000123 »), the long look, after its cheap lower bound (the text as typed, one range a literal: the rows of a subset cannot be more than the rows of the whole), so that
+      // a value held by thousands of rows costs one small read more, not the planning of a hundred ranges.
+      const where = (b: F[]): F => cat(...b.flatMap((x, i) => (i ? [' AND ', x] : [x])));
+      const small = (b: F[], ceiling = PROBE.rows): boolean => {
+        let n: number | undefined;
+        try { n = opts.probe!(cat('SELECT 1 FROM ', key.from, ' WHERE ', where(b)), ceiling + 1); } catch { n = undefined; }
+        return n !== undefined && Number.isInteger(n) && n >= 0 && n <= ceiling;
+      };
+      let b: F[] | null = small(bare) ? bare : null;
+      if (!b) {
+        // No long look that differs from the short one (a word, a text of at most 3 characters): nothing to probe, the plain form (compiling it costs microseconds, a probe 0.2 to 0.5 ms)
+        const long = rest.map((x, i) => textP(x, i, 'long'));
+        const longer = (i: number): boolean => preS[i]?.sql !== long[i]?.sql || JSON.stringify(preS[i]?.params) !== JSON.stringify(long[i]?.params);
+        if (long.some((_, i) => longer(i))) {
+          // the cheapest first: the text as typed (one range a literal) reads at most the rows of the long look, so where it already reads too many, nothing else is built
+          const cap = Math.min(LONG_ROWS, PROBE.rows);
+          // counted range by range (a multi-index OR builds all its rows before a LIMIT stops it: one wide range would cost the rows it holds): the terms of the first text criterion,
+          // with the native ones; the other criteria left out only make the count larger
+          const terms: F[] = [];
+          for (let i = 0; i < rest.length && !terms.length; i++) if (want && !amt[i] && preS[i]) textPrefilter(stack, rest[i]!, 'exact', terms);
+          const natives = native.flatMap((y) => (y.z ? [y.z] : []));
+          let seen = 0, over = false;
+          for (const t of terms) {
+            let n: number | undefined;
+            try { n = opts.probe!(cat('SELECT 1 FROM ', key.from, ' WHERE ', where([...natives, t])), cap + 1 - seen); } catch { n = undefined; }
+            if (n === undefined || !Number.isInteger(n) || n < 0) { over = true; break; }
+            seen += n;
+            if (seen > cap) { over = true; break; }
+          }
+          if (terms.length && !over && small(bareOf(long), cap)) b = bareOf(long);
+        }
+      }
+      if (b) lead = [...native.filter((y) => !y.z).map((y) => y.n), cat(`${key.alias}.rowid IN (SELECT rowid FROM ${key.from} WHERE `, where(b), ')')];
     }
     return cat(...[...lead, ...each].flatMap((x, i) => (i ? [' AND ', x] : [x])));
   };

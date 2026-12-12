@@ -204,6 +204,7 @@ describe.skipIf(!liveUrl)('sessions on a PostgreSQL server (live)', () => {
       await admin.query('BEGIN');
       await admin.query(`LOCK TABLE ${schema}."Clients" IN ACCESS EXCLUSIVE MODE`);
       const u = s.update('Clients', r!.rowid, { Ville: 'Brest' });
+      u.catch(() => {}); // it rejects while `terminate` is still awaited: the assertion below comes later
       await sleep(300);
       await terminate();
       await expect(u).rejects.toThrow(/^bc:serverError\|connection\|/);

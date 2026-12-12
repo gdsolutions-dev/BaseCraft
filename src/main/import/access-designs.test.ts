@@ -166,9 +166,11 @@ describe('importDesigns', () => {
     const pivot = '<xml><x:PivotTable><x:PivotField><x:Name>Ville</x:Name><x:Orientation>Row</x:Orientation></x:PivotField><x:PivotField><x:Name>Sum of Nom</x:Name><x:Orientation>Data</x:Orientation><x:ParentField>Nom</x:ParentField></x:PivotField></x:PivotTable></xml>';
     const r = importDesigns(db, [design('form', 'Graph', ` RecordSource ="Clients"
  Tag ="PivotChart"
+ AllowFormView =0
  PivotChartXML ="${q(chart)}"
  PivotTableXML ="${q(pivot)}"`)],
       { tables: [{ remote: 'Clients', name: 'Clients' }], queries: [] });
+    expect(def(db, 'form', 'Graph').props.AllowFormView).toBeUndefined();   // the chart is the form's only view: it opens in Form view, not as a datasheet
     const c = def(db, 'form', 'Graph').sections.flatMap((x) => x.controls).find((k) => k.kind === 'chart')!;
     expect(c.props).toMatchObject({ ChartType: 'columnClustered', ChartAxis: ['Ville'], ChartSource: { kind: 'table', name: 'Clients' } });
     expect(r.lines.find((l) => l.code === 'designPivotChart')).toMatchObject({ object: 'Graph', part: expect.stringContaining('Ville') });

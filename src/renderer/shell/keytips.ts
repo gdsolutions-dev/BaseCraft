@@ -14,8 +14,8 @@ export const ENGLISH_LETTERS: Record<string, string> = {
   home: 'H', create: 'C', externalData: 'X', databaseTools: 'Y', paste: 'V', cut: 'X', copy: 'C', view: 'W',
 };
 
-/** The File menu, by the test id of its commands (English Access: New N, Open O, Save As A, Close C, Options T). */
-export const ENGLISH_BACKSTAGE_LETTERS: Record<string, string> = { 'bs-new': 'N', 'bs-open': 'O', 'bs-info': 'I', 'bs-save-as': 'A', 'bs-close': 'C', 'bs-options': 'T', 'bs-recent': 'R' };
+/** The File menu, by the test id of its commands (English Access: Home H, New N, Open O, Info I, Save As A, Print P, Close C, Options T). */
+export const ENGLISH_BACKSTAGE_LETTERS: Record<string, string> = { 'bs-new': 'N', 'bs-open': 'O', 'bs-info': 'I', 'bs-save-as': 'A', 'bs-close': 'C', 'bs-options': 'T', 'bs-recent': 'H', 'bs-print': 'P' };
 
 const letters = (label: string): string[] => {
   const words = label.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);

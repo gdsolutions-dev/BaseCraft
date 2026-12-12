@@ -303,6 +303,36 @@ button:disabled { opacity: .45; }
 .bs-recent-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bs-recent-text .muted { font-size: 12px; }
 .bs-recent-name { font-weight: 500; }
+.ic-xl { width: 40px; height: 40px; stroke-width: 1.25; }
+.bs-panel.bs-wide { max-width: 960px; }
+.bs-subhead { margin-top: var(--bc-space-5); }
+/* File › New and Home: square preview, caption under it (Access's template tiles) */
+.bs-tiles { display: flex; flex-wrap: wrap; gap: var(--bc-space-4); }
+.bs-tile { display: flex; flex-direction: column; align-items: center; gap: var(--bc-space-2); width: 140px; padding: var(--bc-space-2); border-radius: var(--bc-radius); text-align: center; }
+.bs-tile:hover { background: var(--hover); }
+.bs-tile-art { display: flex; align-items: center; justify-content: center; width: 124px; height: 124px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: var(--bc-accent); }
+.bs-tile:hover .bs-tile-art, .bs-tile:focus-visible .bs-tile-art { border-color: var(--bc-accent); }
+.bs-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+/* File › Open: Recent / Browse on the left, the search, the Files / Folders tabs and the grouped list on the right */
+.bs-openbody { display: flex; flex-wrap: wrap; gap: var(--bc-space-5); align-items: flex-start; }
+.bs-opencats { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
+.bs-openlist { flex: 1 1 360px; min-width: 0; }
+.bs-search { display: flex; align-items: center; gap: var(--bc-space-2); height: 32px; padding: 0 var(--bc-space-2); border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); }
+.bs-search:focus-within { border-color: var(--bc-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.bs-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; }
+.bs-tabs { display: flex; gap: var(--bc-space-4); margin: var(--bc-space-3) 0; border-bottom: 1px solid var(--bc-border); }
+.bs-tab { padding: 6px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 500; color: var(--bc-text-muted); }
+.bs-tab.is-active { border-bottom-color: var(--bc-accent); color: var(--bc-accent); }
+.bs-group { margin: var(--bc-space-4) 0 var(--bc-space-1); font-size: 13px; font-weight: 650; color: var(--bc-text-muted); }
+.bs-date { margin-left: auto; padding-left: var(--bc-space-3); flex: none; font-size: 12px; white-space: nowrap; }
+/* File › Print: three commands, an icon, a title and what it does */
+.bs-printcmds { display: flex; flex-direction: column; gap: var(--bc-space-2); }
+.bs-printcmd { display: flex; align-items: center; gap: var(--bc-space-4); padding: var(--bc-space-3); border-radius: var(--bc-radius); text-align: left; }
+.bs-printcmd:hover:not(:disabled) { background: var(--hover); }
+.bs-printcmd:disabled { opacity: 0.5; }
+.bs-printcmd > .ic-xl { flex: none; color: var(--bc-accent); }
+.bs-printcmd-text { display: flex; flex-direction: column; gap: 2px; }
+.bs-printcmd-title { font-weight: 600; font-size: 15px; }
 .bs-about h2 { margin: var(--bc-space-5) 0 var(--bc-space-2); font-size: 14px; font-weight: 650; }
 .bs-about p { margin: 0 0 var(--bc-space-2); }
 .bs-about-product { display: flex; align-items: center; gap: var(--bc-space-2); font-size: 18px; font-weight: 650; }

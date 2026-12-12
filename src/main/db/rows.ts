@@ -129,6 +129,29 @@ export function readRowIds(db: DatabaseSync, design: TableDesign, req: PageReque
   return (stmt.all(...w.params, req.limit, req.offset) as unknown as [number | bigint][]).map(([id]) => Number(id));
 }
 
+/** Per database and write sequence, the first rowid of each table whose rowids have no gap (null: it has gaps): row n of such a table is rowid first + n, so a deep
+ *  unsorted page is read from its key instead of walking `offset` rows from the start (seconds, on a million wide rows). Re-checked once the sequence moves.
+ *  Telling a table gap-free means counting its rows, a scan about as long as walking all of them: it is done only once the OFFSET reads of this sequence have walked as many
+ *  rows as the table spans (`walked`), so a page near the top, or a single deep read after an edit, costs what it always did and the check is never more than what was already spent. */
+const dense = new WeakMap<DatabaseSync, { seq: number; first: Map<string, number | null>; walked: Map<string, number> }>();
+function denseFirst(db: DatabaseSync, table: string, seq: number, offset: number): number | null {
+  let c = dense.get(db);
+  if (c?.seq !== seq) dense.set(db, (c = { seq, first: new Map(), walked: new Map() }));
+  if (c.first.has(table)) return c.first.get(table)!;
+  const walked = (c.walked.get(table) ?? 0) + offset;
+  c.walked.set(table, walked);
+  try {
+    const q = quoteIdent(table);
+    const r = db.prepare(`SELECT (SELECT min(rowid) FROM ${q}) AS lo, (SELECT max(rowid) FROM ${q}) AS hi`).get() as { lo: number | bigint | null; hi: number | bigint | null };
+    if (r.lo === null) return null;
+    const span = Number(r.hi) - Number(r.lo) + 1;
+    if (walked < span) return null;   // not yet worth a count
+    const n = Number((db.prepare(`SELECT count(*) AS n FROM ${q}`).get() as { n: number | bigint }).n);
+    c.first.set(table, n === span ? Number(r.lo) : null);
+  } catch { c.first.set(table, null); } // a rowid beyond 2^53 (the driver refuses it), or a table with no rowid: the OFFSET read answers, as before
+  return c.first.get(table) ?? null;
+}
+
 /** With `seq` (the session's write sequence) and a sort no single index serves (text keys use UDFs, a number or date with no index): the rows come from a snapshot of the sorted rowids, built
  *  once per (table, sorts, filter, region) with the same ORDER BY (one sort of the whole
  *  table, not one per page), then sliced; the last SNAPSHOTS keys are kept until `seq` moves.
@@ -143,6 +166,13 @@ export function readRows(
   const w = where(db, design, req.filter, locale, req.where);
   const from = `FROM ${quoteIdent(design.name)}`;
   if (seq === undefined || !snapshotSort(db, design, sorts, req)) {
+    const lo = seq !== undefined && sorts.length === 0 && req.after === undefined && req.offset > 0 && w.sql === '' ? denseFirst(db, design.name, seq, req.offset) : null;
+    if (lo !== null) {
+      const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from} WHERE rowid >= ? ORDER BY rowid ASC LIMIT ?`);
+      stmt.setReturnArrays(true);
+      const rows = readAll(stmt, [lo + req.offset, req.limit], req.maxBytes === undefined ? undefined : new RowCap(req.maxBytes)) as unknown as SqlValue[][];
+      return { rows: rows.map(([rowid, ...values]) => ({ rowid: Number(rowid), values })) };
+    }
     const cond = req.after === undefined ? w.sql : w.sql ? ` WHERE (${w.sql.slice(' WHERE '.length)}) AND rowid > ?` : ' WHERE rowid > ?';
     const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from}${cond} ORDER BY ${orderBy(design, sorts)} LIMIT ? OFFSET ?`);
     stmt.setReturnArrays(true); // positionnel : un champ peut porter n'importe quel nom

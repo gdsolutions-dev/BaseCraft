@@ -11,7 +11,7 @@ import { useModal } from '../shell/Modal';
 import { api } from '../bridge';
 import { flowKey, keptOutOfLayout, latestRun, layoutFlow, loadFlowData, type FlowData, type FlowSource } from './layout-flow';
 import { onUserFunctionsChanged } from '../python/user-function-names';
-import { loadDocCharts } from './load';
+import { loadDocCharts, reportFilter } from './load';
 import { askParameters, layoutEnv } from './ReportPreviewView';
 import type { ChartData } from '../../shared/chart/query';
 
@@ -51,7 +51,7 @@ export function useReportFlow(doc: DesignDoc, active: boolean, theme?: Theme): {
   useEffect(() => {
     if (!active || !source) return;
     runs.schedule(async (signal) => {
-      const env = await layoutEnv();
+      const env = { ...await layoutEnv(), ...reportFilter(doc) };   // [Report].[Filter]: the report's own Filter (no opening condition in Layout view)
       const charts = await loadDocCharts(api, doc, source.params, chartCache.current);
       if (signal.aborted) throw new DOMException('aborted', 'AbortError');
       return layoutFlow(doc, source, env, signal, theme, resources, charts);

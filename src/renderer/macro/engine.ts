@@ -3,7 +3,7 @@
 // Pure and asynchronous: every action the engine does not handle itself goes to the host (the shell).
 import { ExprRuntimeError, ExprSyntaxError, type Expr, type Value } from '../../shared/expr/ast';
 import { evaluate, truthy, type EvalEnv } from '../../shared/expr/evaluate';
-import { fail, infoOf, num, str, toText } from '../../shared/expr/library';
+import { bool, fail, infoOf, num, str, toText } from '../../shared/expr/library';
 import { bindMembers } from '../../shared/expr/members';
 import { parseCanonical, serialize } from '../../shared/expr/parser';
 import { withUserFunctions } from '../../shared/expr/user-functions';
@@ -237,6 +237,7 @@ function member(run: Run, frame: Frame, path: string[]): Value | Promise<Value> 
       return fail('unknownField');
     }
     case 'ReturnVars': { const k = Object.keys(run.returnVars ?? {}).find((x) => sameName(x, key)); return k === undefined ? fail('unknownField') : run.returnVars![k]!; }
+    case 'CurrentProject': return sameName(key, 'IsTrusted') ? bool(run.host.contentEnabled()) : fail('unknownField');   // Access: true when the macros may run (trusted, or no active content)
     case 'Forms': case 'Reports': return run.host.objectMember ? run.host.objectMember(path) : fail('unknownField');
     case 'Form': case 'Screen': return run.host.formMember ? run.host.formMember(path, run.event) : fail('unknownField');
     default: return fail('unknownField');
@@ -258,7 +259,7 @@ async function resolveArgs(run: Run, frame: Frame, def: ActionDef, raw: Record<s
     switch (a.type) {
       case 'expression': args[a.name] = await evalText(run, frame, text); break;
       case 'where': args[a.name] = serialize(await bindMembers(parseCanonical(text), async (p) => member(run, frame, p))); break;
-      case 'text': case 'number': {
+      case 'text': case 'number': case 'formName': case 'reportName': case 'queryName': case 'tableName': {   // an object name too may be `=` + an expression, as Access
         if (!text.startsWith('=')) { args[a.name] = text; break; }
         const v = await evalText(run, frame, text.slice(1));
         args[a.name] = v === null ? '' : toText(v, infoOf(run.host.locale));

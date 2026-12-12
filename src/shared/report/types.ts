@@ -47,6 +47,8 @@ export interface LayoutOpts { flow?: boolean }
 export interface LayoutEnv { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean; now(): Date; errorText: { error: string; name: string };
   /** Libellés des graphiques (titre par défaut, catégorie vide) dans la langue de l'interface. */
   chartLabels?: import('../chart/option').ChartLabels;
+  /** The condition the report opened with (OpenReport's Where Condition or its own Filter): [Report].[Filter], [Report].[FilterOn]. */
+  filter?: string | undefined;
   hooks?: LayoutHooks; signal?: AbortSignal; tick?(): Promise<void>;
   /** [Forms]! / [Reports]! / [TempVars]! in the report's own expressions (absent: unknownField, #Nom?). */
   member?(path: string[]): Value | Promise<Value>;

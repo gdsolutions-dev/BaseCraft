@@ -27,12 +27,15 @@ try {
   $app.OpenCurrentDatabase((Resolve-Path -LiteralPath $Path).ProviderPath)
   $app.Visible = $false; [void][Win.U]::ShowWindow([IntPtr]$app.hWndAccessApp(), 0)
   $db = $app.CurrentDb()
+  # Unicode Compression of a field made by DDL shows only through OLE DB (Access's own connection does not cast to ADOX from PowerShell)
+  $cat = New-Object -ComObject ADOX.Catalog; $cat.ActiveConnection = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=$((Resolve-Path -LiteralPath $Path).ProviderPath)"
   $tables = @()
   foreach ($td in $db.TableDefs) {
     if ($td.Name -like 'MSys*' -or $td.Name -like '~*') { continue }
     if ($td.Connect) { $tables += [ordered]@{ name = $td.Name; connect = [string]$td.Connect; rows = $null; fields = @(); indexes = @(); validationRule = '' }; continue }   # reading a server link's fields would ask for its password
     $fields = @(); foreach ($f in $td.Fields) { $o = [ordered]@{ name = $f.Name; type = [int]$f.Type; size = [int]$f.Size; required = [bool]$f.Required }
       foreach ($pn in 'Expression', 'Caption', 'Description', 'Format', 'InputMask', 'DefaultValue', 'ValidationRule', 'ValidationText', 'RowSource', 'RowSourceType', 'DisplayControl', 'TextFormat', 'DecimalPlaces', 'Precision', 'Scale') { try { $v = $f.Properties.Item($pn).Value; if ($null -ne $v -and "$v" -ne '') { $o[$pn] = "$v" } } catch {} }
+      if ($o.type -in 10, 12) { try { $o.compressed = [bool]$cat.Tables.Item($td.Name).Columns.Item($f.Name).Properties.Item('Jet OLEDB:Compressed UNICODE Strings').Value } catch {} }
       $o.attributes = [int]$f.Attributes; $fields += $o }
     $idx = @(); foreach ($ix in $td.Indexes) { $c = @(); foreach ($x in $ix.Fields) { $c += $x.Name }; $idx += [ordered]@{ name = $ix.Name; primary = [bool]$ix.Primary; unique = [bool]$ix.Unique; fields = $c } }
     $count = $null; if (-not $td.Connect) { $count = [int]($db.OpenRecordset("SELECT COUNT(*) FROM [$($td.Name)]").Fields.Item(0).Value) }

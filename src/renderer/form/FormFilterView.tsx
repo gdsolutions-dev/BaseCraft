@@ -27,7 +27,7 @@ import type { FilterByFormHandle } from '../datasheet/FilterByFormSheet';
 import { boundField } from './control-values';
 import { placed, type ListState } from './controls/run-ctx';
 import { splitFields } from './links';
-import { prop } from './run-model';
+import { labelWraps, prop } from './run-model';
 import { useAnchored } from './use-anchored';
 
 const BACK = PROPERTY_CATALOG.find((d) => d.name === 'BackColor')!;
@@ -133,7 +133,7 @@ export function FormFilterView({ doc: design, info, ctx, lists, initial, initial
     const f = boundField(c, info);
     const lab = (c.children ?? []).filter((k) => k.kind === 'label').map((k) => tab(k, origin));
     let el: React.ReactNode = null;
-    if (c.kind === 'label') el = <div className="frun-label" style={st} data-testid={`ff-ctl-${key}`}>{String(prop(c, 'Caption') ?? '')}</div>;
+    if (c.kind === 'label') el = <div className={labelWraps(c) ? 'frun-label frun-wrap' : 'frun-label'} style={st} data-testid={`ff-ctl-${key}`}>{String(prop(c, 'Caption') ?? '')}</div>;
     else if (c.kind === 'subform') {
       const s = subs[c.name];
       el = <div className="frun-subform ff-sub" style={st} data-testid={`ff-ctl-${key}`} role="group" aria-label={c.name}>

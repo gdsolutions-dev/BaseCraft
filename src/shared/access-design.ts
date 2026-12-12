@@ -23,9 +23,9 @@ import { parseMask } from './expr/input-mask';
 import { PICTURE_MAX_BYTES, pictureDataUrl, sniffPicture } from './pictures';
 
 export interface DesignNote {
-  code: 'controlReplaced' /* part: control, reason: Access block type */ | 'eventDropped' /* part, reason: 'procedure' | 'expression' | 'embeddedMacro' */
+  code: 'controlReplaced' /* part: control, reason: Access block type */ | 'eventDropped' /* part, reason: 'procedure' | 'expression' | 'embeddedMacro' | 'notInReport' */
     | 'expressionKept' /* part: control, or 'grouping' */ | 'sectionDropped' /* part: Access block type */ | 'controlRenamed' /* part: old name, reason: new name */
-    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'pivotChartNotRead' | 'pivotTable' /* the PivotTable view is not carried */ | 'pivotHidden' /* n: controls hidden behind the chart */ | 'modernChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'pivotChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
+    | 'eventProcedure' /* part: the procedure, kept as [Event Procedure] (keepProcedures) */ | 'pageDefault' | 'pivotChartNotRead' | 'pivotTable' /* the PivotTable view is not carried */ | 'systemTable' /* part: the control whose Row Source read MSysObjects, now bc_objects */ | 'pivotHidden' /* n: controls hidden behind the chart */ | 'modernChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'pivotChart' /* part: what the chart plots, lost: what it showed that the control does not, fields: what it reads */ | 'macroNote' /* part: `Owner.Event` and `: <Access action>` when the note has one, reason: the MacroNote code */;
   part?: string; reason?: string; n?: number; lost?: LostItem[]; fields?: string[] }
 export interface ConvertedDesign {
   doc: DesignDoc;                 // recordSource is always null here: the engine resolves it
@@ -39,7 +39,7 @@ export interface ConvertedDesign {
 type Raw = number | string;
 interface Ctx { kind: 'form' | 'report'; defaults: ReadonlyMap<string, AccessBlock>; theme?: AccessTheme; ignored: Map<string, number>; notes: DesignNote[]; keep: boolean; keepCall?: (fn: string) => boolean; names: Set<string>; nextSuffix: Map<string, number>; made: number; sec: number; cells: LCell[]; badIds: Set<number> }   // made: controls so far; names: folded; nextSuffix: folded base → the next number to try
 /** What a converter can reach: the resolved value of another name of the same block, a count of its own name, the "kept as written" note. */
-interface X { get(name: string): Raw | undefined; count(name: string): void; kept(): void }
+interface X { get(name: string): Raw | undefined; count(name: string): void; kept(): void; system?(): void }
 type Conv = (v: Raw, x: X, d: PropertyDescriptor) => unknown;   // undefined: not carried; null: read, nothing to write
 
 const num = (v: Raw): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -75,11 +75,26 @@ const expression = (criteria: boolean): Conv => (v, x) => {
     return criteria ? serializeCriteria(parseCanonical(text, { criteria: true })) : serialize(parseCanonical(text));
   } catch { x.kept(); return v; }
 };
+/** A Row Source reading Access's MSysObjects (the list of reports, forms...): the same read of `bc_objects`, its Type numbers as `kind`; as written when a Type has no kind there. */
+const KIND_OF_TYPE: Record<string, string> = { '5': 'query', '-32768': 'form', '-32764': 'report', '-32766': 'macro', '-32761': 'module' };
+export function msysObjects(sql: string): string {
+  if (!/MSysObjects/i.test(sql)) return sql;
+  let ok = true;
+  const out = sql.replace(/MSysObjects\.\[?Type\]?(\)*)\s*=\s*(-?\d+)/gi, (_m, p: string, n: string) => { const k = KIND_OF_TYPE[n]; if (!k) ok = false; return `bc_objects.kind${p} = '${k}'`; });
+  // any other use of Type, or a column bc_objects lacks (Flags, Connect, DateCreate...): left as written, never a guess
+  const other = /(?<![A-Za-z_])Type\]?\)*\s*(=|<|>|in\b|not\b|between\b|is\b|like\b)|(?<![A-Za-z_])(Flags|ParentId|Connect|ForeignName|DateCreate|DateUpdate|Database|Owner|Lv|LvProp|LvExtra)\]?(?![A-Za-z_])/i;
+  return ok && !other.test(out) ? out.replace(/MSysObjects/gi, 'bc_objects') : sql;
+}
 const rowSourceType = (v: Raw) => (v === 'Table/Query' ? 'tableQuery' : v === 'Value List' ? 'valueList' : undefined);
 
 const BY_EDITOR: Partial<Record<PropertyEditorKind, Conv>> = {
   text: (v) => (typeof v === 'string' ? v : undefined), font: (v) => (typeof v === 'string' ? v : undefined),
-  rowSource: (v, x) => (typeof v === 'string' && (x.get('RowSourceType') === undefined || rowSourceType(x.get('RowSourceType')!)) ? v : undefined),
+  rowSource: (v, x) => {
+    if (typeof v !== 'string' || !(x.get('RowSourceType') === undefined || rowSourceType(x.get('RowSourceType')!))) return undefined;
+    const m = msysObjects(v);
+    if (m !== v) x.system?.();
+    return m;
+  },
   objectName: (v) => (typeof v === 'string' ? v : undefined), fieldList: (v) => (typeof v === 'string' ? v : undefined),
   bool: (v) => (typeof v === 'number' ? v !== 0 : undefined),
   twips: (v) => { const n = num(v); return n === undefined ? undefined : twips(n); },
@@ -92,7 +107,7 @@ const SPECIAL: Record<string, Conv> = {
   SpecialEffect: table(['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']),   // Access's 0..5
   FontWeight: (v) => (typeof v === 'number' ? (v >= 600 ? 'bold' : 'normal') : undefined),
   TextAlign: (v) => (typeof v === 'number' ? ['general', 'left', 'center', 'right'][v] ?? 'general' : undefined),
-  DefaultView: (v, x) => { const r = typeof v === 'number' ? ['single', 'continuous', 'datasheet'][v] : undefined; if (!r) x.count('DefaultView'); return r ?? 'single'; },
+  DefaultView: (v, x) => { const r = typeof v === 'number' ? ({ 0: 'single', 1: 'continuous', 2: 'datasheet', 5: 'split' } as Record<number, string>)[v] : undefined; if (!r) x.count('DefaultView'); return r ?? 'single'; },
   SizeMode: table(['clip', 'stretch', '', 'zoom']),
   MinMaxButtons: table(['none', 'min', 'max', 'both']), BorderStyle: table(['none', 'thin', 'sizable', 'dialog']),   // BorderStyle: the form's window (controls' line style is OldBorderStyle)
   PictureAlignment: table(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
@@ -114,6 +129,7 @@ const SPECIAL: Record<string, Conv> = {
   ColumnWidth: (v) => { const n = num(v); return n === undefined ? undefined : n < 0 ? null : n === 0 ? undefined : twips(n); },   // -1 / -2: Access's automatic width, BaseCraft's absence
   EnterKeyBehavior: table(['default', 'newLine']),
   PictureSizeMode: table(['clip', 'stretch', '', 'zoom', 'stretchH', 'stretchV']),   // the form's or report's picture (Stretch Horizontal / Vertical: 4 / 5, accepted by Access's object model)
+  SplitFormOrientation: table(['datasheetTop', 'datasheetBottom', 'datasheetLeft', 'datasheetRight']), SplitFormDatasheet: table(['allowEdits', 'readOnly']),
   Cycle: table(['allRecords', 'currentRecord', 'currentPage']),   // Tab past the last control: the next record, the same record, the same page
   RecordsetType: table(['dynaset', 'dynasetInconsistent', 'snapshot']), Style: table(['tabs', 'buttons', 'none']), MultiSelect: table(['none', 'simple', 'extended']),   // a tab control's Style: the only Style a control has
   ListWidth: (v) => (v === 'Auto' ? null : BY_EDITOR.twips!(v, undefined as never, undefined as never)),   // Auto: the control's width, the absence here
@@ -132,7 +148,7 @@ for (const n of ['Caption', 'InheritValueList', 'DefaultView', 'NavigationButton
   'AllowEdits', 'AllowDeletions', 'AllowFilters', 'AllowFormView', 'AllowDatasheetView', 'AllowLayoutView', 'OrderBy', 'InputMask', 'TextFormat', 'RunningSum', 'HideDuplicates', 'PageHeader', 'PageFooter', 'NewRowOrCol', 'GrpKeepTogether', 'Filter', 'FilterOnLoad', 'OrderByOnLoad', 'Shape', 'AutoResize', 'AutoCenter', 'BorderStyle', 'ControlBox', 'MinMaxButtons', 'CloseButton', 'PopUp', 'Modal', 'ControlSource', 'RowSourceType', 'RowSource', 'BoundColumn', 'LimitToList', 'DefaultValue', 'ValidationRule',
   'ValidationText', 'Enabled', 'Locked', 'OptionValue', 'HyperlinkAddress', 'SourceObject', 'LinkMasterFields', 'LinkChildFields', 'RecordSelectors',
   'SizeMode', 'PictureAlignment', 'PictureSizeMode', 'LineSlant', 'Tag', 'TabStop', 'TabIndex', 'ControlTipText', 'StatusBarText', 'ColumnWidth', 'ColumnOrder', 'ScrollBars', 'AlternateBackColor', 'EnterKeyBehavior', 'Default', 'Cancel', 'RecordsetType', 'KeyPreview', 'TimerInterval', 'ListRows', 'ListWidth', 'AutoExpand', 'AutoTab', 'Style', 'MultiRow', 'TabFixedWidth', 'TabFixedHeight', 'MultiSelect',
-  'HyperlinkSubAddress', 'Moveable', 'FitToScreen', 'NavigationCaption', 'DividingLines', 'SeparatorCharacters', 'TripleState',
+  'HyperlinkSubAddress', 'Moveable', 'FitToScreen', 'NavigationCaption', 'DividingLines', 'SeparatorCharacters', 'TripleState', 'SplitFormOrientation', 'SplitFormSize', 'SplitFormSplitterBar', 'SplitFormDatasheet',
   ...SIDES.flatMap((s) => [`GridlineStyle${s}`, `GridlineWidth${s}`, `${s}Margin`, `${s}Padding`])]) {
   MAP.set(n, { to: n, conv: SPECIAL[n] ?? BY_EDITOR[DESC.get(n)!.editor]! });
 }
@@ -210,7 +226,7 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
   const done = new Set<string>();
   const stored = (n: string) => resolveAccess(b, n, c.defaults);
   // a font or a colour linked to the theme is the theme's, whatever is stored with it
-  const x: X = { get: (n) => (c.theme && accessThemed(c.theme, n, stored)) ?? stored(n), count: (n) => bump(c.ignored, n), kept: () => c.notes.push({ code: 'expressionKept', part: who.name }) };
+  const x: X = { get: (n) => (c.theme && accessThemed(c.theme, n, stored)) ?? stored(n), count: (n) => bump(c.ignored, n), kept: () => c.notes.push({ code: 'expressionKept', part: who.name }), system: () => c.notes.push({ code: 'systemTable', part: who.name }) };
   for (const [from, m] of MAP) {
     const d = descriptorFor(m.to, target)!;   // BorderStyle has a form descriptor and a control one
     if (m.to === 'BorderStyle' && (from === 'BorderStyle') !== (target === 'form')) continue;   // the form's BorderStyle (window) is not the controls' line style (OldBorderStyle)
@@ -275,7 +291,7 @@ function convertObject(b: AccessBlock, target: PropertyTarget, who: Who, c: Ctx,
       const { def, notes } = convertAccessMacro(rows);
       props[m[1]!] = { embedded: def };
       for (const note of notes) c.notes.push({ code: 'macroNote', part: `${owner}.${m[1]}${'part' in note ? `: ${note.part}` : ''}`, reason: note.code });
-    } catch { c.notes.push({ code: 'eventDropped', part: `${owner}.${m[1]}`, reason: 'embeddedMacro' }); }
+    } catch { c.notes.push({ code: 'eventDropped', part: `${owner}.${m[1]}`, reason: d.objects && !d.objects.includes(kind) ? 'notInReport' : 'embeddedMacro' }); }
   }
   if (b.type === 'ModernChart') {
     const mc = readModernChart(b, rgb);
@@ -531,6 +547,8 @@ function pivotChartOf(root: AccessBlock, doc: DesignDoc, c: Ctx): void {
   c.names.add(foldName(name));
   detail.controls.push({ kind: 'chart', name, left: 0, top: 0, width, height, props: { ...pc.props } });
   detail.height = Math.max(detail.height, height);
+  // the pivot form's only view was the chart (Access wrote Allow Form View = No): its chart control is shown in Form view now
+  delete doc.props.AllowFormView; delete doc.props.DefaultView;
   c.ignored.delete('PivotChartXML'); c.ignored.delete('PivotTableXML');
   c.notes.push({ code: 'pivotChart', part: pc.summary, lost: pc.lost, fields: pc.fields });   // fields: what the chart reads, for the import to check against its source
 }
@@ -605,6 +623,12 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
     }
   }
   const rs = t.root.props.get('RecordSource');
+  // a bare `Table.Field` control source, the table being the record source's (or in its SQL): the field itself, as the result names it
+  const rsLow = typeof rs === 'string' ? rs.toLowerCase() : '';
+  if (rsLow) for (const s of sections) for (const k of flatten(s.controls)) {
+    const m = typeof k.props.ControlSource === 'string' ? /^\[?([^\].=!]+)\]?\.\[?([^\].]+)\]?$/.exec(k.props.ControlSource.trim()) : null;
+    if (m && rsLow.includes(m[1]!.toLowerCase())) k.props.ControlSource = m[2]!;
+  }
   const { doc, stats } = withLayoutsOf({ formatVersion: '1.0', recordSource: null, props, sections }, c, refs);
   if (kind === 'form') pivotChartOf(t.root, doc, c);
   return { doc, layouts: stats, recordSource: typeof rs === 'string' ? rs : '', ignored: c.ignored, notes: c.notes, code: t.code.trim() === '' ? null : t.code };

@@ -47,7 +47,7 @@ export function instanceOf(name: string, tabId: string, hub: () => FormEvents | 
     formProp: (p) => {
       const h = hub(), r = h?.records;
       if (p === 'caption') return str(h?.caption ?? h?.designCaption ?? '');
-      if (p === 'openArgs') return null;   // BaseCraft's OpenForm carries no OpenArgs: Null, as Access without them
+      if (p === 'openArgs') return h?.openArgs == null ? null : str(h.openArgs);   // Null when the form was opened without
       if (!r) throw new Error('bc:actionNotRun');
       const s = r.snapshot;
       switch (p) {

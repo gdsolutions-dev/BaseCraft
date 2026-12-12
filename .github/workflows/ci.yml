@@ -124,6 +124,9 @@ jobs:
         if: matrix.shard == 1
       - run: node scripts/licenses.mjs --allow-pending
         if: matrix.shard == 1
+      # The Summit Cycles sample File > New offers (gitignored, built each time: about 4 s); the Installers steps pack it
+      - run: npm run templates
+        if: matrix.shard == 1
       - name: Installers (Windows)
         if: runner.os == 'Windows' && matrix.shard == 1
         run: npx electron-builder --win --x64 --publish never

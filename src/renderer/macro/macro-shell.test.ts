@@ -106,6 +106,11 @@ describe('macro shell actions', () => {
     expect(d.dispatch).toHaveBeenLastCalledWith({ type: 'open', kind: 'form', name: 'FClients', mode: 'datasheet', args: { dataMode: 'readOnly' } });
   });
 
+  it('OpenForm carries its OpenArgs to the opened form', async () => {
+    open(stubForm('FClients'));
+    await perform(call('OpenForm', { FormName: 'FClients', View: 'form', OpenArgs: str('ID=5') }));
+    expect(d.dispatch).toHaveBeenCalledWith({ type: 'open', kind: 'form', name: 'FClients', mode: 'run', args: { openArgs: 'ID=5' } });
+  });
   it('OpenForm in Design view takes no arguments; an open the form refuses (its record kept) fails the action', async () => {
     open(stubForm('FClients'));
     await perform(call('OpenForm', { FormName: 'FClients', View: 'design', WhereCondition: '[Ville] = "Lyon"', DataMode: 'edit' }));
@@ -570,6 +575,14 @@ describe('events and form actions', () => {
     await expect(perform(call('SetValue', { Item: '[Forms]![Ferme]![X]', Expression: num(1) }, ev))).rejects.toThrow(/notOpen/);
     await expect(perform(call('SetValue', { Item: '[Reports]![R]![X]', Expression: num(1) }, ev))).rejects.toThrow(/badReference/);
     await expect(perform(call('SetValue', { Item: '[a] + 1', Expression: num(1) }, ev))).rejects.toThrow(/badReference/);
+  });
+
+  it('SetValue into [Screen]![ActiveControl] sets the control the event is on; none: unknownField', async () => {
+    const f = open({ ...stubForm('FCommandes'), activeControl: () => 'Etat' });
+    await perform(call('SetValue', { Item: '[Screen]![ActiveControl]', Expression: { t: 'null' } as never }, { event: ctx() }));
+    expect(f.setValue).toHaveBeenCalledWith('Etat', { t: 'null' });
+    open({ ...stubForm('FCommandes'), activeControl: () => null });
+    await expect(perform(call('SetValue', { Item: '[Screen]![ActiveControl]', Expression: num(1) }, { event: ctx() }))).rejects.toMatchObject({ code: 'unknownField' });
   });
 
   it('SetValue sets a property of the runtime table: of a control (path of four), of the form, never a control of that name', async () => {

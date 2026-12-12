@@ -4,7 +4,7 @@ import { isSortOrder } from '../shared/sort-orders';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { accessSync, constants as fsConstants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { mayOpenAttachment } from './attachment-open';
@@ -22,12 +22,14 @@ import { readNavOptions } from '../shared/nav-view';
 import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
 import { COPY_KINDS, emptySelection, selectionKey, type CopyKind } from '../shared/copy-objects';
 import { repairInProcess } from './db/repair-run';
+import { fileTimes, listTemplates } from './backstage-files';
 import { FILE_EXTENSION, checkBaseFile, createBaseFile, openBaseFile } from './db/file-format';
 import { baseFileInfo } from './file-info';
 import { exportToAccdb, type ExportOutcome } from './export/access-build';
 import { credentialsFrom } from './export/credentials';
 import { backupName } from './backup-name';
-import { HEARTBEAT_MS, keepAlive, releaseIfOurs } from './db/lock';
+import { HEARTBEAT_MS, keepAlive, peekLock, releaseIfOurs } from './db/lock';
+import { othersPresent } from './db/presence';
 import { isDesignChannel } from './design-channels';
 import { WRITE_CHANNELS } from './write-channels';
 import { scriptGate } from './script-gate';
@@ -896,6 +898,7 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     const [key, val] = settingValue(k, v);
     if (key === 'trustedLocations' && !settings.trustNetwork && (val as AppSettings['trustedLocations']).some((l) => isNetworkPath(l.path, process.platform))) throw new TypeError('bc:invalidArgument');
     if (key === 'recentFiles' && !(val as string[]).every((f) => settings.recentFiles.includes(f))) throw new TypeError('bc:invalidArgument'); // Remove from list: never adds
+    if (key === 'pinnedFiles' && !(val as string[]).every((f) => settings.recentFiles.includes(f) || settings.pinnedFiles.includes(f))) throw new TypeError('bc:invalidArgument'); // a pin names a recent file
     update({ [key]: val });
     if (key === 'refreshInterval') restartRefresh();
   });
@@ -976,6 +979,26 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (p !== null && host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen'); // never erase the open base (as Save As)
     if (p !== null) trustBase(p);
     return p === null ? null : openBase(p, true);
+  });
+  // File › New › a sample base: only a file app.templates() lists is copied (never the renderer's path), to a place the user chose, then the copy is opened
+  const templates = () => listTemplates(app.isPackaged ? join(process.resourcesPath, 'templates') : join(app.getAppPath(), 'samples'));
+  handle(CH.appTemplates, () => templates());
+  handle(CH.appFileTimes, (paths) => fileTimes(paths, (f) => [...settings.recentFiles, ...settings.pinnedFiles].some((x) => sameFile(x, f))));
+  handle(CH.baseCreateFromTemplate, async (src) => {
+    const tpl = typeof src === 'string' ? templates().find((x) => sameFile(x.path, src)) : undefined;
+    if (!tpl) throw new TypeError('bc:invalidArgument');
+    if (!(await exportsMayStop())) return null;
+    const p = await pickSavePath(tpl.name + FILE_EXTENSION, await startDir());
+    if (p === null) return null;
+    if (sameFile(p, tpl.path)) throw new Error('bc:sameFile'); // the template is never written to
+    if (host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen');
+    const held = peekLock(p);
+    if ((held && !held.stale) || othersPresent(p, '').length) throw new Error('bc:targetInUse'); // a file open elsewhere is never replaced under it (as Save As)
+    for (const s of ['', '-journal', '-wal', '-shm']) rmSync(p + s, { force: true }); // what an older base of that name left beside it
+    await copyFile(tpl.path, p);
+    await chmod(p, 0o666); // the copy keeps the read-only mode of a shipped resource (macOS, AppImage): it must open for writing
+    trustBase(p);
+    return openBase(p);
   });
   handle(CH.baseOpen, async (p) => {
     // the foreign formats depend on the base open now (none open: offered); a runtime window (.basecraftr) offers none
@@ -1527,7 +1550,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
   handle(CH.objectsDelete, (k, n) => objectWrite(() => need().deleteObject(objectKind(k), lookupName(n))));
   handle(CH.objectsCopy, (k, n, to) => objectWrite(() => need().copyObject(objectKind(k), lookupName(n), nameArg(to))));
   handle(CH.objectsSetDescription, (k, n, d) => tableOp(() => need().setDescription(k === 'table' ? k : objectKind(k), lookupName(n), description(d))));
-  handle(CH.sourcesDescribe, (r, p) => need().describeSource(sourceRef(r), p === undefined ? undefined : queryParams(p)));
+  // a pass-through runs here (its snapshot): the same one line and Cancel as its pages (one work for the object)
+  handle(CH.sourcesDescribe, (r, p) => { const ref = sourceRef(r); return inJobLate(ref.kind === 'table' ? 'read' : 'query', ref.kind === 'sql' ? '' : ref.name, () => need().describeSource(ref, p === undefined ? undefined : queryParams(p)), { cancellable: true, cancel: cancelCall, ...sqlKey(ref) }); });
   handle(CH.sourcesPage, (r, q) => { const ref = sourceRef(r); return inJobLate(ref.kind === 'table' ? 'read' : 'query', ref.kind === 'sql' ? '' : ref.name, () => need().pageSource(ref, sourcePageRequest(q)), { cancellable: true, cancel: cancelCall, ...sqlKey(ref) }); });
   handle(CH.chartsData, (q) => need().chartData(chartDataRequest(q)));
   handle(CH.domainRun, (q) => need().domain(domainRequest(q)));

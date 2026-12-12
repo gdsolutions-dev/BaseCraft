@@ -24,7 +24,7 @@ const f = (category: FnCategory, name: string, fr: string, min: number, max = mi
   ({ name, fr, min, max, category, ret: RET.get(name)! });
 
 export const FUNCTIONS: FnInfo[] = [
-  f('logic', 'IIf', 'VraiFaux', 3), f('logic', 'Nz', 'Nz', 1, 2), f('logic', 'IsNull', 'EstNull', 1),
+  f('logic', 'IIf', 'VraiFaux', 2, 3), f('logic', 'Nz', 'Nz', 1, 2), f('logic', 'IsNull', 'EstNull', 1),
   f('logic', 'IsNumeric', 'EstNum', 1), f('logic', 'IsDate', 'EstDate', 1), f('logic', 'IsEmpty', 'EstVide', 1),
   f('logic', 'IsError', 'IsError', 1), f('logic', 'IsMissing', 'IsMissing', 1), f('logic', 'IsObject', 'IsObject', 1), f('logic', 'Switch', 'Switch', 2, 254),
   f('logic', 'Choose', 'Choisir', 2, 255),

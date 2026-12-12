@@ -224,8 +224,13 @@ try {
     $done++
     Write-Output "step $done $total"
   }
+  # the database's startup properties (only those the file holds: Access creates them when they are set)
+  $database = [ordered]@{}
+  foreach ($pn in 'AppTitle', 'StartUpForm', 'StartUpShowDBWindow', 'StartUpShowStatusBar', 'AllowFullMenus', 'AllowShortcutMenus', 'AllowSpecialKeys') {
+    $v = Prop $dao $pn; if ($null -ne $v -and ($v -is [string] -or $v -is [bool])) { $database[$pn] = $v }
+  }
   Write-Utf8 (Join-Path $Out 'manifest.json') (ConvertTo-Json ([ordered]@{ format = 1; accessVersion = [string]$app.Version; source = $srcName
-    dpi = $dpi; objects = $objects; errors = $errors }) -Depth 12)
+    dpi = $dpi; database = $database; objects = $objects; errors = $errors }) -Depth 12)
   $code = 0
 } catch {
   if ($code -eq 0) { $code = 1 }

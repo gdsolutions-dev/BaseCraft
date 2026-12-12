@@ -424,7 +424,7 @@ Actions of the closed catalogue and their arguments (`args` of an `action` item;
 | `NavigateTo` | `Category`, `Group` |
 | `MessageBox` | `Message` (required), `Beep` (`yes`, `no`), `Type` (`none`, `critical`, `warning`, `question`, `information`), `Title` |
 | `OnError` | `GoTo` (`next`, `macroName`, `fail`), `MacroName` |
-| `OpenForm` | `FormName` (required), `View` (`form`, `datasheet`, `design`), `WhereCondition`, `DataMode` (``, `add`, `edit`, `readOnly`), `WindowMode` (`normal`, `dialog`) |
+| `OpenForm` | `FormName` (required), `View` (`form`, `datasheet`, `design`), `WhereCondition`, `DataMode` (``, `add`, `edit`, `readOnly`), `WindowMode` (`normal`, `dialog`), `OpenArgs` |
 | `OpenModule` | `ModuleName` (required), `ProcedureName` |
 | `OpenQuery` | `QueryName` (required), `View` (`datasheet`, `design`), `DataMode` (``, `edit`, `readOnly`) |
 | `OpenReport` | `ReportName` (required), `View` (`preview`, `print`, `design`), `WhereCondition` |
@@ -532,7 +532,11 @@ The keys allowed in `props` of a form or report document (`doc.props`), of a sec
 | --- | --- | --- |
 | `Caption` | `text` | form, report, page, label, commandButton, toggleButton, optionGroup, tabControl |
 | `PageIndex` | `number 0..` | page |
-| `DefaultView` | `single|continuous|datasheet` | form |
+| `DefaultView` | `single|continuous|datasheet|split` | form |
+| `SplitFormOrientation` | `datasheetTop|datasheetBottom|datasheetLeft|datasheetRight` | form |
+| `SplitFormSize` | `number 0.. (twips)` | form |
+| `SplitFormSplitterBar` | `true|false` | form |
+| `SplitFormDatasheet` | `allowEdits|readOnly` | form |
 | `AllowFormView` | `true|false` | form |
 | `AllowDatasheetView` | `true|false` | form |
 | `AllowLayoutView` | `true|false` | form, report |

@@ -74,6 +74,12 @@ describe('runMacro', () => {
     await runMacro('M', h); expect(h.calls[0]!.args.WhereCondition).toBe('[Ville] = "Lyon"');
   });
 
+  it('an object name argument may be `=` + an expression (OpenReport from a TempVar), as Access', async () => {
+    const h = host({ M: m([act('SetTempVar', { Name: 'r', Expression: '"Opportunités fermées"' }), act('OpenReport', { ReportName: '=[TempVars]![r]', View: 'preview' })]) });
+    expect(await runMacro('M', h)).toEqual({ ok: true });
+    expect(h.calls[0]!.args.ReportName).toBe('Opportunités fermées');
+  });
+
   it('a reference argument is passed as written, never evaluated (SetValue)', async () => {
     const h = host({ M: m([act('SetValue', { Item: '[Forms]![F]![C]', Expression: '1 + 2' })]) });
     expect(await runMacro('M', h)).toEqual({ ok: true });   // evaluating [Forms]! would fail: this host has no objectMember
@@ -211,7 +217,7 @@ describe('runMacro', () => {
     const e = host({ M: m([act('OnError'), { k: 'if', branches: [{ cond: 'True', items: [act('OpenForm', { FormName: 'A' })] }] },
       act('MessageBox', { Message: '=[MacroError]![Arguments] & "|" & [MacroError]![Condition]' })]) }, { failOn: 'OpenForm' });
     await runMacro('M', e);
-    expect(e.calls.at(-1)?.args.Message).toBe('A; ; ; ; |True');   // the arguments in the action's order, as stored, the unset ones empty (Access: "NoSuchForm; ; ; ; ; ")
+    expect(e.calls.at(-1)?.args.Message).toBe('A; ; ; ; ; |True');   // the arguments in the action's order, as stored, the unset ones empty (Access: "NoSuchForm; ; ; ; ; ")
   });
 
   it('single step: stopAll ends the run', async () => {
@@ -367,5 +373,21 @@ describe('RunDataMacro from a user macro (batch 17)', () => {
   });
   it('is unknownAction where the host cannot run data macros', async () => {
     expect(await runMacroDef(m([act('RunDataMacro', { MacroName: 'T.M' })]), 'M', host({}))).toMatchObject({ ok: false, failure: { code: 'unknownAction' } });
+  });
+});
+
+describe('[CurrentProject]![IsTrusted] (Microsoft templates)', () => {
+  const cond = (c: string): MacroDef => m([{ k: 'if', branches: [{ cond: c, items: [act('Beep')] }] }]);
+  it('is true when the content is enabled, false when disabled; other properties are unknown', async () => {
+    const run = async (c: string, enabled: boolean) => { const h = host({ M: cond(c) }, { enabled }); const o = await runMacro('M', h); return { o, beeps: names(h).length }; };
+    expect((await run('[CurrentProject]![IsTrusted]', true)).beeps).toBe(1);
+    expect((await run('[CurrentProject]![IsTrusted]', false)).beeps).toBe(0);
+    expect((await run('Not [CurrentProject]![IsTrusted]', false)).beeps).toBe(1);
+    expect((await run('[CurrentProject]![Nope]', true)).o.ok).toBe(false);
+  });
+  it('StopMacro inside an If (IsNull([OpenArgs])) stops the whole macro', async () => {
+    const h = host({ M: m([{ k: 'if', branches: [{ cond: 'True', items: [act('StopMacro')] }] }, act('Beep')]) });
+    expect((await runMacro('M', h)).ok).toBe(true);
+    expect(names(h)).toEqual([]);
   });
 });

@@ -118,8 +118,8 @@ describe('DoCmd', () => {
   })
   it('something BaseCraft cannot carry is a TODO, not a dropped argument', () => {
     expect(body('DoCmd.OpenForm "F", , , , , , "args"\nDoCmd.OpenForm "F", x\nDoCmd.Close acForm, "F", acSaveYes\nDoCmd.TransferSpreadsheet 0, 8, "T", "f.xlsx"')).toEqual([
-      '# TODO VBA (line 2, approx): DoCmd.OpenForm "F", , , , , , "args"', '# TODO VBA (line 3, approx): DoCmd.OpenForm "F", x',
-      '# TODO VBA (line 4, approx): DoCmd.Close acForm, "F", acSaveYes', '# TODO VBA (line 5, approx): DoCmd.TransferSpreadsheet 0, 8, "T", "f.xlsx"', 'pass'])
+      'docmd.open_form(form_name="F", open_args="args")', '# TODO VBA (line 3, approx): DoCmd.OpenForm "F", x',
+      '# TODO VBA (line 4, approx): DoCmd.Close acForm, "F", acSaveYes', '# TODO VBA (line 5, approx): DoCmd.TransferSpreadsheet 0, 8, "T", "f.xlsx"'])
   })
   it('OutputTo and SendObject use the catalog actions', () => {
     expect(body('DoCmd.OutputTo acOutputQuery, "Q", acFormatXLSX, "c:\\a.xlsx"\nDoCmd.SendObject acSendReport, "R", acFormatPDF, "a@b.c", , , "S"')).toEqual([

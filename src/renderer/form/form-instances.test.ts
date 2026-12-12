@@ -74,3 +74,11 @@ it('memberParamValue: a Yes/No value is -1 / 0 for a parameter that is not Yes/N
   expect(memberParamValue('[Forms]![F]![Non]', tv)).toEqual({ found: true, value: 0 });   // no type: Text
   expect(memberParamValue('[Forms]![F]![Oui]', tv, 'yesNo')).toEqual({ found: true, value: true });
 });
+
+it('memberParamValue: Form.ID / Form![ID] / [Form].[ID] read the own form (a row source), asked when there is no own form', () => {
+  const own = { value: (n: string): Value => { if (n === 'ID') return num(7); throw new ExprRuntimeError('unknownField', n); } };
+  const tv = new Map<string, Value>();
+  for (const n of ['Form.ID', 'Form![ID]', '[Form].[ID]', '[Form]![ID]']) expect(memberParamValue(n, tv, null, own)).toEqual({ found: true, value: 7 });
+  expect(memberParamValue('Form.ID', tv)).toEqual({ found: false });
+  expect(memberParamValue('Form.Nope', tv, null, own)).toEqual({ found: false });
+});

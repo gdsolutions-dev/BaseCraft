@@ -135,7 +135,7 @@ test('recette A3', async () => {
   let { app, page } = await launchApp({ enterMovesDown: true, env: { BASECRAFT_REGION: 'fr-FR', BASECRAFT_E2E_SAVE_PATH: base }, userDataDir });
   try {
     // 1. a new base: Clients and Commandes as in the test base (src/main/query/test-db.ts), the relation, the data
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     await expect(page.getByTestId('nav-pane')).toBeVisible();
     const newTable = async () => {
       await page.getByTestId('ribbon-tab-create').click();

@@ -55,6 +55,8 @@ export const eventsOccupied = (): boolean => { for (const h of live) if (h.occup
 export const movesBusy = (): boolean => { for (const h of live) if (h.records?.movePending || h.commands > 0) return true; return false; };
 
 export class FormEvents {
+  /** The OpenArgs the form was opened with (OpenForm's argument); null: none. */
+  openArgs: string | null = null;
   /** The form is shown: its events count for the typing gate until the returned function is called. */
   /** The user's commands under way (a save, a move, a requery…): the gestures made meanwhile wait for them. */
   commands = 0;
@@ -348,6 +350,9 @@ export class FormEvents {
     const stored = this.view?.stored() ?? Object.fromEntries(info.fields.map((f, i) => [f.name, s?.values[i] ?? null]));
     const fields = fieldValues(info, stored, s?.pending ?? {}, this.base.locale);
     const calc: Record<string, CalcValue> = Object.fromEntries(Object.entries(this.view?.results() ?? {}).map(([k, r]) => [k, r.ok ? r.value : FAILED]));
-    return envValue({ fields, controls: controlValues(this.all, info, fields, { ...this.view?.extra(), ...calc }) }, n);
+    try { return envValue({ fields, controls: controlValues(this.all, info, fields, { ...this.view?.extra(), ...calc }) }, n); } catch (e) {
+      if (n.toLowerCase() === 'openargs') return this.openArgs === null ? null : str(this.openArgs);   // the form's OpenArgs (a bare [OpenArgs] in its macros); Null when none, as Access
+      throw e;
+    }
   }
 }

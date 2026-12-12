@@ -339,7 +339,7 @@ class Parser {
         if (call && asciiLower(t.v) === 'exists' && this.isSelect(this.peek())) return { k: 'sub', mode: 'exists', q: this.subquery() };
         if (call) return this.nested(() => this.call(t));
         if (this.opts.controlRefs && this.isOp('.') && ['report', 'form'].includes(asciiLower(this.peek().v)) && this.isOp('!', this.peek(2))) this.p += 2;   // `[Sub].[Report]!x`: the subreport's control
-        if (this.isOp('!')) return this.member(t);
+        if (this.isOp('!') || (this.opts.controlRefs && memberRoot(t.v) === 'Report' && this.isOp('.') && this.peek().t === 'id')) return this.member(t);
         const f = this.peek();
         if (this.opts.qualified && this.isOp('.') && f.t === 'id' && (f.bare || f.v !== '')) {
           this.p += 2;
@@ -372,7 +372,8 @@ class Parser {
   private member(t: Token): Expr {
     const root = memberRoot(t.v);
     const path: string[] = [root ?? t.v];
-    while (this.eatOp('!')) {
+    // a report writes its own object with dots: `[Report].[Filter]`
+    while (this.eatOp('!') || (this.opts.controlRefs && root === 'Report' && this.isOp('.') && this.peek().t === 'id' && this.eatOp('.'))) {
       const n = this.tok;
       if (n.t !== 'id' || (!n.bare && n.v === '')) return this.fail();
       this.p++;
@@ -405,6 +406,7 @@ class Parser {
     this.expectOp(')');
     this.depth--;
     if (args.length < f[1].min || args.length > f[1].max) throw new ExprSyntaxError('arity', { start: name.start, end: name.end });
+    if (f[0] === 'IIf' && args.length === 2) args.push({ k: 'null' });   // Access accepts IIf(cond, x): Null when false (measured with Eval and SQL), so every consumer sees three arguments
     return { k: 'call', name: f[0], args };
   }
 }

@@ -25,7 +25,7 @@ test('recette E: File > Open on an Access file creates the base beside it and im
     const l = await open(c.path);
     app = l.app;
     const page = l.page;
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 60_000 });
     for (const id of ['import-queries', 'import-designs', 'import-macros']) await expect(page.getByTestId(id), id).toBeChecked();
     for (const n of ['Clients', 'Commandes', 'Divers']) await expect(page.getByTestId(`link-table-${n}`)).toBeChecked();
@@ -75,7 +75,7 @@ test('recette E: File > Open on an Access file creates the base beside it and im
 
     // the same file again: the name is numbered, the first base is left as it is; Cancel keeps the new empty base open
     await page.getByTestId('ribbon-tab-file').click();
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('link-cancel').click();
     expect((await state(page))!.path).toBe(join(dir, 'Ventes-complet1.basecraft'));
@@ -99,7 +99,7 @@ test('recette E: a front-end with only linked tables is imported with no table p
     const l = await open(front);
     app = l.app;
     const page = l.page;
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('import-backend-migrate')).toBeChecked(); // the default; this recette links
     await page.getByTestId('import-backend-link').check();

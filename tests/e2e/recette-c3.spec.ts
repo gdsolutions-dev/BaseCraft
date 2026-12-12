@@ -153,7 +153,7 @@ test('C3 acceptance: split, two workstations on one data file, write conflicts, 
     // 5. Structure refused while B is connected: A opens the data file itself, adds Tel to Clients
     await a.page.getByTestId('ribbon-tab-file').click();
     await a.page.getByTestId('bs-close').click();
-    await a.page.getByTestId('bs-open').click(); // the Backstage stays open on a closed base
+    await a.page.getByTestId('bs-open').click(); await a.page.getByTestId('bs-open-browse').click(); // the Backstage stays open on a closed base
     await expect.poll(() => a.page.evaluate(() => (window as unknown as Win).basecraft.base.state().then((s) => s?.path))).toBe(data);
     expect(await a.page.evaluate(() => (window as unknown as Win).basecraft.base.state())).toMatchObject({ readOnly: false });
     await expect(a.page.getByTestId('banner-risk')).toHaveCount(0);

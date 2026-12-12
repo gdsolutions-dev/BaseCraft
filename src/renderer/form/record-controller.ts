@@ -646,7 +646,8 @@ export class FormRecords {
     // The master was new and is saved now (the focus entered the subform): its new row, typed or not, stays the current one, with the
     // keys typed meanwhile, and gets the link when it is saved. It is not a move: nothing is refused, saved first or left meanwhile.
     if (was?.values === null && was.master?.isNew && values !== null && this.isNew && !this.saving && !this.moving) return this.keepNewRow(change);
-    return this.reread(change);
+    // another master record: until its rows are read, none of the old record's may show (the count is already 0), Access shows none
+    return this.reread(() => { change(); if (!this.isNew) { this.values = []; this.rowid = NaN; this.shown = null; } });
   }
   private async keepNewRow(change: () => void): Promise<boolean> {
     change();

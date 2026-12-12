@@ -125,7 +125,8 @@ export const ACTIONS: readonly ActionDef[] = [
     view(['form', 'datasheet', 'design']),
     arg('WhereCondition', 'where'),
     arg('DataMode', 'enum', { options: ['', 'add', 'edit', 'readOnly'], default: '' }),
-    arg('WindowMode', 'enum', { options: ['normal', 'dialog'], default: 'normal' })]),   // R4, R12
+    arg('WindowMode', 'enum', { options: ['normal', 'dialog'], default: 'normal' }),   // R4, R12
+    arg('OpenArgs', 'expression')]),   // DoCmd.OpenForm's OpenArgs: the opened form's [OpenArgs]
   act('OpenModule', 'macro', [arg('ModuleName', 'text', required), arg('ProcedureName', 'text')], true),   // the Python module, at its function
   act('OpenQuery', 'filter', [arg('QueryName', 'queryName', required), view(['datasheet', 'design']), arg('DataMode', 'enum', { options: ['', 'edit', 'readOnly'], default: '' })]),
   act('OpenReport', 'objects', [arg('ReportName', 'reportName', required), view(['preview', 'print', 'design']), arg('WhereCondition', 'where')]),   // R7

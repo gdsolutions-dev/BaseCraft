@@ -13,7 +13,8 @@ export const MAX_SUBFORM_DEPTH = 7;
 
 /** 'N°;Pays' -> ['N°', 'Pays'] (spaces removed, empty names dropped). */
 export function splitFields(text: string | undefined): string[] {
-  return (text ?? '').split(';').map((s) => s.trim()).filter(Boolean);
+  // [Name]: Access writes a control or field of the other form in brackets
+  return (text ?? '').split(';').map((s) => s.trim().replace(/^\[([^\]]*)\]$/, '$1').trim()).filter(Boolean);
 }
 
 /** An unbound control's value as a link value: a date as a date field stores it; an empty text is Null, as in Access (no child record). */

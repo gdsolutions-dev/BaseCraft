@@ -41,13 +41,15 @@ test('a held click whose control is gone is not played on the Enable Content but
     await page.mouse.move(from.x - 60 + enable.x - close.x, from.y + enable.y - close.y, { steps: 8 }); await page.mouse.up();
     const at = await centre('popup-close-F');
     await name.click();
-    // a record move in a busy data process: the two clicks that follow wait for it (held), the second one on the button the first one removes
-    await app.evaluate(() => { setInterval(() => { const end = Date.now() + 250; while (Date.now() < end) { /* busy */ } }, 300); });
-    await page.keyboard.press('PageDown');
-    await page.mouse.click(at.x, at.y);
-    await page.mouse.click(at.x, at.y);
+    // a record move and, right behind it, the two clicks (the second one on the button the first one removes): the move is under way when they arrive, so both wait for it (held).
+    // All of it is sent at once: a pause between the key and the clicks, or between the clicks, lets a fast or a slow machine end the move (or play the first click) first, and the
+    // second click is then an ordinary one on the Enable Content button.
+    await page.mouse.move(at.x, at.y);
+    await Promise.all([page.keyboard.press('PageDown'), page.mouse.down(), page.mouse.up(), page.mouse.down(), page.mouse.up()]);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __bcBusy(): boolean }).__bcBusy()), { timeout: 20_000 }).toBe(false);
     await expect(page.getByTestId('popup-F')).toHaveCount(0);   // the first click closed the form
     await expect(page.getByTestId('banner-content')).toBeVisible();   // the second one did not enable the content
+    // (the bar goes a moment after the click that enables it: the gate's own log says whether such a click was let through)
+    expect((await page.evaluate(() => (window as unknown as { __bcGateLog(): string[] }).__bcGateLog())).filter((l) => l.includes('banner-enable-content'))).toEqual([]);
   } finally { await app.close(); }
 });

@@ -17,6 +17,10 @@ Everything comes from the file, with no Access and no other program:
 - Access 365's **modern charts** (the `ModernChart` control) as chart controls: type (the 25 types), Row Source, axis, legend, values with their aggregates (Sum, Average, Minimum, Maximum, Count; Distinct becomes Sum), date grouping, titles, legend position, axis range, format, display units and the colors and sizes of the texts. The colors, data labels and trendlines of each series are not read: the report says so. A classic Microsoft Graph chart (an OLE object) is still replaced by a framed label: its data and format live inside the OLE object, which BaseCraft does not open;
 - the theme fonts and colours of the file.
 
+When Access gives the exact structure, the database's startup options come along: the startup form (`StartUpForm`, opened when the base starts), the application title, and the choices set to No (show Navigation Pane, status bar, full menus, shortcut menus, special keys). The import report lists them. File only does not read them.
+
+Forms and reports also carry these details: a Split Form (form plus datasheet of the same records) stays a split form; a `Table.Field` control source of the record source becomes the field; a Row Source reading `MSysObjects` (the list of reports, forms...) reads `bc_objects` instead, its `Type` number becoming the `kind` (`-32764` report, `-32768` form, `5` query, `-32766` macro, `-32761` module; other types are left as written); a table default value written `=Date()` is kept as `Date()`. A report has no click events, so the embedded macro of a report control's click is not imported (the report says so).
+
 The file is never changed, and nothing of the database runs during the import.
 
 ## Password-protected files

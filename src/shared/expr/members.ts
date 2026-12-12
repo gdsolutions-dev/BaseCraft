@@ -4,7 +4,7 @@ import type { Expr, Value } from './ast';
 import { fromSerial, infoOf } from './library';
 import { toDecimal } from '../coerce';
 
-export type MemberRoot = 'Forms' | 'Reports' | 'TempVars' | 'LocalVars' | 'MacroError' | 'Form' | 'Screen' | 'ReturnVars';
+export type MemberRoot = 'Forms' | 'Reports' | 'TempVars' | 'LocalVars' | 'MacroError' | 'Form' | 'Screen' | 'ReturnVars' | 'CurrentProject' | 'Report';
 
 /** Racine canonique -> nom français affiché et longueur de la chaîne (racine comprise). */
 export const MEMBER_ROOTS: Record<MemberRoot, { fr: string; arity: 2 | 3 }> = {
@@ -15,6 +15,8 @@ export const MEMBER_ROOTS: Record<MemberRoot, { fr: string; arity: 2 | 3 }> = {
   MacroError: { fr: 'ErreurMacro', arity: 2 },
   Form: { fr: 'Formulaire', arity: 2 },   // macros only: the form the macro runs for
   ReturnVars: { fr: 'ValeursRetour', arity: 2 },   // batch 17: the values a named data macro returned (SetReturnVar), read after RunDataMacro
+  Report: { fr: 'État', arity: 2 },   // a report's expressions: [Report].[Filter], [Report].[FilterOn]
+  CurrentProject: { fr: 'ProjetActuel', arity: 2 },   // macros: [CurrentProject]![IsTrusted]
   Screen: { fr: 'Écran', arity: 3 },   // macros only: [Screen]![PreviousControl]![Name]; [Screen]![ActiveControl] alone too (the parser)
 };
 

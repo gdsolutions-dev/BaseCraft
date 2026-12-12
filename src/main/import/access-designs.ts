@@ -33,7 +33,7 @@ type Kind = 'form' | 'report';
 type Named = { remote: string; name: string };
 const IMPORTED = { form: 'formImported', report: 'reportImported' } as const;
 const NOTE_CODE = { controlReplaced: 'designControlReplaced', eventDropped: 'designEventDropped', expressionKept: 'designExpressionKept',
-  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure', pivotChart: 'designPivotChart', modernChart: 'designModernChart', pivotChartNotRead: 'designPivotChartNotRead', pivotTable: 'designPivotTable', pivotHidden: 'designPivotHidden' } as const;   // macroNote: macroLines
+  sectionDropped: 'designSectionDropped', controlRenamed: 'designControlRenamed', pageDefault: 'designPageDefault', eventProcedure: 'designEventProcedure', pivotChart: 'designPivotChart', modernChart: 'designModernChart', pivotChartNotRead: 'designPivotChartNotRead', pivotTable: 'designPivotTable', systemTable: 'designSystemTable', pivotHidden: 'designPivotHidden' } as const;   // macroNote: macroLines
 
 /** Saves the forms and reports of an Access export in `db` and says what became of each. Never throws for an object; never runs one.
  *  `tables`, `queries`: what this import brought ({ remote: name in Access, name: name in BaseCraft }).

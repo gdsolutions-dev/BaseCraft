@@ -6,7 +6,7 @@ import { BUILTIN_THEMES, DEFAULT_THEME, shade } from '../../shared/design/theme'
 import type { DesignDoc } from '../../shared/design/model';
 import { defaultProps } from '../../shared/field-types';
 import { ReportLoadError } from '../../shared/report/types';
-import { DATA_PAGE, docParameters, loadDocCharts, layoutSavedReport, loadDocData, loadReportData, printRequestFor, zoomFor } from './load';
+import { DATA_PAGE, docParameters, loadDocCharts, layoutSavedReport, loadDocData, loadReportData, printRequestFor, reportFilter, zoomFor } from './load';
 
 const FIELDS = [{ name: 'N', type: 'number' as const, props: { type: 'number' as const } }] as unknown as SourceInfo['fields'];
 
@@ -291,5 +291,13 @@ describe('loadDocCharts (F4)', () => {
     expect(Object.values(out).map((d) => [d.rows.length, d.error])).toEqual(Object.values(out).map(() => [0, 'notFound']));
     expect(Object.keys(out).length).toBeGreaterThan(0);
     expect(Object.values(await loadDocCharts({ charts: { data: () => Promise.reject(new Error('boom')) } }, doc)).map((d) => d.error)[0]).toBe('failed');
+  });
+});
+
+describe('reportFilter', () => {
+  it('always sets the key, so a subreport without a filter never keeps the parent filter', () => {
+    expect({ filter: 'parent', ...reportFilter({ props: {} } as never) }.filter).toBeUndefined();
+    expect(reportFilter({ props: { FilterOnLoad: true, Filter: ' [A] = 1 ' } } as never).filter).toBe('[A] = 1');
+    expect(reportFilter({ props: {} } as never, '[B] = 2').filter).toBe('[B] = 2');
   });
 });

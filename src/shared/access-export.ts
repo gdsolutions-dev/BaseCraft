@@ -11,6 +11,8 @@ export interface ExportManifest {
   format: 1
   accessVersion: string
   source: string
+  /** The database's startup properties (AppTitle, StartUpForm, StartUpShowDBWindow...) the file holds; absent in an older export. */
+  database?: Record<string, string | boolean>
   objects: ExportObject[]
   errors: { type: string; name: string; message: string }[]
 }

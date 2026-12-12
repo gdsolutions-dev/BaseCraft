@@ -27,6 +27,8 @@ import type { QueryCatalog } from '../../shared/query/bind';
 import { accessLinkedTables, relinkTables } from './access-links';
 import { loadBackEnds, takeBackEndPlan, withLocated } from './access-backend';
 import { importDesigns } from './access-designs';
+import { startupFromAccess } from './access-startup';
+import { saveStartupOptions, startupOptions } from '../db/startup';
 import { readAccessTheme } from './access-theme';
 import { importMacros } from './access-macros';
 import { brokenEnv, buildVbaEnv, importModules, settleCalls, settleVba, type VbaImportEnv } from './access-modules';
@@ -440,6 +442,11 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
         } catch (e) {
           if (e instanceof Error && e.message === 'bc:cancelled') throw e;
         }
+      }
+      {   // the startup properties: the form is one this import saved, so it comes after the designs
+        const s = startupFromAccess(d.structure?.manifest?.database, forms);
+        if (Object.keys(s.patch).length) saveStartupOptions(d.front, { ...startupOptions(d.front), ...s.patch });
+        designLines.push(...s.lines);
       }
       if (d.macros || d.designs) {   // without the macros box the forms and reports still follow the names this import gave
         // a savepoint of its own: a failure no macro explains undoes the macros (and the names they renamed) only

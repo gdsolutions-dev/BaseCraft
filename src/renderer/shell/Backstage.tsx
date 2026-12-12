@@ -1,5 +1,5 @@
-// Coulisse (onglet Fichier) : Récents, Nouveau, Ouvrir, Enregistrer sous, Compacter et réparer, Récents, Fermer, Options.
-import { ArrowLeft, CircleHelp, Database, ExternalLink, FilePlus2, FolderClosed, FolderOpen, History, Info, Save, ScrollText, Settings2, Share2, Wrench, X } from 'lucide-react';
+// Coulisse (onglet Fichier) : Accueil, Nouveau, Ouvrir, Imprimer, Enregistrer sous, Compacter et réparer, Récents, Fermer, Options.
+import { ArrowLeft, CircleHelp, Database, ExternalLink, FilePlus2, FolderClosed, FolderOpen, History, Info, Printer, Save, ScrollText, Settings2, Share2, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppInfo, BasecraftApi, ContentState, LicenseEntry } from '../../shared/api';
@@ -14,10 +14,11 @@ import { InfoPage } from './InfoPage';
 import { ServePanel } from '../serve/ServePanel';
 import { OptionsPage, type OptionsCategory } from './OptionsPage';
 import { UpdateBand } from './UpdateBand';
+import { HomePage, NewPage, OpenPage, PrintPage, splitPath, type PrintCommand } from './BackstagePages';
 import { assignTips, ENGLISH_BACKSTAGE_LETTERS } from './keytips';
 
 export type Settings = Awaited<ReturnType<BasecraftApi['app']['getSettings']>>;
-export type BackstageView = 'home' | 'options' | 'about' | 'saveAs' | 'serve' | 'info';
+export type BackstageView = 'home' | 'options' | 'about' | 'saveAs' | 'serve' | 'info' | 'new' | 'open' | 'print';
 
 /** File › About: product, version, copyright, licence, and the versions of what BaseCraft is built on. */
 function About() {
@@ -70,6 +71,10 @@ interface Props {
   /** The update question may be shown here (the start screen, or a base with no startup form or macro). */
   updateQuestionOk: boolean;
   onNew(): void; onCloseBase(): void;
+  /** File › New › a sample base: a copy saved where the user chooses, then opened. */
+  onTemplate(path: string): void;
+  /** File › Print: the active document's kind when it can be printed (a saved report, a form in Form view), else null; the command runs once the Backstage is closed. */
+  printKind: 'report' | 'form' | null; onPrint(c: PrintCommand): void;
   /** shift: Shift held on the click or key that asked for it (the base's startup is bypassed, B3 R4). */
   onOpen(path?: string, shift?: boolean): void;
   readOnly: boolean; onCompact(): void; // A6
@@ -90,11 +95,6 @@ interface Props {
   /** The open base's path (the section « Filtrer les options de recherche pour … » names it), null without a base. */
   basePath: string | null;
 }
-
-const splitPath = (p: string) => {
-  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
-  return { name: p.slice(i + 1), dir: p.slice(0, i) };
-};
 
 export function Backstage(p: Props) {
   const design = activeDesign();   // null for a runtime base (.basecraftr)
@@ -153,12 +153,13 @@ export function Backstage(p: Props) {
           ? <button className="bs-back iconbtn" data-testid="bs-back" aria-label={t('backstage.back')} title={t('backstage.back')} onClick={p.onBack}><ArrowLeft className="ic" aria-hidden /></button>
           : <div className="bs-back-spacer" />}
         <div className="bs-brand" data-testid="bs-brand"><Database className="ic" aria-hidden />{t(PRODUCT_TITLE_KEY)}</div>
-        {item('bs-recent', History, t('backstage.recent'), () => p.onView('home'), { active: p.view === 'home' })}
-        {!runtime && item('bs-new', FilePlus2, t('backstage.new'), p.onNew)}
-        {item('bs-open', FolderOpen, t('backstage.open'), (e) => p.onOpen(undefined, e.shiftKey))}
+        {item('bs-recent', History, t('backstage.home'), () => p.onView('home'), { active: p.view === 'home' })}
+        {!runtime && item('bs-new', FilePlus2, t('backstage.new'), () => p.onView('new'), { active: p.view === 'new' })}
+        {item('bs-open', FolderOpen, t('backstage.open'), () => p.onView('open'), { active: p.view === 'open' })}
         {item('bs-info', Info, t('backstage.info'), () => p.onView('info'), { disabled: !p.hasBase, active: p.view === 'info' })}
         {/* A .basecraftr base creates and rewrites no base (B5 R4) */}
         {!runtime && item('bs-save-as', Save, t('backstage.saveAs'), () => p.onView('saveAs'), { disabled: !p.hasBase, active: p.view === 'saveAs' })}
+        {item('bs-print', Printer, t('backstage.print'), () => p.onView('print'), { disabled: !p.hasBase, active: p.view === 'print' })}
         {!runtime && item('bs-compact', Wrench, t('backstage.compact'), p.onCompact, { disabled: !p.hasBase || p.readOnly })}
         {p.onViewLog && item('bs-applog', ScrollText, t('backstage.viewLog'), p.onViewLog)}
         {item('bs-serve', Share2, t('backstage.serve'), () => p.onView('serve'), { disabled: !p.hasBase, active: p.view === 'serve' })}
@@ -169,30 +170,8 @@ export function Backstage(p: Props) {
       </aside>
       <main className="bs-content">
         <UpdateBand questionOk={p.updateQuestionOk} stateKey={p.basePath ?? ''} />
-        {p.view === 'about' ? <About /> : p.view === 'serve' ? <section className="bs-panel" data-testid="serve-page"><h1>{t('serve.title')}</h1><ServePanel {...(p.onServeChoose ? { onChoose: p.onServeChoose } : {})} /></section> : p.view === 'info' && p.hasBase ? <InfoPage content={p.content} readOnly={p.readOnly} runtime={runtime} onCompact={p.onCompact} onEnableContent={p.onEnableContent} onTrustSettings={() => { setCat('trust'); p.onView('options'); }} /> : p.view === 'saveAs' && !runtime ? <SaveAsPage hasBase={p.hasBase} objectName={p.saveObjectName} onSaveDatabase={p.onSaveDatabase} onSaveObject={p.onSaveObject} /> : p.view === 'home' || p.view === 'saveAs' || p.view === 'info' ? (
-          <section className="bs-panel">
-            <h1>{t('backstage.recent')}</h1>
-            {p.settings?.recentFiles.length && p.settings.recentCount ? (
-              <ul className="bs-recent">
-                {p.settings.recentFiles.slice(0, p.settings.recentCount).map((f, i) => {
-                  const { name, dir } = splitPath(f);
-                  return (
-                    <li key={f} className="bs-recent-row">
-                      <button data-testid={`bs-recent-${i}`} className="bs-recent-item" title={f} onClick={(e) => p.onOpen(f, e.shiftKey)}>
-                        <Database className="ic" aria-hidden />
-                        <span className="bs-recent-text"><span className="bs-recent-name">{name}</span><span className="muted">{dir}</span></span>
-                      </button>
-                      {/* shell-05 (Access's « Remove from list »): a file that is gone stays in the list otherwise */}
-                      <button type="button" className="iconbtn bs-recent-remove" data-testid={`bs-remove-recent-${i}`} title={t('backstage.removeRecent')} aria-label={t('backstage.removeRecentOf', { name })}
-                        onClick={() => { api.app.setSetting('recentFiles', p.settings!.recentFiles.filter((x) => x !== f)).catch((e: unknown) => void showError(e)); }}>
-                        <X className="ic" aria-hidden />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="muted">{t('backstage.noRecent')}</p>}
-          </section>
+        {p.view === 'about' ? <About /> : p.view === 'serve' ? <section className="bs-panel" data-testid="serve-page"><h1>{t('serve.title')}</h1><ServePanel {...(p.onServeChoose ? { onChoose: p.onServeChoose } : {})} /></section> : p.view === 'info' && p.hasBase ? <InfoPage content={p.content} readOnly={p.readOnly} runtime={runtime} onCompact={p.onCompact} onEnableContent={p.onEnableContent} onTrustSettings={() => { setCat('trust'); p.onView('options'); }} /> : p.view === 'saveAs' && !runtime ? <SaveAsPage hasBase={p.hasBase} objectName={p.saveObjectName} onSaveDatabase={p.onSaveDatabase} onSaveObject={p.onSaveObject} /> : p.view === 'print' && p.hasBase ? <PrintPage kind={p.printKind} onPrint={p.onPrint} /> : p.view === 'new' && !runtime ? <NewPage onNew={p.onNew} onTemplate={p.onTemplate} /> : p.view === 'open' ? <OpenPage settings={p.settings} onOpen={p.onOpen} /> : p.view === 'home' || p.view === 'saveAs' || p.view === 'info' || p.view === 'print' || p.view === 'new' ? (
+          <HomePage runtime={runtime} settings={p.settings} onNew={p.onNew} onTemplate={p.onTemplate} onOpen={p.onOpen} onView={p.onView} />
         ) : (
           <OptionsPage settings={p.settings} cat={cat} onCat={setCat} designers={!!design}
             thisDb={offered && !p.readOnly ? { value: year4, onChange: saveYear4 } : null}

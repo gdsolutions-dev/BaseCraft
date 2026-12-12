@@ -57,15 +57,17 @@ import { controlLinkValue } from './links';
 import { ExprRuntimeError, type Value } from '../../shared/expr/ast';
 import { isMultiValues, type MultiValues } from '../../shared/multi-values';
 import { fromStored, toStored } from '../../shared/expr/evaluate';
-import { infoOf, str, toText } from '../../shared/expr/library';
+import { computeAggregates, type AggSpec } from '../../shared/report/totals';
+import { fail, infoOf, str, toText } from '../../shared/expr/library';
+import { memberRoot } from '../../shared/expr/members';
 import type { EventName } from '../../shared/design/events';
-import { buildCalcEnv, checkControlRule, controlDefaults, FAILED, Latest, parseExpr, unboundDefaults, type CalcResult } from './calc';
+import { aggKey, buildCalcEnv, checkControlRule, formAggregates, controlDefaults, FAILED, Latest, parseExpr, unboundDefaults, type CalcResult } from './calc';
 import { boundField, controlMask, controlTexts, isRichBox, isUnbound, maskedStart } from './control-values';
 import { checkMasked } from '../../shared/expr/input-mask';
 import { richState, runRich, type RichState } from './rich-edit';
 import { Swatches } from '../datasheet/SheetColors';
 import { RibbonPopup } from '../designer/RibbonPopup';
-import { HiddenPage, listChoose, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
+import { HiddenPage, readOnlyNote, listChoose, NO_LIST, type ListState, type RunCtx, type RunnerApi, type SubformHost, type UnboundValue } from './controls/run-ctx';
 import { parseFormDoc } from './form-def';
 import { FormEvents, withOverrides } from './form-events';
 import { buildFormActions, must } from './form-actions';
@@ -73,7 +75,7 @@ import { callUserFunction } from '../python/expr-call';
 import { invalidateDomain } from '../expr/domain-cache';
 import { instanceOf } from './instance-of';
 import { onUserFunctionsChanged } from '../python/user-function-names';
-import { formCancelled, formReady, memberValue, registerForm, SUB_SEP, type FindOptions, type FormInstance } from './form-instances';
+import { formCancelled, formReady, memberValue, ownFormRef, registerForm, SUB_SEP, type FindOptions, type FormInstance } from './form-instances';
 import './form-nav-menu';
 import { rowTest, searchStart } from './search-record';
 import { copiedRecord, copyRecord, pasteTargets } from './record-clipboard';
@@ -89,9 +91,11 @@ import { controlEnabled, errorsByControl, formHoldsFocus, layoutLabels, prop, ta
 import { SingleFormView } from './SingleFormView';
 import { ContinuousFormView } from './ContinuousFormView';
 import { FormDatasheet } from './FormDatasheet';
+import { SplitFormView } from './SplitFormView';
+import { NavigationBar } from '../datasheet/NavigationBar';
 import { PRINT_ALL, printAllRows, refuseDatasheet, withPrintMarks } from './print-record';
 import { useBaseOptions } from '../shell/startup';
-import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, withColumnOrder, withColumnWidths } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, embeddedView, firstRun, openingMode, runViewFor, withColumnOrder, withColumnWidths } from './views';
 import { nextTrail, type Trail } from './focus-trail';
 import { afterFrame, focusLater } from './gesture';
 import { dropTypedKeys, installTypingGate } from './typing-gate';
@@ -174,6 +178,7 @@ export function FormRunView(p: DocViewProps) {
       const o = opening.current;
       if (firstRun(o.tab.id) && o.tab.mode === 'run' && openingMode(doc) === 'datasheet') o.dispatch({ type: 'setMode', id: o.tab.id, mode: 'datasheet' });
       const h = hub = new FormEvents(doc, form, eventBase(region));
+      h.openArgs = o.tab.openArgs?.openArgs ?? null;
       // On Open, before the records are read; cancelled: the tab closes, with no error (Access)
       if (await h.raise('OnOpen')) { if (current) { cancel(); o.dispatch({ type: 'close', id: o.tab.id }); } return; }
       if (!current) return;
@@ -254,6 +259,7 @@ export interface EmbedLink {
   filter(has: boolean): void;                  // whether the form with the focus in it (it, or one of its subforms) is filtered
   dirty(sources: RecordSourceRef[]): void;     // the sources with a record being edited, its own and its subforms' (the tab's)
   current(): SqlValue[] | null;                // the master's values now (`values` is those of the last render)
+  changed(): void;                             // its calculated results changed: the master's `[Sub]![Ctl]` are read again
   loaded(): void;                              // its form has started (its first On Current done), or will not show: the master's On Load may run
   onCurrent(has: boolean): void;               // its form has an On Current: on a page not shown it still follows each master move (its code runs, as in Access)
 }
@@ -324,6 +330,8 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const shownKey = recKey();
   const info = snap.info;
   const root = useRef<HTMLDivElement>(null);
+  const sheetRoot = useRef<HTMLDivElement>(null);
+  const splitHook = useRef<((n: string) => boolean) | null>(null);   // Split Form: the datasheet part's focus hook, which never takes the form's focus   // Split Form: the datasheet part's own root
   const [viewId] = useState(() => `frun${++nextViewId}`);
   const [focused, setFocused] = useState<string | null>(null);
   hub.focused = focused;   // D2: Python's screen.active_control
@@ -370,7 +378,13 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const byName = useMemo(() => new Map(all.map((c) => [c.name, c])), [all]);
   const [year4] = useState(fourDigitYear);   // read once when the form opens (O2 R1)
   const display = useMemo(() => ({ locale: region, lang, ...(year4 ? { fourDigitYear: true } : {}) }), [region, lang, year4]);
-  const base = useMemo(() => ({ locale: region, lang, ...(year4 ? { fourDigitYear: true } : {}), now: () => new Date(), member: memberValue, callUser: callUserFunction }), [region, lang, year4]);   // [Forms]!, [TempVars]! (R11)
+  /** `[Sub]![Ctl]` (or `[Sub].[Form]![Ctl]`): a control of the form shown in the subform control `Sub`. */
+  const subformValue = (p: string[]): Value => {
+    const k = [...subForms.current.keys()].find((n) => sameName(n, p[0]!));
+    if (k === undefined) return fail('unknownField');
+    return subForms.current.get(k)!.value(p[1]!);
+  };
+  const base = useMemo(() => ({ locale: region, lang, ...(year4 ? { fourDigitYear: true } : {}), now: () => new Date(), member: (p: string[]) => (p.length === 2 && !memberRoot(p[0]!) ? subformValue(p) : memberValue(p)), callUser: callUserFunction }), [region, lang, year4]);   // [Forms]!, [TempVars]! (R11)
   // the design as shown: with its runtime properties (SetProperty, R9), for the views and the tab order
   useEffect(() => { hub.didShow(); }, [hub]);   // its form actions are set (hub.form): On Load may run
   const overrides = useSyncExternalStore(useCallback((cb) => hub.subscribe(cb), [hub]), () => hub.overrides);
@@ -499,6 +513,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       const ctx = { ...display, tables, queries, passThroughs };
       // a list's parameters: asked on its first read only (its later reads reuse the answer, Cancel included)
       const ask = (c: ControlDef) => (ps: SourceInfo['parameters']) => {
+        if (ps.some((p) => ownFormRef(p.name))) return promptParameters(modal, ps, localeInfo(region), hub);   // Form![ID]: the current record's, read again each time
         let v = listParams.current.get(c.name);
         if (!v) listParams.current.set(c.name, v = asker(modal, region)(ps));
         return v;
@@ -540,14 +555,47 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   };
   hub.view = { text: textOf, stored: () => storedOf(), extra: extraOf, results: () => (calcRef.current.key === recKey() ? calcRef.current.results : {}) };
 
+  // Header and footer controls: Sum/Count/Avg/Min/Max run over the form's records as shown (filter, sort, link), not the unsaved new row.
+  // One pass over the rows, read 1000 a page and never kept, for every aggregate of the form; a form with none reads nothing (and its key never moves).
+  // ponytail: reads every row (no SQL aggregate: the datasheet's totals sum as REAL, not as the report accumulators); a SQL Sum when it compiles exactly if big sources need it.
+  const aggs = useMemo(() => formAggregates(doc.sections), [doc]);
+  const aggControls = aggs.names;
+  const scopeKey = (() => { const r = records.request; return r && aggControls.size ? JSON.stringify({ ...r, local: undefined }) + `/${snap.saves}/${snap.total}/${snap.info ? 1 : 0}` : ''; })();
+  const scopeRun = useRef<{ key: string; p: Promise<Map<string, Value | Error> | null> }>({ key: '', p: Promise.resolve(null) });
+  const aggregate = async (specs: AggSpec[]): Promise<(Value | Error)[] | null> => {
+    if (scopeRun.current.key !== scopeKey) {
+      const key = scopeKey, r = records.request, inf = records.snapshot.info;
+      const live = () => scopeRun.current.key === key;   // a newer request: this pass stops
+      const pages = async function* (): AsyncGenerator<SqlValue[][]> {
+        if (r!.local) { yield r!.local.rows; return; }
+        for (let n = 0; live();) {
+          const pg = await dataApi.page(r!.ref, { offset: n, limit: 1000, sort: r!.sort.length ? r!.sort : undefined, filter: r!.filter.length ? r!.filter : undefined, ...(r!.params && { params: r!.params }), ...(r!.where !== undefined && { where: r!.where }) });
+          yield pg.rows;
+          n += pg.rows.length;
+          if (!pg.rows.length || n >= pg.total) return;
+        }
+      };
+      scopeRun.current = { key, p: (async () => {
+        if (!r || !inf) return null;
+        const got = await computeAggregates(aggs.specs, inf.fields, pages(), base);
+        return live() ? new Map(aggs.specs.map((a, i) => [aggKey(a), got[i]!])) : null;
+      })().catch(() => null) };
+    }
+    const m = await scopeRun.current.p;
+    return m && specs.map((a) => m.get(aggKey(a)) ?? new ExprRuntimeError('badArgument'));
+  };
+  const sentRef = useRef('');   // the calculated results last told to the master
   // calculated controls: on each record shown or saved, and when a changed control is left (Access recalculates then)
   useEffect(() => {
     const tok = latest.current.next();
     const s = records.snapshot, key = recKey();
-    void buildCalcEnv(all, s.info ?? NO_INFO, storedOf(s), s.pending, base, extraOf()).then((env) => {
-      if (latest.current.isCurrent(tok)) setCalc({ key, results: env.results });
+    void buildCalcEnv(all, s.info ?? NO_INFO, storedOf(s), s.pending, aggControls.size ? { ...base, aggregate, aggControls } : base, extraOf()).then((env) => {
+      if (!latest.current.isCurrent(tok)) return;
+      setCalc({ key, results: env.results });
+      const seen = JSON.stringify(env.results);
+      if (seen !== sentRef.current) { sentRef.current = seen; embed?.changed(); }   // a master reading `[Sub]![Ctl]` recalculates
     }, () => { /* an evaluator failure leaves the controls blank */ });
-  }, [snap.values, snap.info, calcTick, all, base, defaults]);
+  }, [snap.values, snap.info, calcTick, all, base, defaults, scopeKey, aggControls]);
   const results = calc.key === shownKey ? calc.results : {};   // never a result computed for another record
   // Continuous Forms and Datasheet: the other rows' calculated controls, by row (its values as read: a row read again is
   // calculated again); a new cache when what they depend on changes (the old one's late results go nowhere: Latest)
@@ -708,7 +756,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
 
   const focusHook = useRef<((n: string) => boolean) | null>(null);   // Datasheet view: the control's column on the current record
   /** This form's own elements (never a subform's, which has the same test ids and control names). */
-  const own = (el: Element | null): boolean => !!el && el.closest('.frun') === root.current;
+  const own = (el: Element | null): boolean => !!el && (el.closest('.frun') === root.current || (!!sheetRoot.current && el.closest('.frun') === sheetRoot.current));
   const ownOne = <E extends Element>(sel: string): E | undefined => [...(root.current?.querySelectorAll<E>(sel) ?? [])].find(own);
   /** The control on the current record (Continuous Forms: never one of another row's); a subform: its own control. */
   const focusCtl = (n: string) => {
@@ -1676,7 +1724,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     return () => window.removeEventListener('keydown', onKey, true);
   }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps -- recordKeyAct is the latest render's
 
-  const view = mode === 'embedded' ? initialView(doc) : runViewFor(mode, doc);
+  const view = mode === 'embedded' ? embeddedView(doc) : runViewFor(mode, doc);
   hub.form = buildFormActions({ hub, records, all, region, base, display, ro, view, root, pages, shownByName, multiSpecs, unboundRef, putUnbound, listsNow, listWork, listParams, filterRef, foundIn, lastFocused, leaving, selection, selectionSeen, typedIn, printingAll, subs, subForms, setCalcTick, setChartTick, setListTick, setSelectedTick, setPrintRows, setPage, recKey, notInBefore, settle, attempt, focusCtl, focusedField, applyFilter, deleteRecord, refresh, clearTyped });
   // Type-ahead (Access): the keys typed while a move the user asked for is under way (New Record, Next, Page Down…) go to the
   // record it reaches, in the control focused there (its text replaced, caret at the end); dropped, with a word in the status bar, when the
@@ -1801,6 +1849,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       setSubFilters(({ [n]: _, ...rest }) => rest);
     },
     instance: (n, f) => { if (f) subForms.current.set(n, f); else subForms.current.delete(n); },
+    changed: () => setCalcTick((n) => n + 1),
     loading: (on) => hub.subLoading(on),
     filterOf: (n, has) => setSubFilters((f) => (f[n] === has ? f : { ...f, [n]: has })),
     dirtyOf: (n, sources) => setSubDirty((d) => (JSON.stringify(d[n] ?? []) === JSON.stringify(sources) ? d : { ...d, [n]: sources })),
@@ -1960,6 +2009,13 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const onSelector = () => void (snap.dirty ? attempt(() => records.save(true)) : Promise.resolve(true)).then(select);
   const onRowSelector = (i: number) => void userAttempt(() => records.goTo(i)).then(select);
   const nav = { messages, filter: filterState, onGo, onNew: () => void newRecord(), onToggleFilter: toggleFilter } as const;
+  const sheetEl = (r: typeof root, split: boolean) => (
+        <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={r} focusHook={split ? splitHook : focusHook} {...nav}
+          ro={ro || (split && effectiveProp(doc.props, 'SplitFormDatasheet', 'form') === 'readOnly')} nobar={split} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={allowFilters ? (control, at) => void filterMenu({ control, ...at }) : undefined} onCellMenu={(control, at) => void openControlMenu(control, at)}
+          onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} onSaveRecord={() => void attempt(() => records.save(true))} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
+          onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }}
+          onOrder={ro || !design ? undefined : (names) => { movedCols.current = names; }} />
+  );
   return (
     <>
       {fbf && (() => {
@@ -1982,12 +2038,12 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
       })()}
       {!fbf && view === 'single' && <SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} />}
       {!fbf && view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
-      {!fbf && view === 'datasheet' && (
-        <FormDatasheet columns={columns} byName={byName} x={x} rowCtx={rowCtx} root={root} focusHook={focusHook} {...nav}
-          ro={ro} locale={region} lang={lang} onRow={(i) => userAttempt(() => records.goTo(i))} onFocusControl={onFocusOf} onHeaderMenu={allowFilters ? (control, at) => void filterMenu({ control, ...at }) : undefined} onCellMenu={(control, at) => void openControlMenu(control, at)}
-          onEdited={edited} onEscape={undo} onDeleteRecord={() => { if (!ro) void deleteRecord(); }} onSaveRecord={() => void attempt(() => records.save(true))} error={sheetError} name={name} onTabOut={embed ? tabOut : undefined} onAttachments={() => void records.reload()}
-          onWidths={ro || !design ? undefined : (c, px) => { dragged.current = { ...dragged.current, [c]: px }; }}
-          onOrder={ro || !design ? undefined : (names) => { movedCols.current = names; }} />
+      {!fbf && view === 'datasheet' && sheetEl(root, false)}
+      {!fbf && view === 'split' && (
+        <SplitFormView doc={shown}
+          form={<SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} nobar />}
+          sheet={sheetEl(sheetRoot, true)}
+          bar={<NavigationBar current={snap.status === 'ready' ? snap.index : null} count={snap.total} canAdd={snap.canAdd} filter={nav.filter} onGo={nav.onGo} onNew={nav.onNew} onToggleFilter={nav.onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} caption={String(effectiveProp(doc.props, 'NavigationCaption', 'form') ?? '')} />} />
       )}
       {richPop && (
         <RibbonPopup anchor={richPop === 'fore' ? 'textFontColor' : 'textHighlight'} testId={`rich-${richPop}-menu`} role="dialog"

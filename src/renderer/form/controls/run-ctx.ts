@@ -74,6 +74,7 @@ export interface SubformHost {
   enter(name: string): Promise<boolean>;  // the focus entering a subform: the master's record saved first (refused: focus back on it)
   register(name: string, api: RunnerApi | null): void;
   instance(name: string, form: FormInstance | null): void;   // its subform's form as Python reaches it (Me.Sub.Form), from that form's On Open on
+  changed(): void;                        // a subform's calculated results changed: the master recalculates its `[Sub]![Ctl]`
   loading(on: boolean): void;             // a subform control's form will load / has started (or will not show): the master's On Load waits for it
   exit(name: string, dir: 1 | -1): void;  // out of the subform (Ctrl+Tab, Tab past its last control): the master's next or previous stop
   focusOf(name: string): void;            // the focus is in the subform: the master's control focused, for its commands

@@ -23,7 +23,7 @@ import { Caption } from './Caption';
 import { DesignButton, DesignImage } from './controls/ImageCtl';
 import { PagePicture } from './controls/TabCtl';
 import { pagePropsOf } from '../designer/tab-pages';
-import { applies, color, controlLook, gridlineStyle, linkAddress, LINK_LOOK, prop, type ThemeCtx } from './run-model';
+import { applies, color, controlLook, gridlineStyle, labelWraps, linkAddress, LINK_LOOK, prop, type ThemeCtx } from './run-model';
 import { useDocTheme } from '../design/doc-theme';
 import { SubDesign } from '../design/SubDesign';
 import { dataIo, SubUnreadable, type SubIo } from '../design/sub-design';
@@ -149,7 +149,7 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
   const source = () => live?.text ?? (controlSourceToDisplay(typeof prop(c, 'ControlSource') === 'string' ? String(prop(c, 'ControlSource')) : undefined, display) || unbound);
   const on = live?.checked ? ' is-on' : '';
   switch (c.kind) {
-    case 'label': return <div className="fz fz-text" style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><Caption text={String(prop(c, 'Caption') ?? '')} /></div>;
+    case 'label': return <div className={labelWraps(c) ? 'fz fz-text fz-wrap' : 'fz fz-text'} style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><Caption text={String(prop(c, 'Caption') ?? '')} /></div>;
     case 'textBox': return <div className="fz fz-text" style={st}><span className="fz-clip">{source()}</span></div>;
     case 'comboBox': return <div className="fz fz-text fz-combo" style={st}><span className="fz-clip">{source()}</span><ChevronDown size={14} aria-hidden /></div>;
     case 'listBox': return <div className="fz fz-list" style={st}><span className="fz-clip">{source()}</span></div>;

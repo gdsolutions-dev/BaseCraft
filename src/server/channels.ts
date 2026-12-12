@@ -39,7 +39,7 @@ export const REFUSED = [
   'reportsMailPdf', 'exchangeExportExcelTo', 'exchangeExportTextTo', 'importMacroPath', // mail (SendObject) and a path on the server: never on the web
   'attSaveTo', // a path on the server
   'appAddLanguage', // the server's administrator adds language files (--languages)
-  'appClearApprovals', 'baseCreate', 'baseOpen', 'baseClose', 'baseTakeOverLock', 'tablesSave', 'tablesRename', 'tablesDrop', 'tablesSaveColumnWidths', 'tablesSaveSheetLayout',
+  'appClearApprovals', 'baseCreate', 'baseCreateFromTemplate', 'appTemplates', 'appFileTimes', 'baseOpen', 'baseClose', 'baseTakeOverLock', 'tablesSave', 'tablesRename', 'tablesDrop', 'tablesSaveColumnWidths', 'tablesSaveSheetLayout',
   'tablesDataMacros', 'tablesSaveDataMacros', 'tablesRunDataMacro', 'tablesCopy', 'tablesAppend', 'relationsSave', 'relationsDelete', 'relationsSaveLayout',
   'importPick', 'importPreview', 'importRun', 'linkText', 'linkExcel', 'importExcelPick', 'importExcelPreview', 'importExcelRun', 'importSpecs', 'importSaveSpec', 'importDeleteSpec',
   'objectsSave', 'objectsRename', 'objectsDelete', 'objectsCopy', 'objectsSetDescription', 'autoCorrectDependents', 'autoCorrectApplyProperties',

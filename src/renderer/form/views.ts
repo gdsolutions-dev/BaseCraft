@@ -10,7 +10,7 @@ import { currentBaseOptions } from '../shell/startup';
 import { boundField } from './control-values';
 import { autoWidth } from './form-def';
 
-export type RunView = 'single' | 'continuous' | 'datasheet';
+export type RunView = 'single' | 'continuous' | 'datasheet' | 'split';
 
 const holdsSubform = (cs: ControlDef[]): boolean => cs.some((c) => c.kind === 'subform' || holdsSubform(c.children ?? []));
 
@@ -23,7 +23,7 @@ export const allowsFormView = (doc: DesignDoc): boolean => effectiveProp(doc.pro
  *  A Default View the form does not allow gives way to the one it does (Allow Form View / Allow Datasheet View). */
 export function initialView(doc: DesignDoc): RunView {
   const v = effectiveProp(doc.props, 'DefaultView', 'form');
-  const r: RunView = v === 'continuous' ? (holdsSubform(doc.sections.find((s) => s.kind === 'detail')?.controls ?? []) ? 'single' : v) : v === 'datasheet' ? v : 'single';
+  const r: RunView = v === 'split' ? (allowsFormView(doc) && allowsDatasheet(doc) ? 'split' : 'single') : v === 'continuous' ? (holdsSubform(doc.sections.find((s) => s.kind === 'detail')?.controls ?? []) ? 'single' : v) : v === 'datasheet' ? v : 'single';
   return r === 'datasheet' ? (allowsDatasheet(doc) ? r : 'single') : allowsFormView(doc) ? r : 'datasheet';
 }
 
@@ -32,6 +32,12 @@ export function runViewFor(mode: 'run' | 'datasheet', doc: DesignDoc): RunView {
   if (mode === 'datasheet') return 'datasheet';
   const v = initialView(doc);
   return v === 'datasheet' ? 'single' : v;
+}
+
+/** A subform's view: its Default View, Split Form shown as a single form (measured in Access: a split form used as a subform is one form). */
+export function embeddedView(doc: DesignDoc): RunView {
+  const v = initialView(doc);
+  return v === 'split' ? 'single' : v;
 }
 
 /** The mode a form opens in from the Navigation Pane. */

@@ -16,7 +16,7 @@ for (const kind of ['xlsx', 'csv'] as const) {
     if (kind === 'xlsx') await makeA6Xlsx(src); else writeFileSync(src, 'Nom;Ville\nDupont;Lyon\nMartin;Nice\n');
     const { app, page } = await launchApp({ waitOpen: false, env: { BASECRAFT_E2E_OPEN_PATH: src } });
     try {
-      await page.getByTestId('bs-open').click();
+      await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
       await expect(page.getByTestId('import-wizard')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId('import-path')).toHaveValue(src);
       const made = join(dir, 'Clients.basecraft');
@@ -39,7 +39,7 @@ test('File > Open on a SQLite file makes a base beside it and copies the ticked 
   db.close();
   const { app, page } = await launchApp({ waitOpen: false, env: { BASECRAFT_E2E_OPEN_PATH: src } });
   try {
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('link-table-Clients')).toBeChecked();
     await page.getByTestId('link-ok').click();
@@ -60,7 +60,7 @@ test('File > Open on a table that cannot be copied imports the others and says w
   db.close();
   const { app, page } = await launchApp({ waitOpen: false, env: { BASECRAFT_E2E_OPEN_PATH: src } });
   try {
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('link-dialog')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('link-ok').click();
     await expect(page.getByTestId('link-dialog')).toBeHidden();
@@ -79,7 +79,7 @@ for (const bad of ['Fake.db', 'Fake.accdb', 'Fake.xlsx']) {
     writeFileSync(src, 'this is not a database nor a workbook');
     const { app, page } = await launchApp({ waitOpen: false, env: { BASECRAFT_E2E_OPEN_PATH: src } });
     try {
-      await page.getByTestId('bs-open').click();
+      await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
       await expect(page.getByTestId('modal')).toBeVisible({ timeout: 30_000 }); // the error
       expect(readdirSync(dir)).toEqual([bad]);
       expect(await state(page)).toBeNull();

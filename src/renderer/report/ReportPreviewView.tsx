@@ -33,7 +33,7 @@ import { invalidateDomain, withDomainCache } from '../expr/domain-cache';
 import { onUserFunctionsChanged } from '../python/user-function-names';
 import { memberValue } from '../form/form-instances';
 import type { CellInput } from '../../shared/coerce';
-import { docParameters, layoutSavedReport, loadDocCharts, loadDocResources, loadDocData, loadReportDoc, printRequestFor, ReportLoadError, reportWhere, subreportLoader, zoomFor, type AskParameters } from './load';
+import { docParameters, layoutSavedReport, loadDocCharts, loadDocResources, loadDocData, loadReportDoc, printRequestFor, ReportLoadError, reportFilter, reportWhere, subreportLoader, zoomFor, type AskParameters } from './load';
 import { unsavedDesignSave, unsavedRunDoc } from '../query/unsaved-run';
 import { reportEvents, reportShown, type ReportEvents } from './report-events';
 import { orientationStates, setupInput, withPageSetup, withSetup, type PageSetupChoice, type PageSetupInput } from './page-setup';
@@ -254,7 +254,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
         data.current = rows;
       }
       reportShown(tab.name, true);
-      const env = await layoutEnv();
+      const env = { ...await layoutEnv(), ...reportFilter(d, tab.openArgs?.where) };
       if (!live()) return;
       const theme = effectiveTheme(d.props, (await api.theme?.get().catch(() => undefined)) ?? DEFAULT_THEME);   // un état se dessine toujours en clair
       if (!live()) return;

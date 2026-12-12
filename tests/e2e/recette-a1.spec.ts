@@ -75,7 +75,7 @@ test('recette A1', async () => {
   let { app, page } = await launchApp({ enterMovesDown: true, env: { ...env, BASECRAFT_E2E_SAVE_PATH: base } });
   const apps = [app];
   try {
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     // the new base starts its data process: seconds on a loaded machine (4 s measured, 6 apps at once), as launchApp's open
     await expect(page.getByTestId('nav-pane')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('ribbon-tab-create').click();

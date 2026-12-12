@@ -78,7 +78,7 @@ async function leave(page: Page, how: How, k: Kind, other: string): Promise<'win
     case 'fileclose': await page.getByTestId('ribbon-tab-file').click(); await page.getByTestId('bs-close').click(); return 'base';
     case 'design': await page.getByTestId('ribbon-tab-home').click(); await pickView(page, 'viewDesign'); return 'view';
     case 'compact': await page.getByTestId('ribbon-tab-databaseTools').click(); await page.getByTestId('cmd-compactRepair').click(); return 'tab';
-    case 'open': await page.getByTestId('ribbon-tab-file').click(); await page.getByTestId('bs-open').click(); void other; return 'base';
+    case 'open': await page.getByTestId('ribbon-tab-file').click(); await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click(); void other; return 'base';
     case 'windowx': return 'window';
   }
 }

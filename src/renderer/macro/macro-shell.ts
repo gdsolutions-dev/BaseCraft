@@ -7,7 +7,7 @@ import { sectionName, type EventBinding } from '../../shared/design/events';
 import type { Value } from '../../shared/expr/ast';
 import type { CellInput } from '../../shared/coerce';
 import { evaluate, type EvalEnv } from '../../shared/expr/evaluate';
-import { bool, fail, fromSerial, num, str } from '../../shared/expr/library';
+import { bool, fail, fromSerial, num, str, toText } from '../../shared/expr/library';
 import { parseCanonical } from '../../shared/expr/parser';
 import { foldName, sameName } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
@@ -240,7 +240,8 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
       case 'OpenForm': {
         const name = await storedName('form', a.FormName!);
         const extra: OpenArgs = { ...(a.WhereCondition ? { where: a.WhereCondition } : {}), ...(a.DataMode ? { dataMode: a.DataMode as OpenArgs['dataMode'] } : {}),
-          ...(a.WindowMode === 'dialog' ? { windowMode: 'dialog' as const } : {}) };
+          ...(a.WindowMode === 'dialog' ? { windowMode: 'dialog' as const } : {}),
+          ...(typeof args.OpenArgs === 'object' && args.OpenArgs !== null && args.OpenArgs.t !== 'empty' ? { openArgs: toText(args.OpenArgs, d.region()) } : {}) };
         const wasOpen = !!formNamed(name);
         // the next action sees On Open, On Load and On Current done; a cancelled On Open rejects bc:actionCancelled (Access 2501).
         // Waited for before the dispatch: the form may mount and cancel before the dispatch resolves. Not for a form whose open is
@@ -420,6 +421,11 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
         };
         if (e.k === 'member' && e.path[0] === 'Forms' && e.path.length === 3) return into(namedForm(e.path[1]!), e.path[2]!);
         if (e.k === 'id' && !e.table) return into(currentForm(event), e.name);
+        if (e.k === 'member' && e.path.length === 2 && e.path[0] === 'Screen' && sameName(e.path[1]!, 'ActiveControl')) {   // the control the event is on
+          const f = currentForm(event), a = f.activeControl();
+          if (a === null) return fail('unknownField');
+          return f.setValue(a, value);
+        }
         throw new Error(`bc:badReference||${item}`);   // [Reports]!, an expression: not something a value can be put in
       }
       default:

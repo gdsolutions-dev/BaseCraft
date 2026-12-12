@@ -25,6 +25,11 @@ export type ThemeCtx = { theme: Theme; mode: Mode };
 export const color = (c: ControlDef, name: string, ctx?: ThemeCtx): string =>
   colorCss(prop(c, name), (defaultFor(desc(name), c.kind, 'form') ?? 'transparent') as ColorValue | 'transparent', ctx);
 
+/** A label wraps its caption only when it is tall enough for two lines of its font (Access); a lower one stays on one line and clips, as imported labels measured in another font must not lose their last word. */
+export function labelWraps(c: ControlDef): boolean {
+  return c.height / 15 >= 2 * (Number(prop(c, 'FontSize')) || 10) * 4 / 3 * 1.2;
+}
+
 /** La liste `font-family` d'une référence `(Headings)` / `(Body)` : la police embarquée du thème sous son nom « BC … » (voir
  *  DocThemeProvider), puis son nom ; null pour tout autre nom (même rendu qu'avant), et pour Inter (la police de l'application). */
 export function themedFamily(name: string, f: { family: string }, generic: string): string | null {

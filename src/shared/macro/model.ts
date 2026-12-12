@@ -54,7 +54,7 @@ export function validateMacro(def: unknown, opts: { data?: boolean } = {}): Macr
       if (typeof value !== 'string') { add(`${p}.args.${name}`, 'shape'); continue; }
       const type = known?.args.find((a) => a.name === name)?.type;
       const formula = type === 'expression' || type === 'where' || type === 'reference' ? value.trim() === '' ? undefined : value   // blank: not set
-        : (type === 'text' || type === 'number') && value.startsWith('=') ? value.slice(1) : undefined;     // '=' + expression
+        : (type === 'text' || type === 'number' || type === 'formName' || type === 'reportName' || type === 'queryName' || type === 'tableName') && value.startsWith('=') ? value.slice(1) : undefined;     // '=' + expression
       if (type === 'functionCall' && value.trim() !== '' && !parsePythonCall(value)) add(`${p}.args.${name}`, 'badExpression');
       if (formula !== undefined && !parses(formula, type !== 'where' && !opts.data, opts.data)) add(`${p}.args.${name}`, 'badExpression');
     }

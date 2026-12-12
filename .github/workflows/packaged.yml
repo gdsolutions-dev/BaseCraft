@@ -43,6 +43,8 @@ jobs:
       - if: inputs.from == ''
         run: node scripts/licenses.mjs --allow-pending
       - if: inputs.from == ''
+        run: npm run templates
+      - if: inputs.from == ''
         run: npx electron-builder ${{ runner.os == 'macOS' && '--mac dir --arm64' || '--win dir --x64' }} --publish never
       - name: The application, as downloaded
         if: inputs.from != ''

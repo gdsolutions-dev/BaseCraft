@@ -34,7 +34,7 @@ test('create base, switch language and theme, persisted', async () => {
   const tmpBase = join(mkdtempSync(join(tmpdir(), 'basecraft-shell-')), 'Coquille.basecraft');
   const { app, page, userDataDir } = await launchApp({ env: { BASECRAFT_E2E_SAVE_PATH: tmpBase } });
   try {
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     await expect(page.getByTestId('nav-pane')).toBeVisible();
     await expect(page.getByTestId('backstage')).toBeHidden();
     expect(await page.title()).toBe(`${basename(tmpBase)} – BaseCraft`);
@@ -92,7 +92,7 @@ test('opening a file that is not a base shows the translated error and keeps the
       await page.keyboard.press(key);
       expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="backstage"]'))).toBe(true);
     }
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.notBasecraft);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('modal')).toBeHidden();

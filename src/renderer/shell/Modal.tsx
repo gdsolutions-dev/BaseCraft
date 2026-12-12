@@ -175,7 +175,7 @@ function Dialog({ req, onDone }: { req: Request; onDone: (v: unknown) => void })
   return (
     <div className="modal-backdrop">
       <div ref={ref} className="modal card" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="modal" onKeyDown={onKeyDown}>
-        <h2 id={titleId} className="modal-title">{retitled ? t(retitled) : t(req.opts.titleKey, req.kind === 'custom' ? { ...req.opts.titleParams } : undefined)}</h2>
+        <h2 id={titleId} className="modal-title">{retitled ? t(retitled) : t(req.opts.titleKey, req.kind === 'custom' ? { ...req.opts.titleParams } : { ...req.opts.params })}</h2>
         {req.kind === 'custom' ? req.render(onDone, setRetitled) : req.kind === 'confirm' ? (
           <p className="modal-message">{t(req.opts.messageKey, { ...req.opts.params })}</p>
         ) : (

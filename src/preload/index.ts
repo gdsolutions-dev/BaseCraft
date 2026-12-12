@@ -40,6 +40,8 @@ const api: BasecraftApi = {
     info: () => ipcRenderer.invoke(CH.appInfo),
     licenses: () => ipcRenderer.invoke(CH.appLicenses),
     openExternal: (url) => ipcRenderer.invoke(CH.openExternal, url),
+    templates: () => ipcRenderer.invoke(CH.appTemplates),
+    fileTimes: (paths) => ipcRenderer.invoke(CH.appFileTimes, paths),
     updateState: () => ipcRenderer.invoke(CH.updateState),
     updateAnswer: (a) => ipcRenderer.invoke(CH.updateAnswer, a),
     updateCheckNow: () => ipcRenderer.invoke(CH.updateCheckNow),
@@ -90,6 +92,7 @@ const api: BasecraftApi = {
   },
   base: {
     create: () => ipcRenderer.invoke(CH.baseCreate),
+    createFromTemplate: (path) => ipcRenderer.invoke(CH.baseCreateFromTemplate, path),
     open: (path) => ipcRenderer.invoke(CH.baseOpen, path),
     close: () => ipcRenderer.invoke(CH.baseClose),
     state: () => ipcRenderer.invoke(CH.baseState),

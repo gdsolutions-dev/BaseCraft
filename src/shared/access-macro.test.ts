@@ -276,6 +276,23 @@ describe('review: an empty enumeration argument holds Access\'s default, emitted
   });
 });
 
+describe('the combo that opens a report (Access sample databases)', () => {
+  it('IsTrusted kept as a condition, SetValue [Screen].[ActiveControl], OpenReport in Report view named by a TempVar', () => {
+    const { def, notes } = convertAccessMacro([
+      { action: 'SetTempVar', args: ['ÉtatÀOuvrir', '[Screen].[ActiveControl]'] },
+      { condition: '[CurrentProject].[IsTrusted]', action: 'SetValue', args: ['[Screen].[ActiveControl]', 'Null'] },
+      { action: 'OpenReport', args: ['=[TempVars]![ÉtatÀOuvrir]', '5', '', '', '0'] },
+      { action: 'RemoveTempVar', args: ['ÉtatÀOuvrir'] }]);
+    expect(def.items).toEqual([
+      { k: 'action', action: 'SetTempVar', args: { Name: 'ÉtatÀOuvrir', Expression: '[Screen]![ActiveControl]' } },
+      { k: 'if', branches: [{ cond: '[CurrentProject]![IsTrusted]', items: [{ k: 'action', action: 'SetValue', args: { Item: '[Screen]![ActiveControl]', Expression: 'Null' } }] }] },
+      { k: 'action', action: 'OpenReport', args: { ReportName: '=[TempVars]![ÉtatÀOuvrir]', View: 'preview' } },
+      { k: 'action', action: 'RemoveTempVar', args: { Name: 'ÉtatÀOuvrir' } }]);
+    expect(notes).toEqual([]);
+    expect(validateMacro(def)).toEqual([]);
+  });
+});
+
 describe('review: argument forms measured on real Access macro text', () => {
   it('Yes/No written -1 and 0', () => {
     expect(one('SetWarnings', '-1').def.items).toEqual([{ k: 'action', action: 'SetWarnings', args: { WarningsOn: 'yes' } }]);

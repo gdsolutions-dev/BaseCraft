@@ -20,11 +20,14 @@ for (const doubled of [false, true]) test(`font lists: order, headings, typing b
   const base = seedBase('polices-listes', (db) => { createTable(db, clients); seedForm(db, 'Fiche', fiche); });
   const { app, page } = await launchApp({ args: [base], env: { BASECRAFT_REGION: 'fr-FR' } });
   try {
-    if (doubled) await page.evaluate(() => {   // every family twice under another name: a computer with a very full font folder
+    if (doubled) await page.evaluate(() => {   // the families again under other names, up to 600: a computer with a very full font folder (a CI machine has 30 to 200)
       type Face = { family: string; style: string; postscriptName: string; blob(): Promise<Blob> };
       const w = window as unknown as { queryLocalFonts: () => Promise<Face[]> };
       const read = w.queryLocalFonts;
-      w.queryLocalFonts = async () => { const l = await read(); return [...l, ...l.map((f) => ({ family: `${f.family} Twin`, style: f.style, postscriptName: `${f.postscriptName}Twin`, blob: () => f.blob() }))]; };
+      w.queryLocalFonts = async () => {
+        const l = await read(), copies = Math.ceil(600 / Math.max(1, new Set(l.map((f) => f.family)).size));
+        return [...l, ...Array.from({ length: copies - 1 }, (_, k) => l.map((f) => ({ family: `${f.family} Twin${k + 1}`, style: f.style, postscriptName: `${f.postscriptName}Twin${k + 1}`, blob: () => f.blob() }))).flat()];
+      };
     });
     await page.getByTestId('nav-item-form-Fiche').click({ button: 'right' });
     await page.getByTestId('nav-menu-design').click();
@@ -35,15 +38,21 @@ for (const doubled of [false, true]) test(`font lists: order, headings, typing b
     await expect(page.getByTestId('cmd-font-list').locator('.cbx-head')).toHaveCount(3, { timeout: 30000 });   // the background read has ended
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('cmd-font-list')).toHaveCount(0);
-    const inPage = await page.evaluate(() => new Promise<number>((resolve) => {
+    // Time from the click to the list painted. The same open of the font size list (a dozen entries) is the machine's own speed:
+    // a slow CI runner takes 350 ms for the font list, so it must not take much longer than that small one.
+    const opening = (id: string) => page.evaluate((id) => new Promise<number>((resolve) => {
       const t0 = performance.now();
       const done = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - t0)));
-      const mo = new MutationObserver(() => { if (document.querySelector('[data-testid="cmd-font-list"]')) { mo.disconnect(); done(); } });
+      const mo = new MutationObserver(() => { if (document.querySelector(`[data-testid="${id}-list"]`)) { mo.disconnect(); done(); } });
       mo.observe(document.body, { childList: true, subtree: true });
-      (document.querySelector('[data-testid="cmd-font-toggle"]') as HTMLElement).click();
-    }));
-    console.log(`FONT-LIST-OPEN-MS ${doubled ? 'doubled ' : ''}${Math.round(inPage)}`);
-    expect(inPage).toBeLessThan(250);
+      (document.querySelector(`[data-testid="${id}-toggle"]`) as HTMLElement).click();
+    }), id);
+    const small = await opening('cmd-fontSize');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('cmd-fontSize-list')).toHaveCount(0);
+    const inPage = await opening('cmd-font');
+    console.log(`FONT-LIST-OPEN-MS ${doubled ? 'doubled ' : ''}${Math.round(inPage)} (size list ${Math.round(small)})`);
+    expect(inPage).toBeLessThan(Math.max(250, small * 3 + 100));
     const list = page.getByTestId('cmd-font-list');
     await list.waitFor();
     const heads = await list.locator('.cbx-head').allTextContents();
@@ -53,11 +62,16 @@ for (const doubled of [false, true]) test(`font lists: order, headings, typing b
     if (doubled) expect(labels.length).toBeGreaterThan(500);
     expect(labels).toContain('Liberation Sans');
     if (pics) await page.screenshot({ path: join(pics, 'format-tab-fonts.png') });
-    await page.getByTestId('cmd-font').fill('Segoe');
-    await expect(list.locator('.cbx-opt').first()).toHaveText(/^Segoe/);
-    await page.getByTestId('cmd-font').fill('Segoe UI');
+    // an installed font of this machine (Segoe UI on Windows, not on Linux): typing its beginning lists it first, Enter chooses it
+    const own = await page.evaluate(async () => (await (window as unknown as { queryLocalFonts: () => Promise<{ family: string }[]> }).queryLocalFonts())
+      .map((f) => f.family).filter((n) => /^[A-Z][a-z]+( [A-Z][a-z]+)*$/.test(n) && n.length > 6 && !n.includes('Twin')).sort()[0] ?? '');
+    expect(own, 'the machine has a font with a plain name').not.toBe('');
+    const start = own.slice(0, 4);
+    await page.getByTestId('cmd-font').fill(start);
+    await expect(list.locator('.cbx-opt').first()).toHaveText(new RegExp(`^${start}`));
+    await page.getByTestId('cmd-font').fill(own);
     await page.getByTestId('cmd-font').press('Enter');
-    await expect(page.getByTestId('prop-FontName')).toHaveValue('Segoe UI');
+    await expect(page.getByTestId('prop-FontName')).toHaveValue(own);
     await page.getByTestId('prop-FontName-toggle').click();
     await expect(page.getByTestId('prop-FontName-list')).toBeVisible();
     if (pics) await page.screenshot({ path: join(pics, 'property-sheet-fonts.png') });

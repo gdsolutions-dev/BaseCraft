@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { convertAccessDesign } from './access-design';
+import { convertAccessDesign, msysObjects } from './access-design';
 import { convertAccessMacro } from './access-macro';
 import { readEvent } from './design/events';
 import { readConditions } from './design/format-conditions';
@@ -44,6 +44,22 @@ describe('measured on real applications (E4 task 6)', () => {
     const r = convertAccessDesign(wrap(['Flat', 'Raised', 'Sunken', 'Etched', 'Shadowed', 'Chiseled'].map((n, i) => ctlBlock('TextBox', n, `     SpecialEffect =${i}
 `)).join('')), 'form');
     expect(['Flat', 'Raised', 'Sunken', 'Etched', 'Shadowed', 'Chiseled'].map((n) => ctl(r.doc, n).props.SpecialEffect)).toEqual([undefined, 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']);
+  });
+  it('a bare Table.Field control source of the record source is the field itself; an expression is left alone', () => {
+    const r = convertAccessDesign(`Begin Form\n RecordSource ="Projets"\n Begin\n  Begin Section\n   Height =1000\n   Begin\n${ctlBlock('TextBox', 'A', '     ControlSource ="Projets.Statut"\n')}${ctlBlock('TextBox', 'B', '     ControlSource ="Autre.Statut"\n')}\n   End\n  End\n End\nEnd\n`, 'form');
+    expect([ctl(r.doc, 'A').props.ControlSource, ctl(r.doc, 'B').props.ControlSource]).toEqual(['Statut', 'Autre.Statut']);
+  });
+  it('a Row Source reading MSysObjects reads bc_objects, a Type number becoming its kind; an unknown Type leaves it as written', () => {
+    const q = 'SELECT MSysObjects.Name FROM MSysObjects WHERE (((MSysObjects.Name) Not Like "*Sous*") AND ((MSysObjects.Type)=-32764)) ORDER BY MSysObjects.Name;';
+    expect(msysObjects(q)).toBe("SELECT bc_objects.Name FROM bc_objects WHERE (((bc_objects.Name) Not Like \"*Sous*\") AND ((bc_objects.kind) = 'report')) ORDER BY bc_objects.Name;");
+    expect(msysObjects('SELECT Name FROM MSysObjects WHERE Type=1')).toBe('SELECT Name FROM MSysObjects WHERE Type=1');
+    expect(msysObjects('SELECT A FROM T')).toBe('SELECT A FROM T');
+    for (const q of ['SELECT Name FROM MSysObjects WHERE Type Not In (-32764)', 'SELECT Name FROM MSysObjects WHERE Flags=0 AND MSysObjects.Type=-32764',
+      'SELECT m.Name FROM MSysObjects AS m WHERE m.Type=-32764']) expect(msysObjects(q)).toBe(q);
+  });
+  it('an embedded macro on a report control click is dropped with its own reason: a report has no click events', () => {
+    const r = convertAccessDesign(`Begin Report\n Begin\n  Begin Section\n   Height =1000\n   Begin\n    Begin TextBox\n     Name ="T"\n     OnClickEmMacro = Begin\n      Version =196611\n      Begin\n       Action ="Beep"\n      End\n     End\n    End\n   End\n  End\n End\nEnd\n`, 'report');
+    expect(r.notes).toContainEqual({ code: 'eventDropped', part: 'T.OnClick', reason: 'notInReport' });
   });
   it('Order By is carried when Access has it on (with Order By On Load as its own property), counted otherwise', () => {
     const form = (...head: string[]) => convertAccessDesign(`Begin Form\n${head.map((l) => ` ${l}\n`).join('')} Begin\n  Begin Section\n   Height =1000\n  End\n End\nEnd\n`, 'form');
@@ -193,7 +209,7 @@ End
     const grouped = ctlBlock('TextBox', 'T', '     ColumnGroup =3\n     IMEMode =2\n     GroupTable =1\n') + ctlBlock('TextBox', 'U', '     RowGroup =1\n');
     expect(keys(root([...usual, ...nothing], grouped))).toEqual(['GroupTable']);   // a layout record of its own stays with the layout's fate
     expect(keys(root(['DatasheetFontHeight =14', 'DatasheetBackColor =255', 'DatasheetGridlinesBehavior =1']))).toEqual(['DatasheetBackColor', 'DatasheetFontHeight', 'DatasheetGridlinesBehavior']);
-    expect(keys(root(['DefaultView =5', 'SplitFormSize =3000']))).toEqual(['DefaultView', 'SplitFormSize']);   // a split form: its view is not carried, its split is said
+    expect(keys(root(['DefaultView =5', 'SplitFormSize =3000', 'SplitFormPrinting =1']))).toEqual(['SplitFormPrinting']);   // a split form: its view and split are carried, what to print is said
   });
   it('review: the usual font is compared without case; a size mode Access does not use is counted; a report carries both too', () => {
     const one = (kind: 'Form' | 'Report', head: string) => convertAccessDesign(`Begin ${kind}\n${head}\n Begin\n End\nEnd\n`, kind === 'Form' ? 'form' : 'report');
@@ -452,8 +468,10 @@ describe('convertAccessDesign, forms', () => {
   it('DefaultView and RowSourceType', () => {
     const v = (n: number) => convertAccessDesign(`Begin Form\n DefaultView =${n}\nEnd\n`, 'form');
     expect([0, 1, 2].map((n) => v(n).doc.props.DefaultView)).toEqual([undefined, 'continuous', 'datasheet']);   // single is the default
-    expect(v(5).doc.props.DefaultView).toBeUndefined();
-    expect(v(5).ignored.get('DefaultView')).toBe(1);
+    expect(v(5).doc.props.DefaultView).toBe('split');
+    expect(v(5).ignored.get('DefaultView')).toBeUndefined();
+    const sp = convertAccessDesign('Begin Form\n DefaultView =5\n SplitFormOrientation =1\n SplitFormSize =1080\n SplitFormSplitterBar =0\n SplitFormDatasheet =1\nEnd\n', 'form').doc.props;
+    expect([sp.SplitFormOrientation, sp.SplitFormSize, sp.SplitFormSplitterBar, sp.SplitFormDatasheet]).toEqual(['datasheetBottom', 1080, false, 'readOnly']);
     const r = convertAccessDesign(wrap('Begin ComboBox\n Name ="V"\n RowSourceType ="Value List"\n RowSource ="a;b"\nEnd\nBegin ComboBox\n Name ="F"\n RowSourceType ="Field List"\n RowSource ="T"\nEnd'), 'form');
     expect(ctl(r.doc, 'V').props).toMatchObject({ RowSourceType: 'valueList', RowSource: 'a;b' });
     expect(ctl(r.doc, 'F').props.RowSourceType).toBeUndefined();

@@ -4,7 +4,7 @@ import { DEFAULT_NEW_SORT_ORDER } from './sort-orders';
 import { NO_RIBBON_CUSTOM } from './ribbon-custom';
 
 export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
-  locale: 'system', theme: 'system', recentFiles: [],
+  locale: 'system', theme: 'system', recentFiles: [], pinnedFiles: [],
   defaultFolder: '', newSortOrder: DEFAULT_NEW_SORT_ORDER, recentCount: 10, openLast: false,
   confirmRecordChanges: true, confirmDocumentDeletions: true, confirmActionQueries: true,
   openMode: 'shared', recordLocking: 'none', refreshInterval: 60, updateRetries: 2, updateRetryMs: 250,

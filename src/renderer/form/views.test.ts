@@ -6,7 +6,7 @@ import { cmToTwips, flattenControls } from '../../shared/design/model';
 import { pxToTwips, twipsToPx } from '../designer/units';
 import { readLayouts } from '../../shared/design/layout';
 import { createLayout, membersOf, removeLayout } from '../../shared/design/layout-edit';
-import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, firstRun, initialView, openingMode, runViewFor, scrollStyle, visibleRange, withColumnWidths } from './views';
+import { allowsDatasheet, allowsFormView, allowsLayout, datasheetColumns, embeddedView, firstRun, initialView, openingMode, runViewFor, scrollStyle, visibleRange, withColumnWidths } from './views';
 
 const ctl = (kind: ControlKind, name: string, props: Record<string, unknown> = {}, children?: ControlDef[]): ControlDef =>
   ({ kind, name, left: 0, top: 0, width: 1500, height: 300, props, ...(children ? { children } : {}) });
@@ -119,6 +119,10 @@ describe('form views', () => {
   it('initial view', () => {
     expect(initialView(docWith({ DefaultView: 'datasheet' }))).toBe('datasheet');
     expect(initialView(docWith({ DefaultView: 'continuous' }))).toBe('continuous');
+    expect(initialView(docWith({ DefaultView: 'split' }))).toBe('split');
+    expect(initialView(docWith({ DefaultView: 'split', AllowDatasheetView: false }))).toBe('single');
+    expect(embeddedView(docWith({ DefaultView: 'split' }))).toBe('single');   // a split form used as a subform is one form
+    expect(embeddedView(docWith({ DefaultView: 'datasheet' }))).toBe('datasheet');
     expect(initialView(docWith({}))).toBe('single');
     expect(initialView(docWith({ DefaultView: 'bizarre' }))).toBe('single');
     // Access: a form with a subform in its Detail cannot be shown as Continuous Forms (Single Form instead); in its header it can

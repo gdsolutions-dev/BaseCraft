@@ -244,3 +244,11 @@ it('a multi-select list box keeps the rows picked in the form, never as a value'
   expect(() => h.picksOf('Une')).toThrow('bc:propertyNotSupported');   // Multi Select None
   expect(() => h.picksOf('Absente')).toThrow('bc:notFound||Absente');
 });
+
+it('a bare [OpenArgs] is Null (no OpenArgs given); a control or field of that name still wins', () => {
+  const h = new FormEvents(doc({}), 'F', base);
+  expect(h.value('OpenArgs')).toBeNull();
+  h.openArgs = 'ID=5';
+  expect(h.value('OpenArgs')).toEqual({ t: 'str', v: 'ID=5' });
+  expect(() => h.value('Nope')).toThrow();
+});

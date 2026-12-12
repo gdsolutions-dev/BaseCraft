@@ -63,11 +63,12 @@ export type ReportCode =
   | 'designModernChart'   // approximated object, part: what the chart plots, reason: what the modern chart showed that the chart control does not
   | 'designPivotHidden'    // approximated object, n: controls bound to the pivot table's fields, hidden behind the chart
   | 'designPivotTable'     // ignored      object: the form's PivotTable view is not carried
+  | 'designSystemTable'    // approximated object, part: the control whose Row Source read MSysObjects, now read from bc_objects
   | 'designPivotChartNotRead' // approximated object: the form's PivotChart view could not be read
   | 'designControlReplaced'   // approximated object, part: control, reason: its Access type — a label stands in its place
   | 'designMultiValues'    // carried      object, part: control, reason: the table of values — a combo box with check boxes
   | 'designMultiNoKey'     // approximated object, part: control — the source gives no key for the values: the control is left as it is
-  | 'designEventDropped'  // ignored      object, part: the event or control, reason: 'procedure' | 'expression' | 'embeddedMacro'
+  | 'designEventDropped'  // ignored      object, part: the event or control, reason: 'procedure' | 'expression' | 'embeddedMacro' | 'notInReport'
   | 'designExpressionKept'    // approximated object, part: control (or 'grouping') — the expression is kept as written
   | 'designSectionDropped'    // ignored  object, part: Access section type
   | 'designControlRenamed'    // approximated object, part: old name, reason: new name
@@ -75,6 +76,8 @@ export type ReportCode =
   | 'designSourceMissing' // approximated object, part: a source this import did not bring (absent: the record source was not understood)
   | 'designSubformTable'  // approximated object, part: `Table.X` or `Query.X` shown by a subform
   | 'designSubformMade'   // approximated object, part: `Table.X` or `Query.X` shown by a subform, reason: the datasheet form made for it
+  | 'startupCarried'      // carried      part: the Access startup properties carried into the startup options (StartUpForm, AppTitle...)
+  | 'startupFormMissing'  // ignored      object: the startup form of the Access file, which this import did not bring
   | 'macroImported'       // carried      object: macro's name here, part: its name in Access when it changed
   | 'macroActionComment'  // approximated object: the macro (or the form or report holding an embedded one), part: `<Owner>.<Event>: <Action>` or `<Action>`, n: how many
   | 'macroElseLost'       // approximated object: as above — the Else blocks of the macro are not carried
@@ -107,8 +110,8 @@ export const REPORT_LEVEL: Readonly<Record<ReportCode, ReportLevel>> = {
   querySkipped: 'ignored', formsOnly: 'ignored',
   formImported: 'carried', reportImported: 'carried', designSkipped: 'ignored', designPropertiesIgnored: 'ignored', designControlReplaced: 'approximated', designMultiValues: 'carried', designMultiNoKey: 'approximated', designPivotChart: 'approximated', designModernChart: 'approximated', designPivotChartNotRead: 'approximated', designPivotHidden: 'approximated', designPivotTable: 'ignored',
   designEventDropped: 'ignored', designExpressionKept: 'approximated', designSectionDropped: 'ignored', designControlRenamed: 'approximated',
-  designPageDefault: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', designSubformMade: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
-  macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
+  designPageDefault: 'approximated', designSystemTable: 'approximated', designSourceMissing: 'approximated', designSubformTable: 'approximated', designSubformMade: 'approximated', macrosOnly: 'ignored', designsOnly: 'ignored',
+  startupCarried: 'carried', startupFormMissing: 'ignored', macroImported: 'carried', macroActionComment: 'approximated', macroElseLost: 'approximated', macroConditionKept: 'approximated', macroNotConverted: 'approximated',
   macroArgumentDropped: 'approximated', macroSkipped: 'ignored', moduleConverted: 'approximated', moduleNotConverted: 'approximated', moduleSkipped: 'ignored', vbaSkipped: 'ignored', codeBehindConverted: 'approximated',
   codeBehindSkipped: 'ignored', designEventProcedure: 'approximated', noQueries: 'ignored', noDesigns: 'ignored', noQueriesDesigns: 'ignored',
 };

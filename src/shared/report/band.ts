@@ -7,7 +7,7 @@ import { ExprRuntimeError, ExprSyntaxError, type Value } from '../expr/ast';
 import { evaluate } from '../expr/evaluate';
 import { formatValue } from '../expr/format';
 import { maskedDisplay } from '../expr/input-mask';
-import { fail, infoOf, num, truthy } from '../expr/library';
+import { bool, fail, infoOf, num, str, truthy } from '../expr/library';
 import { memberRoot } from '../expr/members';
 import { resolveColor } from '../design/colors';
 import { barFraction, firstMatch } from '../design/format-conditions';
@@ -78,6 +78,7 @@ export async function valueOf(src: Exclude<ControlSource, { kind: 'none' }>, dat
         if (sameName(path[0]!, 'Parent') && env.parent) return env.parent(path[1]!);
         if (ctx.subValue) return ctx.subValue(path[0]!, path[1]!, ctx.row).then((v) => v === undefined ? fail('unknownField') : v);
       }
+      if (path[0] === 'Report' && path.length === 2) return sameName(path[1]!, 'Filter') ? str(env.filter ?? '') : sameName(path[1]!, 'FilterOn') ? bool(!!env.filter) : fail('unknownField');
       const own = ctx.refs && path[0] === 'Reports' && path.length === 3 && env.subPath && sameName(path[1]!, env.subPath.at(-1)!) ? ctx.refs(path[2]!, ctx) : undefined;
       return own ? read(own) : env.member ? env.member(path) : fail('unknownField');
     };

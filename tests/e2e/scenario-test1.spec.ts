@@ -96,7 +96,7 @@ test('scenario 1: online retail base, 1,000 order lines, entry form, sales repor
   const { app, page } = await launchApp({ env: { ...EN, BASECRAFT_E2E_SAVE_PATH: base, BASECRAFT_E2E_PDF_PATH: PDF_PATH }, userDataDir });
   try {
     // 1. the base and its tables
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     await expect(page.getByTestId('nav-pane')).toBeVisible();
     for (const [name, fields] of TABLES) await newTable(page, name, fields);
     lap('tables');

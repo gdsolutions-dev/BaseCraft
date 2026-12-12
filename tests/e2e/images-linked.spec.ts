@@ -71,6 +71,7 @@ test('the property sheet shows the linked path; Choose… keeps a file of the ba
 });
 
 test('a linked picture on another computer is content: the security bar shows and nothing is asked of that computer until it is enabled', async () => {
+  test.skip(process.platform !== 'win32', 'a UNC path names another computer on Windows only (network.ts serverOf); active-content.test.ts covers the rule for the win32 platform');
   const { app, page } = await launchApp({ args: [await base('images-linked-network')], untrusted: true });
   try {
     await expect(page.getByTestId('banner-content')).toBeVisible({ timeout: 60_000 });

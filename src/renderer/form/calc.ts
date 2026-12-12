@@ -5,11 +5,12 @@ import { compileConditions, firstMatch } from '../../shared/design/format-condit
 import { flattenControls, type ControlDef } from '../../shared/design/model';
 import { ExprRuntimeError, ExprSyntaxError, type Expr, type Value } from '../../shared/expr/ast';
 import { sameName } from '../../shared/field-types';
+import { extractAggregates, type AggSpec } from '../../shared/report/totals';
 import { defaultInput, evaluate, fromStored, toStored, truthy } from '../../shared/expr/evaluate';
 import { formatValue } from '../../shared/expr/format';
 import { fail, infoOf, num, str, toText } from '../../shared/expr/library';
 import { parseNumber } from '../../shared/locale-format';
-import { fieldRefs, parseCanonical } from '../../shared/expr/parser';
+import { hasAggregate, fieldRefs, parseCanonical } from '../../shared/expr/parser';
 import { userFunctionsVersion, withUserFunctions } from '../../shared/expr/user-functions';
 import { i18n } from '../i18n';
 import type { SourceInfo } from '../../shared/record-source';
@@ -24,7 +25,10 @@ export interface CalcEnv { fields: Record<string, CalcValue>; controls: Record<s
   /** [Forms]! / [TempVars]! (B2 R11; absent: unknownField). */
   member?(path: string[]): Value | Promise<Value>;
   /** D3: Python functions (absent: badArgument). */
-  callUser?(name: string, args: Value[]): Promise<Value> }
+  callUser?(name: string, args: Value[]): Promise<Value>;
+  /** The aggregates over the form's current recordset (filter and sort applied), for its header and footer controls named in `aggControls`; absent or null: #Erreur. A failing one comes back as its error. */
+  aggregate?(specs: AggSpec[]): Promise<(Value | Error)[] | null>;
+  aggControls?: ReadonlySet<string> }
 type BaseEnv = Omit<CalcEnv, 'fields' | 'controls'>;
 
 // ponytail: unbounded, one entry per distinct expression text of the open forms; an LRU if definitions ever churn.
@@ -34,7 +38,7 @@ export function parseExpr(text: string, criteria: boolean): Expr {
   const key = `${criteria ? 'c' : 'e'}${userFunctionsVersion()}:${text}`;
   let r = parsed.get(key);
   if (!r) {
-    try { r = parseCanonical(text, { criteria, functions: withUserFunctions() }); } catch (e) { r = { failed: e }; }
+    try { r = parseCanonical(text, { criteria, functions: withUserFunctions(), controlRefs: true }); } catch (e) { r = { failed: e }; }   // controlRefs: `[Sub]![Ctl]` / `[Sub].[Form]![Ctl]`, a subform's control
     parsed.set(key, r);
   }
   if ('failed' in r) throw r.failed;
@@ -43,6 +47,25 @@ export function parseExpr(text: string, criteria: boolean): Expr {
 
 const noField = (): Value => fail('unknownField');
 const prop = (c: ControlDef, name: string): string => (typeof c.props[name] === 'string' ? c.props[name] as string : '');
+/** What identifies an aggregate (function and argument) from one expression to another. */
+export const aggKey = (a: AggSpec): string => `${a.fn}(${JSON.stringify(a.arg)})`;
+/** The header and footer controls of a form whose expression holds aggregates, and those aggregates (each once). */
+export function formAggregates(sections: readonly { kind: string; controls: ControlDef[] }[]): { names: Set<string>; specs: AggSpec[] } {
+  const names = new Set<string>(), seen = new Map<string, AggSpec>();
+  for (const x of sections) {
+    if (x.kind !== 'formHeader' && x.kind !== 'formFooter') continue;
+    for (const c of flattenControls(x.controls)) {
+      if (!prop(c, 'ControlSource').startsWith('=')) continue;
+      try {
+        const e = calcExpr(c);
+        if (!hasAggregate(e)) continue;
+        names.add(c.name);
+        for (const a of extractAggregates(e).aggs) if (!seen.has(aggKey(a))) seen.set(aggKey(a), a);
+      } catch { /* unreadable: #Nom? */ }
+    }
+  }
+  return { names, specs: [...seen.values()] };
+}
 const calcExpr = (c: ControlDef): Expr => parseExpr(prop(c, 'ControlSource').replace(/^=/, ''), false);
 /** Failures shown as #Nom?: an unknown field or function, or Python called while content is disabled (D3 R3). */
 const NAME_CODES = new Set<string>(['unknownField', 'unknownFunction', 'contentDisabled']);
@@ -68,7 +91,15 @@ export async function evalControlSource(c: ControlDef, env: CalcEnv): Promise<Ca
   try {
     const e = calcExpr(c);
     if (fieldRefs(e).some((n) => sameName(n, c.name))) return CIRCULAR; // a control is never in its own environment
-    value = await evaluate(e, { field, now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser });
+    const at = { now: env.now, locale: env.locale, lang: env.lang, member: env.member, callUser: env.callUser };
+    if (env.aggregate && env.aggControls?.has(c.name) && hasAggregate(e)) {   // a form header or footer: aggregates run over the form's records (never in the Detail section: #Erreur)
+      const { expr, aggs } = extractAggregates(e);
+      const got = await env.aggregate(aggs);
+      if (!got) throw new ExprRuntimeError('badArgument');
+      const ids: Record<string, Value> = {};
+      aggs.forEach((a, i) => { const g = got[i]!; if (g instanceof Error) throw g; ids[a.id] = g; });
+      value = await evaluate(expr, { ...at, field: (n) => (n in ids ? ids[n]! : field(n)) });
+    } else value = await evaluate(e, { field, ...at });
   } catch (e) {
     return { ok: false, code: e instanceof ExprSyntaxError || (e instanceof ExprRuntimeError && NAME_CODES.has(e.code)) ? 'name' : 'error' };
   }

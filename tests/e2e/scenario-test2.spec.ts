@@ -74,7 +74,7 @@ test('scenario 2: large CSV import, analytical queries, export to Excel', async 
 
   const { app, page } = await launchApp({ env: { BASECRAFT_REGION: 'en-US', BASECRAFT_E2E_SAVE_PATH: base, BASECRAFT_E2E_IMPORT_PATH: CSV }, userDataDir });
   try {
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     await expect(page.getByTestId('nav-pane')).toBeVisible();
 
     // 1. Import Text wizard, defaults (comma, headers, inferred types, AutoNumber key), table Sales

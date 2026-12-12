@@ -40,6 +40,7 @@ async function drag(page: Page, dx: number) {
   await page.mouse.down();
   await page.mouse.move(b.x + MARKER + w + dx, b.y + HEADER / 2, { steps: 5 });
   await page.mouse.up();
+  await expect.poll(() => width(page, 0)).toBeGreaterThan(w + dx / 2);   // the grid repaints after the release: a slow machine is read too early
 }
 const close = (page: Page) => page.getByTestId('doc-tab-close-form-Fiche').click();
 async function open(page: Page) {

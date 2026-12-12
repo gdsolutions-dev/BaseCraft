@@ -146,6 +146,27 @@ test('Design view: Format Painter copies the format of the selected control to t
   }
 });
 
+test('Form view: a click on the subform datasheet while it reads the rows of the next master record (slow source) shows none of the old rows and is kept once they are read', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    const s = sub(page);
+    await page.getByTestId('nav-item-form-Fiche client').dblclick();
+    await expect(s.cell(1, 0)).toHaveText('10');
+    await app.evaluate(({ ipcMain }) => {   // the subform's rows answer 1.5 s late
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
+      const real = handlers.get('bc:sources:page')!;
+      handlers.set('bc:sources:page', async (...a: unknown[]) => { await new Promise((r) => setTimeout(r, 1500)); return real(...a); });
+    });
+    await master(page).button('next').click();
+    await expect(s.count).toHaveText('0');   // the master has moved: no row of the old record may show, whenever the new ones are read
+    await expect(s.cell(1, 0)).toHaveText('', { timeout: 800 });   // (Glide's accessible cells follow the next frame; the rows come 1.5 s late)
+    await s.click(1, 0);   // clicked while the rows are read: the cell is selected once they are
+    await expect(s.cell(1, 0)).toHaveAttribute('aria-selected', 'true');
+  } finally {
+    await app.close();
+  }
+});
+
 test('Form view: the subform follows the master record, adds linked rows, keeps a refused row, saves a new master on entry, cascade delete', async () => {
   const { app, page } = await launchApp({ args: [base()], env: FR });
   try {

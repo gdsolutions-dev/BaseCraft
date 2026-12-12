@@ -106,7 +106,7 @@ test('recette A: from a new base to a compacted, reopened one, through the inter
   let { app, page } = await launchApp({ enterMovesDown: true, env, userDataDir });
   try {
     // 1. a new base; Clients, Produits and Commandes in Design view
-    await page.getByTestId('bs-new').click();
+    await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
     await expect(page.getByTestId('nav-pane')).toBeVisible();
     const newTable = async (name: string, fields: [string, string][]) => {
       await page.getByTestId('ribbon-tab-create').click();

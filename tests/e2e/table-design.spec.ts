@@ -10,7 +10,7 @@ const fr = JSON.parse(readFileSync(join(__dirname, '../../src/shared/i18n/fr.jso
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 
 async function newBase(page: Page) {
-  await page.getByTestId('bs-new').click();
+  await page.getByTestId('bs-new').click(); await page.getByTestId('bs-new-blank').click();
   await expect(page.getByTestId('nav-pane')).toBeVisible();
   await page.getByTestId('ribbon-tab-create').click();
   await page.getByTestId('cmd-createTableDesign').click();

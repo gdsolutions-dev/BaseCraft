@@ -87,7 +87,7 @@ test('File > Open on a file whose first page is gone offers the repair; the sche
   const before = statSync(copy).size;
   const { app, page } = await launchApp({ waitOpen: false, env: { ...FR, BASECRAFT_E2E_OPEN_PATH: copy } });
   try {
-    await page.getByTestId('bs-open').click();
+    await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
     await expect(page.getByTestId('modal')).toContainText(fr.repair.offer.split('{{name}}')[1]!.slice(0, 40));
     await page.getByTestId('modal-btn-yes').click();
     await expect(page.getByTestId('repair-report')).toBeVisible({ timeout: 60_000 });

@@ -66,7 +66,12 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   // Format
   p('Caption', 'format', 'text', ['form', 'report', 'label', 'commandButton', 'toggleButton', 'optionGroup', 'tabControl', 'page'], ''),
   p('PageIndex', 'format', 'number', ['page'], 0, { min: 0, integer: true }),   // a page's place among the pages of its tab control (0 = the first); moving it carries its controls
-  p('DefaultView', 'format', 'enum', ['form'], 'single', { options: ['single', 'continuous', 'datasheet'] }),
+  p('DefaultView', 'format', 'enum', ['form'], 'single', { options: ['single', 'continuous', 'datasheet', 'split'] }),
+  // Split Form (DefaultView = split): the form and a datasheet of the same records, side by side
+  p('SplitFormOrientation', 'format', 'enum', ['form'], 'datasheetTop', { options: ['datasheetTop', 'datasheetBottom', 'datasheetLeft', 'datasheetRight'] }),
+  p('SplitFormSize', 'format', 'twips', ['form'], 0, { min: 0 }), // the form part's height or width; 0: half
+  p('SplitFormSplitterBar', 'format', 'bool', ['form'], true),
+  p('SplitFormDatasheet', 'format', 'enum', ['form'], 'allowEdits', { options: ['allowEdits', 'readOnly'] }),
   p('AllowFormView', 'format', 'bool', ['form'], true), // Form view can be entered (Access refuses both this and Allow Datasheet View off: Form view then stays)
   p('AllowDatasheetView', 'format', 'bool', ['form'], true), // Datasheet view can be entered
   p('AllowLayoutView', 'format', 'bool', ['form', 'report'], true), // Layout view (Mode Page) can be entered

@@ -9,6 +9,7 @@ import { saveStartupOptions } from '../../src/main/db/startup';
 import { insertRow } from '../../src/main/db/write-layer';
 import { SHIFT_GRACE_MS } from '../../src/renderer/shell/shift-key';
 import type { ControlDef, DesignDoc } from '../../src/shared/design/model';
+import type { BasecraftApi } from '../../src/shared/api';
 import { localeInfo } from '../../src/shared/locale-format';
 import { DEFAULT_STARTUP } from '../../src/shared/startup';
 import { f, t } from '../../src/shared/test-fixtures';
@@ -51,7 +52,18 @@ const at = async (page: Page, col: number, row: number, widths: number[] = []) =
   const b = (await page.getByTestId('data-grid-canvas').filter({ visible: true }).first().boundingBox())!;
   return { x: b.x + colLeft(col, widths) + 30, y: b.y + HEADER + row * ROW + ROW / 2 };
 };
-const rightClick = async (page: Page, col: number, row: number, widths: number[] = []) => { const p = await at(page, col, row, widths); await page.mouse.click(p.x, p.y, { button: 'right' }); await expect(menu(page)).toBeVisible(); };
+/** A record still being read gives the menu no filter items (they need its values): the menu is closed and asked again, as a user would, until they are there. */
+const rightClick = async (page: Page, col: number, row: number, widths: number[] = []) => {
+  const p = await at(page, col, row, widths);
+  for (let i = 0; ; i++) {
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(menu(page)).toBeVisible();
+    if (i >= 20 || (await layout(page)).some((x) => x === 'equals' || x === 'isNull')) return;
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toHaveCount(0);
+    await page.waitForTimeout(150);
+  }
+};
 /** CELL_MENU_SHOTS: a folder, the menu's screenshots go there (not a test check). */
 const shot = async (page: Page, name: string) => { if (process.env.CELL_MENU_SHOTS) await page.screenshot({ path: join(process.env.CELL_MENU_SHOTS, `${name}.png`) }); };
 const TEXT = ['cut', 'copy', 'paste', '|', 'sortAsc', 'sortDesc', '|', 'clearField', 'typed', '|', 'equals', 'notEquals', 'contains', 'notContains'];
@@ -87,6 +99,7 @@ test('table datasheet: items per type, Equals filters, Clear filter, sorts, type
     await item(page, 'sortDesc').click();
     await expect(cell(page, 1, 0)).toHaveText('Martin');
     await page.getByTestId('cmd-sortClear').click();
+    await expect(cell(page, 1, 0)).toHaveText('Dupont');   // the natural order is back and its records read
 
     // a number cell, a null number cell, a date cell, a Yes/No cell
     await rightClick(page, 3, 0);
@@ -130,6 +143,8 @@ test('table datasheet: items per type, Equals filters, Clear filter, sorts, type
     // clipboard: Copy then Paste into another cell
     await rightClick(page, 1, 0);
     await item(page, 'copy').click();
+    // the copy lands on the clipboard a moment after the click (the cells are gathered, then written): the next menu reads it when it opens
+    await expect.poll(() => page.evaluate(() => (window as unknown as { basecraft: BasecraftApi }).basecraft.app.readClipboard())).toBe('Dupont');
     await rightClick(page, 1, 1);
     await expect(item(page, 'paste')).toBeEnabled();
     await item(page, 'paste').click();

@@ -49,9 +49,9 @@ const stored = (v: Record<string, SqlValue>) => FIELDS.map((f) => v[f.name] ?? n
 const row = (v: Record<string, SqlValue> = {}): ReportData => ({ fields: FIELDS, rows: [stored(v)] });
 const rows = (list: Record<string, SqlValue>[]): ReportData => ({ fields: FIELDS, rows: list.map(stored) });
 
-async function fmt(s: SectionDef, data: ReportData, o: { ctx?: Partial<BandContext>; hooks?: LayoutHooks; callUser?: LayoutEnv['callUser'] } = {}) {
+async function fmt(s: SectionDef, data: ReportData, o: { ctx?: Partial<BandContext>; hooks?: LayoutHooks; callUser?: LayoutEnv['callUser']; env?: Partial<LayoutEnv> } = {}) {
   const spec = readReport({ formatVersion: '1.0', recordSource: null, props: {}, sections: [s] }, FIELDS).detail!;
-  const env: LayoutEnv = { ...fr, now: () => new Date(0), errorText: { error: '#Erreur', name: '#Nom?' }, ...(o.hooks ? { hooks: o.hooks } : {}), ...(o.callUser ? { callUser: o.callUser } : {}) };
+  const env: LayoutEnv = { ...fr, now: () => new Date(0), errorText: { error: '#Erreur', name: '#Nom?' }, ...(o.hooks ? { hooks: o.hooks } : {}), ...(o.callUser ? { callUser: o.callUser } : {}), ...o.env };
   return formatBand(spec, data, { row: 0, scope: data.rows.map((_, i) => i), page: 1, pages: null, formatCount: 1, ...o.ctx }, env);
 }
 type Band = Awaited<ReturnType<typeof fmt>>;
@@ -292,6 +292,15 @@ describe('formatBand (Task 6 carry-overs)', () => {
   it('a page break inside a freed band moves up with the shrink', async () => {
     const b = await fmt(sec([tb('A', '[Note]', { top: 300, height: 300, CanShrink: true }), pb('P', { top: 450 }), tb('B', '[Client]', { top: 600 })], { CanShrink: true, height: 900 }), row());
     expect(item(b, 'B').top).toBe(300); expect(b!.breaks).toEqual([300]);
+  });
+});
+
+describe('[Report].[Filter] (Microsoft templates)', () => {
+  const caption = '=IIf([Report].[Filter]<>"" And [Report].[FilterOn],"Filtered: " & [Report].[Filter])';
+  const member = async (): Promise<Value> => { throw new ExprRuntimeError('unknownField'); };
+  it('shows the condition the report opened with, nothing when unfiltered', async () => {
+    expect(text(await fmt(sec([tb('F', caption, { width: 4000 })]), row(), { env: { member, filter: '[Client]="X"' } }), 'F')).toBe('Filtered: [Client]="X"');
+    expect(text(await fmt(sec([tb('F', caption, { width: 4000 })]), row(), { env: { member } }), 'F')).toBe('');
   });
 });
 

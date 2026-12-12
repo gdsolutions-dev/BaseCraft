@@ -119,8 +119,8 @@ describe('action catalogue', () => {
   it('arguments: required, order and defaults of the brief', () => {
     expect(actionDef('MessageBox')?.args.map((g) => g.name)).toEqual(['Message', 'Beep', 'Type', 'Title']);
     expect(actionDef('MessageBox')?.args[0]).toMatchObject({ type: 'text', required: true });
-    expect(actionDef('OpenForm')?.args.map((g) => `${g.name}:${g.type}`)).toEqual(['FormName:formName', 'View:enum', 'WhereCondition:where', 'DataMode:enum', 'WindowMode:enum']);
-    expect(actionDef('OpenForm')?.args.at(-1)).toMatchObject({ options: ['normal', 'dialog'], default: 'normal' });
+    expect(actionDef('OpenForm')?.args.map((g) => `${g.name}:${g.type}`)).toEqual(['FormName:formName', 'View:enum', 'WhereCondition:where', 'DataMode:enum', 'WindowMode:enum', 'OpenArgs:expression']);
+    expect(actionDef('OpenForm')?.args.at(-2)).toMatchObject({ options: ['normal', 'dialog'], default: 'normal' });
     expect(actionDef('CloseWindow')?.args.find((g) => g.name === 'ObjectType')?.options).toEqual(['', 'table', 'query', 'form', 'report', 'macro']);
     expect(actionDef('SetWarnings')?.args[0]).toMatchObject({ options: ['yes', 'no'], default: 'no' });
     expect(actionDef('OnError')?.args.map((g) => g.name)).toEqual(['GoTo', 'MacroName']);

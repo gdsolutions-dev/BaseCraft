@@ -134,7 +134,7 @@ test('C6 acceptance: a pass-through with server-only functions feeds a report; t
         await l.page.getByTestId('status-view-sql').click();
         await doc(l.page).getByTestId('query-sql').fill('SELECT string_agg(Nom, ", ") FROM Clients');
         await l.page.keyboard.press('Control+s'); // the error is raised on save
-        await expect(doc(l.page).getByTestId('query-sql-error')).toHaveText(fr.expr.error.unknownFunction); // « Fonction inconnue. »: the text cannot be saved as a select query
+        await expect(doc(l.page).getByTestId('query-sql-error')).toHaveText(fr.expr.error.unknownFunctionNamed.replace('{{name}}', 'string_agg')); // « Fonction inconnue : string_agg. » (the function is named, R6): the text cannot be saved as a select query
       } finally {
         await l.app.close();
       }

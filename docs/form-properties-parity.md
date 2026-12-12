@@ -42,10 +42,10 @@ The defaults are those the measured form reported. Events are the properties who
 | MaxButton | True | as MinMaxButtons |  |
 | MinMaxButtons | 3 | had |  |
 | Moveable | False | catalogue only | read and carried by the import; BaseCraft forms are tabs, no run-time effect |
-| SplitFormSize | 0 | left out | no split form view |
-| SplitFormOrientation | 0 | left out | no split form view |
-| SplitFormSplitterBar | True | left out | no split form view |
-| SplitFormDatasheet | 0 | left out | no split form view |
+| SplitFormSize | 0 | carried | Split Form view: the form and a datasheet of the same records |
+| SplitFormOrientation | 0 | carried | Split Form view: the form and a datasheet of the same records |
+| SplitFormSplitterBar | True | carried | Split Form view: the form and a datasheet of the same records |
+| SplitFormDatasheet | 0 | carried | Split Form view: the form and a datasheet of the same records |
 | SplitFormPrinting | 0 | left out | no split form view |
 | SaveSplitterBarPosition | True | left out | no split form view |
 | SubdatasheetExpanded | False | left out | datasheet look of a form: kept per user in the datasheet options, not per form |

@@ -165,13 +165,23 @@ function cellOf(v: Value, type?: string | null): CellInput {
   return v.t === 'date' ? fromSerial(v.v) : v.v;
 }
 
+/** `Form.ID`, `Form![ID]`, `[Form].[ID]` (the parameter name a row source's own-form reference makes): the control or field name, else null. */
+export const ownFormRef = (name: string): string | null => /^\[?Form\]?\s*[.!]\s*\[?([^\]]+?)\]?$/i.exec(name.trim())?.[1] ?? null;
+
 /**
  * The value of a query parameter that is a member reference (its name the canonical text, `[Forms]![F]![C]`): a control
  * of an open form or report; a temporary variable (an absent one is Null, never asked, as Access). Not found (another
  * parameter, an object not open, an unknown control): the parameter is asked, as Access does. `type`: the parameter's
  * declared type (absent: Text).
  */
-export function memberParamValue(name: string, tempVars: ReadonlyMap<string, Value>, type?: string | null): { found: true; value: CellInput } | { found: false } {
+export function memberParamValue(name: string, tempVars: ReadonlyMap<string, Value>, type?: string | null, own?: { value(n: string): Value }): { found: true; value: CellInput } | { found: false } {
+  const mine = own && ownFormRef(name);   // `Form![ID]` / `Form.ID` in a control's row source: its own form's current record
+  if (mine) {
+    try { return { found: true, value: cellOf(own!.value(mine), type) }; } catch (err) {
+      if (err instanceof ExprRuntimeError) return { found: false };
+      throw err;
+    }
+  }
   let e;
   try { e = parseCanonical(name); } catch { return { found: false }; }
   if (e.k !== 'member') return { found: false };

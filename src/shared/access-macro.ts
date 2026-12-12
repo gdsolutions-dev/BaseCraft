@@ -81,7 +81,7 @@ export const MACRO_MAP = new Map<string, { to: string; cols: Col[] }>([
   ['OpenForm', { to: 'OpenForm', cols: [raw('FormName'), en('View', { 0: 'form', 1: 'design', 3: 'datasheet' }, '0'), drop(), wh('WhereCondition'),
     en('DataMode', { '-1': '', 0: 'add', 1: 'edit', 2: 'readOnly' }, '-1'), en('WindowMode', { 0: 'normal', 3: 'dialog' }, '0')] }],
   ['OpenQuery', { to: 'OpenQuery', cols: [raw('QueryName'), en('View', VIEW, '0'), dataMode('OpenQuery.DataMode')] }],
-  ['OpenReport', { to: 'OpenReport', cols: [raw('ReportName'), en('View', { 0: 'print', 1: 'design', 2: 'preview' }), drop(),   // View: no default (typelib 0 = print, designer: report view BaseCraft lacks), so an empty one is a comment
+  ['OpenReport', { to: 'OpenReport', cols: [raw('ReportName'), en('View', { 0: 'print', 1: 'design', 2: 'preview', 5: 'preview' }), drop(),   // View: no default (typelib 0 = print), so an empty one is a comment; 5 (Report view) opens the report on screen, as BaseCraft's only on-screen view
     wh('WhereCondition'), drop('0')] }],
   ['OpenTable', { to: 'OpenTable', cols: [raw('TableName'), en('View', VIEW, '0'), dataMode('OpenTable.DataMode')] }],
   ['Quit', { to: 'Quit', cols: [drop('1')] }],   // Options: acQuitSaveAll is the default
@@ -142,7 +142,7 @@ const COMMANDS = new Map<string, { action: string; args?: Record<string, string>
 
 // The canonical form of an Access expression, as E4 does for a control source; undefined when it does not read.
 // Access writes the members of MacroError / TempVars / LocalVars with a dot (or none: MacroError alone is its Number); BaseCraft's form is `[Root]![X]`.
-const ROOT_MEMBER = /"(?:[^"]|"")*"|(?<![\w\]!.])\[?(MacroError|TempVars|LocalVars|Form)\]?(?:\.(?:\[([^\]]+)\]|(\w+))|(?![\w.!(]))/gi;
+const ROOT_MEMBER = /"(?:[^"]|"")*"|(?<![\w\]!.])\[?(MacroError|TempVars|LocalVars|Form|CurrentProject)\]?(?:\.(?:\[([^\]]+)\]|(\w+))|(?![\w.!(]))/gi;
 const SCREEN = /"(?:[^"]|"")*"|(?<![\w\]!.])\[?Screen\]?\.\[?(PreviousControl|ActiveControl)\]?(?:\.\[?(Name)\]?)?(?![\w\]])/gi;   // [Screen]![PreviousControl]![Name], [Screen]![ActiveControl](![Name])
 const bang = (s: string): string => s.replace(SCREEN, (m, a?: string, nm?: string) => a ? `[Screen]![${a.toLowerCase() === 'activecontrol' ? 'ActiveControl' : 'PreviousControl'}]${nm ? '![Name]' : ''}` : m).replace(ROOT_MEMBER, (m, root?: string, br?: string, w?: string) => {
   if (!root) return m;
@@ -176,11 +176,12 @@ function convertArg(c: Col, v: string): string | null | undefined {
   if (c.map) { const m = Object.hasOwn(c.map, v) ? c.map[v] : undefined; return m === '' ? null : m; }
   switch (c.t) {
     case 'bool': return YES.includes(v.toLowerCase()) ? 'yes' : NO.includes(v.toLowerCase()) ? 'no' : undefined;
-    case 'text': case 'num': {
+    case 'raw': case 'text': case 'num': {
       if (v.startsWith('=')) { const e = canon(v.slice(1)); return e === undefined ? undefined : `=${e}`; }
       return c.t === 'num' && !/^-?\d+(\.\d+)?$/.test(v) ? undefined : v;
     }
     case 'expr': case 'ref': case 'where': {
+      if (c.t === 'ref' && canon(v) === '[Screen]![ActiveControl]') return '[Screen]![ActiveControl]';   // SetValue into the control the event is on
       return canon(c.t === 'where' ? v : v.replace(/^=/, ''), c.t === 'where' || c.t === 'ref');
     }
     case 'excel': return v.replace(/\s/g, '').toLowerCase() === 'excelworkbook(*.xlsx)' ? 'excel' : undefined;   // AcOutputFormat names the format by its filter text
@@ -218,7 +219,7 @@ function convertRows(rows: AccessMacroRow[], notes: MacroNote[]): MacroItem[] {
   const out: MacroItem[] = [];
   let branch: MacroItem[] | undefined, bad: string | undefined;   // the open `if` branch, or the condition that did not convert
   for (const row of rows) {
-    const c = row.condition?.trim();
+    const c = row.condition?.trim();   // [CurrentProject].[IsTrusted] stays: the macro engine answers it
     if (c && c !== '...') {
       const cond = canon(c);
       bad = cond === undefined ? c : undefined;

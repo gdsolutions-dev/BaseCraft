@@ -74,14 +74,14 @@ async function migrate(page: Page, kind: ServerKind, login: Login, schema: strin
   await page.getByTestId('migrate-start').click();
   const report = page.getByTestId('migrate-report');
   await expect(report).toBeVisible({ timeout: 60_000 });
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).map((x) => x.replace(/\s/g, ' ')); // French typography: a no-break space before « : »
   for (const t of ['Clients', 'Commandes', 'Factures']) expect(seen.some((x) => x.startsWith(`Copie de ${t} : `)), t).toBe(true); // Journal is empty
   const backups = readdirSync(dirname(base)).filter((x) => x.startsWith('recette-b.backup-'));
   expect(backups).toHaveLength(1);
   const backup = join(dirname(base), backups[0]!);
   await expect(report).toContainText(fr.migrate.done.replace('{{backup}}', backup));
-  for (const line of ['Clients : 4 enregistrement(s), prochain NuméroAuto : 5', 'Commandes : 5 enregistrement(s), prochain NuméroAuto : 6',
-    'Journal : 0 enregistrement(s), prochain NuméroAuto : 1', 'ClientsCommandes : clé étrangère créée',
+  for (const line of ['Clients : 4 enregistrements, prochain NuméroAuto : 5', 'Commandes : 5 enregistrements, prochain NuméroAuto : 6',
+    'Journal : 0 enregistrement, prochain NuméroAuto : 1', 'ClientsCommandes : clé étrangère créée',
     `Commandes.Montant : ${fr.fieldProp.validationRule}`]) await expect(report).toContainText(line);
   await expect(report).not.toContainText(fr.migrate.report.queries); // every query, form and report runs on the server
   return backup;
@@ -259,7 +259,7 @@ test('stage C acceptance on SQL Server: the stage B application migrated by the 
     try {
       await migrate(a.page, 'sqlserver', { ...url, database, password: login.password }, 'dbo', base);
       for (const t of ['Clients', 'Commandes', 'Journal']) await expect(a.page.getByTestId('migrate-report')).toContainText(`${t} : `);
-      await expect(a.page.getByTestId('migrate-report')).toContainText('Commandes : 5 enregistrement(s), prochain NuméroAuto : 6, colonne de version : bc_rowversion');
+      await expect(a.page.getByTestId('migrate-report')).toContainText('Commandes : 5 enregistrements, prochain NuméroAuto : 6, colonne de version : bc_rowversion');
       await migrated(a.page);
       expect(await one(`SELECT COUNT(*) FROM Commandes`)).toBe(5);
       expect(await one(`SELECT name FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID('Commandes')`)).toBe('ClientsCommandes');

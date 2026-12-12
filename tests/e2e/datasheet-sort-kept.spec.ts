@@ -10,6 +10,7 @@ import { colLeft, launchApp, seedBase, seedForm } from './helpers';
 
 const en = localeInfo('en-US');
 const clients = t('Clients', [f('N', 'autoNumber'), f('Nom', 'shortText'), f('Ville', 'shortText'), f('Solde', 'currency')]);
+const FR = { BASECRAFT_REGION: 'fr-FR' };   // the names Access gives (ClientsFiltre1, Champ1) are the interface language's: not the CI machine's
 const HEADER = 34, ROW = 30;
 const sheet = (page: Page) => page.locator('[data-testid="datasheet"]:visible');
 const cell = (page: Page, col: number, row: number) => sheet(page).getByTestId(`glide-cell-${col + 1}-${row}`);
@@ -74,7 +75,7 @@ test('sort and filter are kept with the table; the filter waits behind Toggle Fi
 
 test('Filter By Form with an Or tab, Advanced Filter/Sort, Click to Add menu', async () => {
   test.setTimeout(90_000);
-  const { app, page } = await launchApp({ args: [await base('tri-conserve-2')] });
+  const { app, page } = await launchApp({ args: [await base('tri-conserve-2')], env: FR });
   try {
     await open(page);
     await fbfParisOrMarseille(page);
@@ -126,7 +127,7 @@ test('a page read for the old filter that arrives after the new filter shows not
 
 test('Click to Add: a value typed in the cell of a record, and in the new record, makes the field with the guessed type', async () => {
   test.setTimeout(90_000);
-  const { app, page } = await launchApp({ args: [await base('tri-conserve-4')] });
+  const { app, page } = await launchApp({ args: [await base('tri-conserve-4')], env: FR });
   try {
     await open(page);
     const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;

@@ -121,7 +121,7 @@ try {
     foreach ($f in @($t.fields)) {
       if ($f.type -eq 'attachment' -or $f.hyperlink -or $f.calculated) { if (-not $f.calculated) { $lf.Add($f) }; continue }
       $ty = switch ($f.type) {
-        'counter' { 'COUNTER' } 'text' { "TEXT($([int]$f.size))" } 'memo' { 'MEMO' } 'byte' { 'BYTE' } 'integer' { 'SHORT' } 'long' { 'LONG' }
+        'counter' { 'COUNTER' } 'text' { "TEXT($([int]$f.size)) WITH COMPRESSION" } 'memo' { 'MEMO WITH COMPRESSION' } 'byte' { 'BYTE' } 'integer' { 'SHORT' } 'long' { 'LONG' }
         'single' { 'SINGLE' } 'double' { 'DOUBLE' } 'decimal' { "DECIMAL($([int]$f.precision),$([int]$f.scale))" } 'currency' { 'CURRENCY' }
         'date' { 'DATETIME' } 'yesNo' { 'YESNO' } default { 'MEMO' }
       }

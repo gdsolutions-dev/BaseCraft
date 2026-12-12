@@ -285,7 +285,7 @@ describe('readRows: sorted-order snapshot (with a write sequence)', () => {
     readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [], 1);
     readRows(db, people, { offset: 5, limit: 5 }, 'fr-FR', [], 1);
     expect(orderByCalls(spy)).toBe(5); // two direct LIMIT/OFFSET reads
-    expect(spy.mock.calls.slice(-2).every(([sql]) => /ORDER BY .* LIMIT/.test(sql))).toBe(true);
+    expect(spy.mock.calls.filter(([sql]) => /ORDER BY/.test(String(sql))).slice(-2).every(([sql]) => /ORDER BY .* LIMIT/.test(sql))).toBe(true);
     spy.mockRestore();
   });
   it('keeps the last 4 keys (LRU)', () => {
@@ -345,5 +345,44 @@ describe('readRows: snapshot of a sort on a number, date, currency or Yes/No', (
     const f1 = pg(2, one('Px', 'asc'), [{ field: 'Ok', criteria: 'True' }]);
     expect(f1).toEqual(pg(undefined, one('Px', 'asc'), [{ field: 'Ok', criteria: 'True' }]));
     expect(f1).not.toEqual(after);
+  });
+});
+
+describe('readRows: unsorted deep page without an OFFSET walk', () => {
+  const sqls = () => vi.spyOn(db, 'prepare');
+  const fill = (n: number) => { db.exec('BEGIN'); const s = db.prepare('INSERT INTO "Notes" ("Txt") VALUES (?)'); for (let i = 1; i <= n; i++) s.run(`r${i}`); db.exec('COMMIT'); };
+  const at = (offset: number, seq: number | undefined) => readRows(db, notes, { offset, limit: 5 }, 'en-US', [], seq);
+
+  it('a table without gaps is read from the key, the same rows as the OFFSET read', () => {
+    fill(300);
+    const plain = [0, 1, 150, 295, 299].map((o) => at(o, undefined));
+    const spy = sqls();
+    const fast = [0, 1, 150, 295, 299].map((o) => at(o, 1));
+    expect(fast).toEqual(plain);
+    expect(spy.mock.calls.filter(([q]) => /OFFSET/.test(String(q))).length).toBe(3);   // offsets 0, 1, 150 walk (151 rows < 300 spanned: no count yet); 295 and 299 are keyed
+  });
+  it('a single deep page, or pages near the top, cost no count of the table', () => {
+    fill(300);
+    const spy = sqls();
+    at(250, 1); at(10, 1);   // 260 rows walked of 300 spanned
+    expect(spy.mock.calls.filter(([q]) => String(q).includes("count(*)")).length).toBe(0);
+  });
+  it('a table with gaps keeps the order and the rows of the OFFSET read, before and after a delete', () => {
+    fill(300);
+    db.exec('DELETE FROM "Notes" WHERE rowid % 7 = 0');
+    expect([0, 100, 200, 250].map((o) => at(o, 2))).toEqual([0, 100, 200, 250].map((o) => at(o, undefined)));
+    db.exec('DELETE FROM "Notes" WHERE rowid IN (1, 2, 3)');   // the first rows go, the sequence moves
+    expect([0, 100, 200].map((o) => at(o, 3))).toEqual([0, 100, 200].map((o) => at(o, undefined)));
+  });
+  it('rows deleted between two reads of one sequence value are never mixed up with a stale answer', () => {
+    fill(300);
+    at(150, 5); at(150, 5);   // walked 300 rows of 300 spanned: counted, gap-free, remembered for sequence 5
+    db.exec('DELETE FROM "Notes" WHERE rowid = 10');
+    expect(at(150, 6)).toEqual(at(150, undefined));   // the sequence moved: the answer is checked again
+  });
+  it('a rowid beyond 2^53 elsewhere in the table does not make a page that does not reach it fail', () => {
+    fill(20);
+    db.exec(`INSERT INTO "Notes" (rowid, "Txt") VALUES (9007199254740993, 'big')`);
+    expect(at(5, 7)).toEqual(at(5, undefined));
   });
 });

@@ -29,6 +29,7 @@ export const SETTING_CHECKS: { [K in keyof AppSettings]: (v: unknown) => v is Ap
   locale: (v): v is AppSettings['locale'] => v === 'system' || isLanguageCode(v),
   theme: (v): v is AppSettings['theme'] => v === 'system' || v === 'light' || v === 'dark',
   recentFiles: (v): v is string[] => Array.isArray(v) && v.every((p) => typeof p === 'string'),
+  pinnedFiles: (v): v is string[] => Array.isArray(v) && v.length <= MAX_RECENT && v.every((p) => typeof p === 'string'),
   defaultFolder: (v): v is string => typeof v === 'string' && (v === '' || (v.length <= 4096 && !v.includes('\0') && isAbsolute(v))),
   recentCount: (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_RECENT,
   openLast: bool, confirmRecordChanges: bool, confirmDocumentDeletions: bool, confirmActionQueries: bool,
@@ -71,7 +72,7 @@ export const SETTING_CHECKS: { [K in keyof AppSettings]: (v: unknown) => v is Ap
 /** Key by key, never throws: an absent, unknown or wrong value gives the key's default (the recent list drops its non-string entries). */
 export function readSettings(raw: unknown): AppSettings {
   const j = (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
-  const s: AppSettings = { ...DEFAULT_SETTINGS, recentFiles: [] };
+  const s: AppSettings = { ...DEFAULT_SETTINGS, recentFiles: [], pinnedFiles: [] };
   for (const k of Object.keys(SETTING_CHECKS) as (keyof AppSettings)[]) {
     const v = k === 'recentFiles' && Array.isArray(j[k]) ? (j[k] as unknown[]).filter((p) => typeof p === 'string').slice(0, MAX_RECENT) : j[k];
     if (SETTING_CHECKS[k](v)) Object.assign(s, { [k]: v });

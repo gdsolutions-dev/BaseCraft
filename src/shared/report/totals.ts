@@ -66,3 +66,18 @@ export async function computeAggregate(spec: AggSpec, { fields, rows, scope, env
   }
   return acc.result();
 }
+
+/** Several aggregates in one pass over rows read page by page (a form's records: never all in memory). A failing aggregate (unknown field…) stops alone and is returned as its error. */
+export async function computeAggregates(specs: AggSpec[], fields: SourceField[], pages: AsyncIterable<SqlValue[][]>, env: Omit<EvalEnv, 'field'>): Promise<(Value | Error)[]> {
+  const accs = specs.map((spec) => { const { type, props } = aggregateArgType(spec.arg, (name) => fields.find((f) => sameName(f.name, name))); return createAccumulator(spec.fn, type, props, infoOf(env.locale)); });
+  const failed: (Error | undefined)[] = specs.map(() => undefined);
+  for await (const rows of pages) {
+    for (const row of rows) {
+      for (let i = 0; i < specs.length; i++) {
+        if (failed[i]) continue;
+        try { accs[i]!.add(specs[i]!.arg.k === 'star' ? num(1) : await evaluate(specs[i]!.arg, { ...env, field: rowField(fields, row) })); } catch (e) { failed[i] = e instanceof Error ? e : new Error(String(e)); }
+      }
+    }
+  }
+  return accs.map((a, i) => failed[i] ?? a.result());
+}

@@ -171,6 +171,7 @@ export function readAccessExport(dir: string, source: string):
     s = readJson(dir, 'structure.json')
   } catch { return bad }
   if (!isRec(m) || !isRec(s) || m.format !== 1 || !str(m, 'accessVersion') || !str(m, 'source')) return bad
+  if (m.database !== undefined && !(isRec(m.database) && Object.values(m.database).every((v) => typeof v === 'string' || typeof v === 'boolean'))) return bad
   if (!list(m.objects, okObject) || !list(m.errors, (e) => str(e, 'type') && str(e, 'name') && str(e, 'message')) || !list(s.tables, okTable)) return bad
   const manifest = m as unknown as ExportManifest
   if (!manifest.objects.every((o: ExportObject) => safeFile(dir, o.file) !== undefined)) return bad

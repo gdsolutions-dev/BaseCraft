@@ -21,7 +21,7 @@ describe('evaluate (brief)', () => {
   it.each([
     ['1 + 2 * 3', 7], ['-2 ^ 2', 4 /* a minus against a number is part of it, as the engine reads it */], ['- 2 ^ 2', -4], ['-A ^ 2', null], ['7 \\ 2', 3], ['7.5 \\ 2', 4 /* 7.5 -> 8 bancaire */], ['8.5 Mod 3', 2 /* 8 Mod 3 */],
     ['"a" & Null & 1', 'a1'], ['Null + 1', null], ['"3" + 4', 7], ['"a" + "b"', 'ab'], ['Round(2.5)', 2], ['Round(3.5)', 4], ['Round(1.2345, 2)', 1.23],
-    ['IIf(Null, 1, 2)', 2], ['Nz(Null, "x")', 'x'], ['Len("Été")', 3], ['UCase("été")', 'ÉTÉ'], ['Mid("abcdef", 2, 3)', 'bcd'],
+    ['IIf(Null, 1, 2)', 2], ['IIf(False, 1)', null], ['IIf(True, 1)', 1], ['Nz(Null, "x")', 'x'], ['Len("Été")', 3], ['UCase("été")', 'ÉTÉ'], ['Mid("abcdef", 2, 3)', 'bcd'],
     ['InStr("Bonjour", "jour")', 4], ['"abc" = "ABC"', true], ['"é" = "e"', false], ['Null = Null', null],
     ['Null And False', false], ['Null Or True', true], ['True + 0', -1],
     ['"Dupont" Like "d*"', true], ['"A1" Like "[A-C]#"', true], ['"x" Like "[!a-z]"', false],

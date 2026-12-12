@@ -432,7 +432,7 @@ const ENUMS: Record<string, Row[]> = {
 type Param = [string, string | null | string[]]
 /** `must`: VBA parameters that Access asks the user for when omitted (the catalog has a default instead): omitted, they are a TODO. */
 const DOCMD: Record<string, { a: ActionName; p: Param[]; must?: string[] }> = {
-  openform: { a: 'OpenForm', p: [['FormName', 'FormName'], ['View', 'View'], ['FilterName', null], ['WhereCondition', 'WhereCondition'], ['DataMode', 'DataMode'], ['WindowMode', 'WindowMode'], ['OpenArgs', null]] },
+  openform: { a: 'OpenForm', p: [['FormName', 'FormName'], ['View', 'View'], ['FilterName', null], ['WhereCondition', 'WhereCondition'], ['DataMode', 'DataMode'], ['WindowMode', 'WindowMode'], ['OpenArgs', 'OpenArgs']] },
   openreport: { a: 'OpenReport', p: [['ReportName', 'ReportName'], ['View', 'View'], ['FilterName', null], ['WhereCondition', 'WhereCondition'], ['WindowMode', ['acWindowNormal']], ['OpenArgs', null]] },
   openquery: { a: 'OpenQuery', p: [['QueryName', 'QueryName'], ['View', 'View'], ['DataMode', 'DataMode']] },
   opentable: { a: 'OpenTable', p: [['TableName', 'TableName'], ['View', 'View'], ['DataMode', 'DataMode']] },

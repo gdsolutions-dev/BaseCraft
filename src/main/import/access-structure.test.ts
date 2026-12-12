@@ -45,6 +45,10 @@ describe('withStructure', () => {
     expect(lines).toEqual([{ code: 'propertyDropped', object: 'Clients', part: 'Nom', reason: 'calculated' }]);
   });
 
+  it('a default value Access writes as =Date() is kept as Date()', () => {
+    const { design, lines } = withStructure(base, table({ fields: [field({ name: 'Nom', defaultValue: '=Date()' })] }));
+    expect(design.fields[1].props.defaultValue).toBe('Date()'); expect(lines).toEqual([]);
+  });
   it('an expression BaseCraft refuses is dropped and reported, the rest is kept', () => {
     const { design, lines } = withStructure(base, table({ fields: [field({ name: 'Nom', defaultValue: 'PasUneFonction(', props: { Caption: 'C' } })] }));
     expect(design.fields[1].props.defaultValue).toBeUndefined(); expect(design.fields[1].props.caption).toBe('C');

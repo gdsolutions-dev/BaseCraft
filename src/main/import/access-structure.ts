@@ -62,7 +62,7 @@ export function withStructure(design: TableDesign, t: ExportTable): { design: Ta
     p.required = f.required;
     if (p.type === 'shortText' || p.type === 'longText') p.allowZeroLength = f.allowZeroLength;
     // A Yes/No default written as a word is the boolean literal the table designer stores (True / False).
-    const dv = text(f.defaultValue);
+    const dv = text(f.defaultValue)?.replace(/^\s*=\s*/, '');   // Access writes `=Date()` where the table designer keeps `Date()`
     const word = p.type === 'yesNo' ? /^(?:(yes|on)|(no|off))$/i.exec(dv?.trim() ?? '') : null;
     set('defaultValue', word ? (word[1] ? 'True' : 'False') : dv); set('validationRule', text(f.validationRule)); set('validationText', text(f.validationText));
     set('calculated', text(ex.Expression)); // refused below when BaseCraft cannot compute it: the values stay

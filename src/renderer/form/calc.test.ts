@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlDef } from '../../shared/design/model';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
-import { bool, num, str } from '../../shared/expr/library';
+import { bool, fail, num, str } from '../../shared/expr/library';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
 import type { Value } from '../../shared/expr/ast'
 import { ExprRuntimeError } from '../../shared/expr/ast'
 import { i18n } from '../i18n'
 import { setUserFunctions } from '../../shared/expr/user-functions';
-import { buildCalcEnv, checkControlRule, controlDefaults, controlValues, evalControlSource, FAILED, Latest, parseExpr, typedValue, unboundDefaults } from './calc';
+import { computeAggregates, type AggSpec } from '../../shared/report/totals';
+import { aggKey, formAggregates, buildCalcEnv, checkControlRule, controlDefaults, controlValues, evalControlSource, FAILED, Latest, parseExpr, typedValue, unboundDefaults } from './calc';
 
 const ctl = (props: Record<string, unknown>): ControlDef => ({ kind: 'textBox', name: 'T', left: 0, top: 0, width: 1000, height: 300, props });
 const calcCtl = (src: string, props: Record<string, unknown> = {}): ControlDef => ctl({ ControlSource: src, ...props });
@@ -35,6 +36,26 @@ describe('evalControlSource', () => {
   it('unreadable definition = #Name?', async () => {
     expect(await evalControlSource(calcCtl('=1 +'), env())).toEqual({ ok: false, code: 'name' });
     expect(await evalControlSource(calcCtl('='), env())).toEqual({ ok: false, code: 'name' });
+  });
+  it('aggregates over the form records in a header or footer, #Error in the Detail section', async () => {
+    const f = (name: string) => ({ name, type: 'integer', props: {} }) as never;
+    const aggregate = async (specs: AggSpec[]) => computeAggregates(specs, [f('Qté')], (async function* () { yield [[1], [2]] as never; yield [[null]] as never; })(), env());
+    const run = (expr: string, name = 'Total') => evalControlSource({ ...calcCtl(expr), name }, { ...env(), aggregate, aggControls: new Set(['Total']) });
+    expect(await run('=Sum([Qté])')).toMatchObject({ ok: true, text: '3' });
+    expect(await run('=Nz(Sum([Qté]),0) * 2 + Count(*)')).toMatchObject({ ok: true, text: '9' });
+    expect(await run('=Count([Qté])')).toMatchObject({ ok: true, text: '2' });
+    expect(await run('=Sum([Qté])', 'Detail')).toEqual({ ok: false, code: 'error' });
+  });
+  it('one pass for the aggregates of all the header and footer controls; none in a form without; a failing one alone', async () => {
+    const sec = (kind: string, ...cs: [string, string][]) => ({ kind, controls: cs.map(([name, src]) => ({ ...calcCtl(src), name })) });
+    const { names, specs } = formAggregates([sec('formHeader', ['A', '=Sum([Qté])'], ['B', '=Sum([Qté]) + Count(*)']), sec('detail', ['C', '=Sum([Qté])']), sec('formFooter', ['D', '=[Qté]'])]);
+    expect([...names]).toEqual(['A', 'B']);
+    expect(specs.map(aggKey)).toHaveLength(2);
+    expect(formAggregates([sec('formFooter', ['D', '=1+1'])]).specs).toEqual([]);
+    const f = { name: 'Qté', type: 'integer', props: {} } as never;
+    const got = await computeAggregates([...specs, { fn: 'Sum', arg: { k: 'id', name: 'Nope' }, id: 'x' } as AggSpec], [f], (async function* () { yield [[1], [2]] as never; })(), env());
+    expect(got.slice(0, 2)).toEqual([num(3), num(2)]);
+    expect(got[2]).toBeInstanceOf(Error);
   });
   it('aggregate outside a report = #Error', async () => expect(await evalControlSource(calcCtl('=Sum([Qté])'), env({ Qté: num(1) }))).toEqual({ ok: false, code: 'error' }));
   it('format applies', async () => expect(await evalControlSource(calcCtl('=[P]', { Format: 'fixed' }), env({ P: num(2) }))).toMatchObject({ text: '2,00' }));
@@ -229,6 +250,18 @@ describe('[Forms]! and [TempVars]! in a form (B2 R11)', () => {
     expect(await unboundDefaults([ctl({ DefaultValue: '[TempVars]![x] + 1' })], base)).toEqual({ T: num(8) });
     expect(await checkControlRule(ctl({ ValidationRule: '<[TempVars]![x]' }), num(9), infoWith(), base)).not.toBeNull();
     expect((await buildCalcEnv([calcCtl('=[TempVars]![x]')], infoWith(), {}, {}, env())).results.T).toEqual({ ok: false, code: 'name' });   // no member: #Nom?
+  });
+});
+
+describe('[SubformControl]![Control] (Microsoft templates)', () => {
+  const member = (p: string[]) => (p[0] === 'Tasks subform' && p[1] === 'SumOfCost' ? num(12.5) : fail('unknownField'));
+  it.each(['=[Tasks subform]![SumOfCost]', '=[Tasks subform].[Form]![SumOfCost]'])('%s reads a subform control, and a dependent control follows', async (src) => {
+    const r = await buildCalcEnv([{ ...calcCtl(src), name: 'Tot' }, { ...calcCtl('=[Tot] - 2.5'), name: 'Solde' }], infoWith(), {}, {}, { ...env(), member });
+    expect(r.results.Tot).toMatchObject({ ok: true, value: num(12.5) });
+    expect(r.results.Solde).toMatchObject({ ok: true, value: num(10) });
+  });
+  it('an unknown subform control is #Nom?', async () => {
+    expect((await buildCalcEnv([calcCtl('=[Nope]![SumOfCost]')], infoWith(), {}, {}, { ...env(), member })).results.T).toEqual({ ok: false, code: 'name' });
   });
 });
 

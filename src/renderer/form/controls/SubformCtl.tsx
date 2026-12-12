@@ -29,19 +29,22 @@ export function SubformCtl({ c, x, style }: CtlProps) {
   const hidden = useContext(HiddenPage);
   const ownCurrent = useRef(false);
   if (!x.snap.busy && !(hidden && !ownCurrent.current && shown.current !== undefined)) shown.current = masterF.length ? masterValues(masterF, x.snap, x.linkControl) : null;
-  const values = shown.current ?? null;
+  // measured in Access: every master name an unbound control left Null: no filter at all (all the child's rows), not an empty subform
+  const free = masterF.length > 0 && masterF.every((n) => x.linkControl(n) === null);
+  const values = free ? [] : shown.current ?? null;
   const key = JSON.stringify(values);
   const embed = useMemo<EmbedLink | null>(() => (sub ? {
-    master: sub.records, childFields: childF, values, masterNew: { isNew: x.snap.isNew, form: sub.ancestors.at(-1) ?? '' },
+    master: sub.records, childFields: free ? [] : childF, values, masterNew: { isNew: x.snap.isNew, form: sub.ancestors.at(-1) ?? '' },
     register: (a) => { api.current = a; sub.register(c.name, a); },
     exit: (dir) => sub.exit(c.name, dir),
     focusWanted: () => { const w = wanted.current; wanted.current = false; return w; },
     filter: (has) => sub.filterOf(c.name, has),
     dirty: (sources) => sub.dirtyOf(c.name, sources),
     current: () => (masterF.length ? masterValues(masterF, sub.records.snapshot, x.linkControl) : null),
+    changed: () => sub.changed(),
     loaded: settle,
     onCurrent: (has) => { ownCurrent.current = has; },
-  } : null), [sub?.records, masterF, childF, key, c.name, x.snap.isNew]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
+  } : null), [sub?.records, masterF, childF, free, key, c.name, x.snap.isNew]);   // eslint-disable-line react-hooks/exhaustive-deps -- the values by their text
 
   const info = x.info;
   let problem: 'missing' | 'recursive' | 'badLink' | null = null;

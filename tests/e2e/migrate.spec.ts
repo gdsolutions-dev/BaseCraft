@@ -69,7 +69,7 @@ test('the wizard moves the sales base: progress, report, links, front-end option
 
       const report = page.getByTestId('migrate-report');
       await expect(report).toBeVisible({ timeout: 60_000 });
-      const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+      const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).map((x) => x.replace(/\s/g, ' ')); // French typography: a no-break space before « : »
       expect(seen.some((x) => x.startsWith('Copie de Commandes : ') && x.endsWith('|on'))).toBe(true);
       expect(seen.filter((x) => x.startsWith(fr.migrate.finishing)).every((x) => x.endsWith('|off'))).toBe(true); // R9: no Stop once finishing
       const backups = readdirSync(dirname(front)).filter((x) => x.startsWith('Ventes.backup-'));
@@ -77,7 +77,7 @@ test('the wizard moves the sales base: progress, report, links, front-end option
       const backup = join(dirname(front), backups[0]!);
       await expect(report).toContainText(fr.migrate.done.replace('{{backup}}', backup));
       await expect(report).toContainText(`Serveur PostgreSQL : ${pgLabel(params)}, schéma ${schema}.`);
-      for (const line of ['Clients : 4 enregistrement(s), prochain NuméroAuto : 5', 'Commandes : 5 enregistrement(s), prochain NuméroAuto : 6',
+      for (const line of ['Clients : 4 enregistrements, prochain NuméroAuto : 5', 'Commandes : 5 enregistrements, prochain NuméroAuto : 6',
         'ClientsCommandes : clé étrangère créée', `Commandes.Montant : ${fr.fieldProp.validationRule}`,
         `QNoms : Format ne peut pas s’exécuter sur une source PostgreSQL`]) await expect(report).toContainText(line);
       await expect(report).not.toContainText('QVentes'); // the join runs on the server
@@ -85,9 +85,9 @@ test('the wizard moves the sales base: progress, report, links, front-end option
 
       // R16: the report as text, one line per entry; no credential
       await page.getByTestId('migrate-copy').click();
-      await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('  Clients : 4 enregistrement(s)');
-      const text = await app.evaluate(({ clipboard }) => clipboard.readText());
-      expect(text.split('\n')[0]).toBe(fr.migrate.done.replace('{{backup}}', backup));
+      await expect.poll(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\s/g, ' ')).toContain('  Clients : 4 enregistrements');
+      const text = (await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/[^\S\n]/g, ' '); // a no-break space before « : » (French typography)
+      expect(text.split('\n')[0]).toBe(fr.migrate.done.replace('{{backup}}', backup).replace(/[^\S\n]/g, ' '));
       expect(text).toContain(`\n${fr.migrate.report.relations}\n  ClientsCommandes : clé étrangère créée\n`);
       expect(text.replaceAll(backup, '').replaceAll(params.database, '')).not.toContain(login.password); // CI's password « basecraft » is also in the backup's path and the database's name
       await page.getByTestId('migrate-close').click();
@@ -170,7 +170,7 @@ test('C8: a front-end linked to two data files moves both to the server, each ba
       await runWizard(page, schema);
       const report = page.getByTestId('migrate-report');
       await expect(report).toBeVisible({ timeout: 60_000 });
-      for (const line of ['Clients : 4 enregistrement(s)', 'Produits : 2 enregistrement(s)', 'Lignes : 3 enregistrement(s)',
+      for (const line of ['Clients : 4 enregistrements', 'Produits : 2 enregistrements', 'Lignes : 3 enregistrements',
         'ClientsCommandes : clé étrangère créée', 'ProduitsLignes : clé étrangère créée']) await expect(report).toContainText(line);
       expect(readdirSync(dirname(sales)).filter((x) => x.startsWith('Ventes-donnees.backup-'))).toHaveLength(1);
       expect(readdirSync(dirname(stock)).filter((x) => x.startsWith('Stock-donnees.backup-'))).toHaveLength(1);

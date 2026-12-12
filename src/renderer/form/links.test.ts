@@ -27,6 +27,7 @@ describe('subform links', () => {
   it('split', () => {
     expect(splitFields(' N° ; Pays ')).toEqual(['N°', 'Pays']);
     expect(splitFields(undefined)).toEqual([]);
+    expect(splitFields('[ComboCategory];[Combo Rating]; Pays')).toEqual(['ComboCategory', 'Combo Rating', 'Pays']);   // a control in brackets, as Access writes it
     expect(splitFields(' ; ')).toEqual([]);
   });
 

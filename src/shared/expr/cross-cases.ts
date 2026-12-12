@@ -45,7 +45,7 @@ export const CROSS_CASES: CrossCase[] = [
   ...C('[n] Between 1 And 2.5', '[txt] Between "a" And "E"', '[n] Not Between 0 And 1', '[i] In (1, 2, 10)', '[txt] In ("DUPONT", "été")',
     '[d] Is Null', '[i] Is Not Null'),
   // IIf, Nz, IsNull
-  ...V('IIf([n] > 2, "a", "b")', 'IIf([n] = 0, 0, 1 / [n])', 'IIf([i] > 2, 1 / 0, 1)', 'IIf(Null, 1, 2)', 'Nz([n], -1)', 'Nz([txt], "?")',
+  ...V('IIf([n] > 2, "a", "b")', 'IIf([n] > 2, [n])', 'IIf([n] = 0, 0, 1 / [n])', 'IIf([i] > 2, 1 / 0, 1)', 'IIf(Null, 1, 2)', 'Nz([n], -1)', 'Nz([txt], "?")',
     'Nz([n])', 'Nz([txt])', 'IsNull([i])'),
   ...C('IsNull([d])', 'Nz([n]) = 0'),
   // text functions

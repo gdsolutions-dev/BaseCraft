@@ -23,7 +23,7 @@ for (const length of [257, 275]) {
     copyFileSync(seedSalesE2E('long-path'), EXTENDED + file);
     const { app, page } = await launchApp({ waitOpen: false, env: { BASECRAFT_E2E_OPEN_PATH: file, BASECRAFT_REGION: 'fr-FR' } });
     try {
-      await page.getByTestId('bs-open').click();
+      await page.getByTestId('bs-open').click(); await page.getByTestId('bs-open-browse').click();
       await expect(page.getByTestId('modal')).toContainText(fr.dialog.error.pathTooLong);
     } finally { await app.close(); rmSync(EXTENDED + root, { recursive: true, force: true }); }
   });

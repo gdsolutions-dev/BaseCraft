@@ -21,9 +21,10 @@ export interface SingleFormProps {
   onSelector?: () => void;   // a click on the record selector: saves the record and selects it
   printRows?: number[] | null;            // E6c: the records the print-only block renders while `print` runs
   rowCtx?(i: number): RunCtx;             // another record's context (the print-only block)
+  nobar?: boolean;                        // Split Form: the record bar is drawn once, under both parts
 }
 
-export function SingleFormView({ doc: design, x, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, printRows, rowCtx }: SingleFormProps) {
+export function SingleFormView({ doc: design, x, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, printRows, rowCtx, nobar }: SingleFormProps) {
   const { t } = useTranslation();
   const body = useRef<HTMLDivElement>(null);
   const bound = design.recordSource !== null;   // an unbound form has no records: no selector, no navigation bar
@@ -57,7 +58,7 @@ export function SingleFormView({ doc: design, x, root, messages, filter, onGo, o
           {messages.map((m, i) => <div key={i}>{m}</div>)}
         </div>
       )}
-      {nav && (
+      {nav && !nobar && (
         <NavigationBar current={snap.status === 'ready' ? snap.index : null} count={snap.total} canAdd={snap.canAdd}
           filter={filter} onGo={onGo} onNew={onNew} onToggleFilter={onToggleFilter} note={readOnlyNote(x)} busy={snap.busy} caption={String(effectiveProp(doc.props, 'NavigationCaption', 'form') ?? '')} />
       )}

@@ -140,6 +140,8 @@ export interface AppSettings {
   locale: string;
   theme: 'system' | 'light' | 'dark';
   recentFiles: string[];
+  /** Recent files pinned at the top of File › Open (a pin only names a file of the recent list). */
+  pinnedFiles: string[];
   defaultFolder: string; // '' : the Documents folder; else absolute
   /** Sort order of the bases this workstation creates (Options › General). */
   newSortOrder: SortOrderId;
@@ -217,7 +219,7 @@ export const SETTING_KEYS = ['defaultFolder', 'newSortOrder', 'recentCount', 'op
   'datasheetFontName', 'datasheetFontColor', 'datasheetBackColor', 'datasheetAltBackColor', 'datasheetGridColor',
   'propertySheetFontSize', 'defaultFieldType', 'defaultTextSize', 'defaultNumberSize', 'autoIndex', 'propertyUpdateOptions', 'showTableNames', 'outputAllFields', 'autoJoin', 'queryFontName', 'queryFontSize',
   'selectionBehavior', 'printMarginLeft', 'printMarginRight', 'printMarginTop', 'printMarginBottom', 'screenTips', 'screenTipShortcuts', 'quickAccess',
-  'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork', 'recentFiles'] as const;
+  'ribbonCustom', 'formTemplate', 'reportTemplate', 'errorChecking', 'errorUnassociated', 'errorNewLabels', 'errorProperties', 'errorReport', 'errorShortcut', 'errorColor', 'interfaceZoom', 'previewZoom', 'trustedLocations', 'trustNetwork', 'recentFiles', 'pinnedFiles'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 /** What getSettings returns and settingsChanged carries: the settings and the language and region they resolve to. */
 export type SettingsView = AppSettings & { uiLanguage: string; region: string };
@@ -382,6 +384,9 @@ export const CH = {
   scriptWaiting: 'bc:script:waiting', // main → renderer: a write waits for a script's transaction for over a second (true), or none waits any more (false)
   closeAck: 'bc:app:closeAck', // renderer → main: the close request arrived (the renderer is not hung)
   baseCreate: 'bc:base:create',
+  baseCreateFromTemplate: 'bc:base:createFromTemplate', // File › New › a sample base: a save dialog, a copy of one of app.templates() (main re-checks the path), opened
+  appTemplates: 'bc:app:templates', // the sample bases offered as templates
+  appFileTimes: 'bc:app:fileTimes', // modification times of files of the recent or pinned lists
   baseOpen: 'bc:base:open',
   baseClose: 'bc:base:close',
   baseState: 'bc:base:state',
@@ -624,6 +629,10 @@ export interface BasecraftApi {
     /** The third-party licence inventory shipped with the app (read by the main process, never a renderer path). */
     licenses(): Promise<LicenseEntry[]>;
     openExternal(url: string): Promise<void>;
+    /** The sample bases File › New offers as templates (read-only files shipped with the app). */
+    templates(): Promise<{ name: string; path: string }[]>;
+    /** Modification time (ms) of each path of the recent or pinned list, null for a file that is gone (or a path not in those lists). */
+    fileTimes(paths: string[]): Promise<(number | null)[]>;
     /** The notice of a newer version. No request leaves the computer until updateAnswer('yes'); the web client has none (available false). */
     updateState(): Promise<UpdateState>;
     updateAnswer(a: 'shown' | 'yes' | 'no' | 'closed'): Promise<UpdateState>;
@@ -662,6 +671,8 @@ export interface BasecraftApi {
   serve: ServeApi;
   base: {
     create(): Promise<SessionState | null>;
+    /** A copy of a template (a path from app.templates()) saved where the user chooses, then opened; null when the dialog is cancelled. */
+    createFromTemplate(path: string): Promise<SessionState | null>;
     /** `importSource`: an Access, Excel, text or SQLite file was picked; a new base was made beside it and the window opens that import on it. */
     open(path?: string): Promise<(SessionState & { importSource?: { kind: 'access' | 'excel' | 'text' | 'sqlite'; path: string } }) | null>;
     close(): Promise<void>;

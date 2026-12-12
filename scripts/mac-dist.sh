@@ -8,6 +8,7 @@
 # Usage: mac-dist.sh <output folder> [electron-builder arguments]
 set -eo pipefail   # no -u: "$@" without arguments is an error under it in macOS's bash 3.2
 out=$1; shift
+npm run templates   # the Summit Cycles sample (gitignored) that File > New offers, shipped in resources/templates (about 4 s)
 build() { npx electron-builder "$@" --mac --arm64 --publish never; }
 
 # An empty CSC_LINK is not « none » for electron-builder, which would try to import it; and it signs nothing in a pull

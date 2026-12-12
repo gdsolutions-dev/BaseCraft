@@ -50,12 +50,14 @@ import { hasDocumentView } from './shell/document-views';
 import { clearRecordClipboard } from './form/record-clipboard';
 import { clearTempVars, macroNamesWithSubs, runMacroByName, setMacroShell } from './macro/macro-shell';
 import { closeEmbeddedOf } from './macro/embedded';
-import { formCancelled, whenFormOpened } from './form/form-instances';
+import { formCancelled, formOfTab, whenFormOpened } from './form/form-instances';
 import { base64ToBytes, bytesToBase64, storedIconPng } from './shell/app-icon';
 import { SHIFT_GRACE_MS, shiftHeld } from './shell/shift-key';
 import { applyBaseZoom, publishSettings, zoomBy, zoomLocked } from './settings-store';
 import { baseUi, currentBaseOptions, publishBaseOptions, isRuntimeNow, publishRuntime, publishUi, runStartup, type StartupUi } from './shell/startup';
 import { reportShown } from './report/report-events';
+import { outputSavedReport } from './report/ReportPreviewView';
+import type { PrintCommand } from './shell/BackstagePages';
 import { askMacroToRun } from './macro/RunMacroDialog';
 import { handleAutoKey, refreshAutoKeys } from './macro/autokeys';
 import { localeInfo } from '../shared/locale-format';
@@ -817,6 +819,17 @@ function Shell() {
     if (from.kind === 'excel' || from.kind === 'text') { setImporting({ source: from.kind, file: from.path }); return; }
     try { if (await (from.kind === 'sqlite' ? design?.importSqliteFrom(modal, from.path) : design?.importAccessFrom(modal, from.path))) dispatch({ type: 'listsChanged' }); } catch (e) { await showError(e); }
   };
+  /** File › Print (the Backstage's): the active report or form, once the Backstage is closed. Quick Print is Print: there is no silent print path. */
+  const printFromBackstage = async (c: PrintCommand) => {
+    const a = live.current.state.tabs.find((x) => x.id === live.current.state.activeId);
+    if (!a || (a.kind !== 'report' && a.kind !== 'form')) return;
+    setBackstage(null);
+    try {
+      if (a.kind === 'report') { if (c === 'preview') dispatch({ type: 'setMode', id: a.id, mode: 'run' }); else await outputSavedReport(modal, a.name, 'printer'); return; }
+      await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));   // the form is in front again (the print shows only it)
+      await formOfTab(a.id)?.printAll();
+    } catch (e) { await showError(e); }
+  };
   /** false: a document stayed open, or the close failed (a macro's CloseDatabase then fails). */
   const closeBase = async (): Promise<boolean> => {
     if (!(await leaveDocuments(live.current.state.tabs))) return false;
@@ -988,7 +1001,8 @@ function Shell() {
       {session !== undefined && showBackstage && (
         <Backstage view={backstage ?? 'home'} onView={setBackstage} onBack={session ? () => setBackstage(null) : null}
           hasBase={!!session} settings={settings} updateQuestionOk={!session || quietBase}
-          onNew={() => void switchBase(api.base.create)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
+          onNew={() => void switchBase(api.base.create)} onTemplate={(path) => void switchBase(() => api.base.createFromTemplate(path))}
+          printKind={active && !active.isNew && !active.embedded && (active.kind === 'report' || (active.kind === 'form' && active.mode === 'run')) ? active.kind : null} onPrint={(c) => void printFromBackstage(c)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
           onCloseBase={() => void closeBase()} readOnly={readOnly} needsRecovery={!!session?.needsRecovery} basePath={session?.path ?? null}
           forms={objects.filter((x) => x.kind === 'form').map((x) => x.name)} onStartupApplied={onStartupApplied} onNavigationOptions={design ? () => void openNavigationOptions() : undefined}
           onSaveDatabase={(c) => void saveDatabase(c)} onSaveObject={() => void saveObject()} saveObjectName={readOnly ? null : saveTarget()?.name ?? null} onCompact={() => void compact()} content={session?.content} onEnableContent={() => void enableContent()} {...(tables.some((x) => sameName(x.name, 'USysApplicationLog')) ? { onViewLog: () => { setBackstage(null); dispatch({ type: 'open', kind: 'table', name: tables.find((x) => sameName(x.name, 'USysApplicationLog'))!.name, mode: 'datasheet' }); } } : {})} {...(design ? { onServeChoose: serveChoose } : {})} />

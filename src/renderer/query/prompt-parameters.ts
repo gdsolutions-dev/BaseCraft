@@ -1,4 +1,5 @@
 // « Entrer une valeur de paramètre » (contrat 1.2, règle C3) : la boîte commune que A3, A4 et A5 appellent avant sources.page.
+import type { Value } from '../../shared/expr/ast';
 import { coerce, type CellInput } from '../../shared/coerce';
 import { defaultProps } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
@@ -15,10 +16,10 @@ import type { ModalApi } from '../shell/Modal';
  * A [Forms]! / [Reports]! / [TempVars]! parameter (B2 R11) is filled from the open object or the temporary variable,
  * asked only when its form or report is not open.
  */
-export async function promptParameters(modal: ModalApi, params: SourceInfo['parameters'], region: LocaleInfo): Promise<Record<string, CellInput> | null> {
+export async function promptParameters(modal: ModalApi, params: SourceInfo['parameters'], region: LocaleInfo, own?: { value(n: string): Value }): Promise<Record<string, CellInput> | null> {
   const out: Record<string, CellInput> = {};
   for (const p of params) {
-    const m = memberParamValue(p.name, tempVars, p.type);
+    const m = memberParamValue(p.name, tempVars, p.type, own);
     if (m.found) { out[p.name] = m.value; continue; }
     const field = { name: p.name, props: p.props ?? defaultProps(p.type ?? 'shortText') };
     const text = await modal.prompt({

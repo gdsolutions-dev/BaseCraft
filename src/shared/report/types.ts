@@ -38,7 +38,8 @@ export type LaidOutItem =
       format: ChartFormat; palette: ChartPalette; fontFamily: string; /** The other fonts of the chart (legend, axes), embedded too. */ fontFamilies?: string[]; /** La police embarquée du titre (TitleFontName), déclarée en normal et en gras. */ titleFamily: string; /** L'aide imprimée quand rien ne se trace (ex. nuage de points sur un X texte). */ hint?: string };
 export interface LaidOutBand { section: SectionKind; groupLevel?: number; top: number; left: number; width: number; height: number;
   back: string | null; repeated?: true; continued?: true; items: LaidOutItem[] }
-export interface LaidOutPage { number: number; bands: LaidOutBand[] }
+/** `strip`: 1.. for the extra parts of a report wider than the page (wide.ts); the page's own part has none. `number` is the logical page. */
+export interface LaidOutPage { number: number; strip?: number; bands: LaidOutBand[] }
 export interface LaidOutReport { /** The last value printed by each control (folded name): a subreport's controls read by [Sub]![x]. */ values?: Record<string, Value>; background?: PictureSpec; width: number; height: number; pages: LaidOutPage[]; issues: ReportIssue[] }
 /** `attachments`: the first file of each row's cell of an Attachment column, by field name, parallel to `rows` (what an Attachment control prints). */
 export interface ReportData { fields: SourceField[]; rows: SqlValue[][]; /** the rows the source holds, set only when the read stopped at its `max` before the end */ total?: number; attachments?: Record<string, (AttachmentFace | null)[]> }

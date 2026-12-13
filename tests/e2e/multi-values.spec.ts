@@ -235,6 +235,7 @@ const buildSheet = async (db: DatabaseSync, n = 3, dflt?: string, rule?: string)
 const seedSheet = (name: string, n = 3, dflt?: string, rule?: string) => seedBase(name, (db: DatabaseSync) => buildSheet(db, n, dflt, rule));
 const sheetCell = (page: Page, col: number, row: number) => page.getByTestId(`glide-cell-${col + 1}-${row}`);
 async function clickSheet(page: Page, col: number, row: number) {
+  await expect(sheetCell(page, col, row)).toBeAttached();   // a query's rows come with its first page: a row not read yet is not drawn, a click there takes nothing
   const b = (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;
   await page.mouse.click(b.x + colLeft(col) + 30, b.y + 34 + row * 30 + 15);
   await expect(sheetCell(page, col, row)).toBeFocused();

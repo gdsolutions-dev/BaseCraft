@@ -29,7 +29,9 @@ export function differences(got: ExportTable[], want: ExportTable[]): string[] {
       // Known: the committed oracles were recorded before ShowDatePicker was read: the file gives it, Access's older output has none (a re-run on a PC with Access adds it).
       // Known: DAO makes up the properties of an attachment or multi-value field (type 101-109) from a hidden table; BaseCraft skips such fields.
       // Known: DAO reports AppendOnly (False) on every field; the file keeps it, and BaseCraft reads it, on a Long Text (type 12) only.
-      if (wf.type < 101) for (const p of new Set([...Object.keys(gf.props), ...Object.keys(wf.props)])) if (!(p === 'AppendOnly' && wf.type !== 12) && gf.props[p] !== wf.props[p] && !(p === 'ShowDatePicker' && wf.props[p] === undefined)) out.push(`${w.name}.${wf.name}.props.${p}: ${rec(gf.props[p])} != ${rec(wf.props[p])}`);
+      if (wf.type < 101) for (const p of new Set([...Object.keys(gf.props), ...Object.keys(wf.props)])) if (!(p === 'AppendOnly' && wf.type !== 12) && gf.props[p] !== wf.props[p] && !(p === 'ShowDatePicker' && wf.props[p] === undefined)
+        // an export made before AppendOnly was exported (the fixtures' .export folders) does not carry it: the file's « off » matches it
+        && !(p === 'AppendOnly' && wf.props[p] === undefined && gf.props[p] === false)) out.push(`${w.name}.${wf.name}.props.${p}: ${rec(gf.props[p])} != ${rec(wf.props[p])}`);
     }
     // Known: the hidden VersionHistory_* column of an append-only memo is not in DAO's list.
     for (const gf of g.fields) if (!find(w.fields, gf.name) && !/^VersionHistory_/.test(gf.name)) out.push(`${w.name}.${gf.name}: field not in Access`);

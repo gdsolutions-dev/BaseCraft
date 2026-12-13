@@ -95,6 +95,8 @@ export async function launchApp(
     // The window stays hidden (main/index.ts): the page must still behave as focused for the grid's editors.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    // BC_E2E_CPU_THROTTLE=4: the page runs 4 times slower (a slow CI runner), to reproduce the flakes that only show there.
+    if (Number(process.env.BC_E2E_CPU_THROTTLE) > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.BC_E2E_CPU_THROTTLE) });
     await page.waitForSelector('[data-testid="app-root"]', { state: 'attached' });
   } catch (e) {
     if (opts.waitOpen !== false) throw e;

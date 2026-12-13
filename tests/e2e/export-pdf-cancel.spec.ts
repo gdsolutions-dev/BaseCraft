@@ -37,7 +37,9 @@ test('PDF export of 45,000 records: Cancel at 0, 2, 6 s and just before the end 
     const whole = Date.now() - t0;
     await page.getByTestId('modal-btn-ok').click();
     expect(readFileSync(pdf).subarray(0, 4).toString('latin1')).toBe('%PDF');
-    for (const delay of [0, 2000, 6000, Math.max(0, whole - 1500)]) {
+    const delays = [0, 2000, 6000, Math.max(0, whole - 1500)];
+    for (const [i, delay] of delays.entries()) {
+      const last = i === delays.length - 1;
       writeFileSync(pdf, 'ancien');
       await startPdf(page);
       await expect(page.getByTestId('export-job-cancel')).toBeVisible({ timeout: 30_000 });
@@ -49,7 +51,15 @@ test('PDF export of 45,000 records: Cancel at 0, 2, 6 s and just before the end 
       }
       const c0 = Date.now();
       await page.getByTestId('export-job-cancel').click();
-      await expect(page.getByTestId('modal')).toContainText(fr.exchange.stopped, { timeout: 30_000 });
+      await expect(page.getByTestId('modal-btn-ok')).toBeVisible({ timeout: 30_000 });
+      // The one cancel aimed at the end of the run can land after the last point where it is honoured (the file replaced): the export then ends whole, not stopped.
+      if (last && !((await page.getByTestId('modal').textContent()) ?? '').includes(fr.exchange.stopped)) {
+        await page.getByTestId('modal-btn-ok').click();
+        await expect(page.getByTestId('job-veil')).toHaveCount(0);
+        expect(readFileSync(pdf).subarray(0, 4).toString('latin1')).toBe('%PDF');
+        continue;
+      }
+      await expect(page.getByTestId('modal')).toContainText(fr.exchange.stopped);
       expect(Date.now() - c0).toBeLessThan(5000);
       await page.getByTestId('modal-btn-ok').click();
       await expect(page.getByTestId('job-veil')).toHaveCount(0);

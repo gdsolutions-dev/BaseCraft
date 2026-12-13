@@ -31,7 +31,7 @@ test('recette E4: the form and the report of Ventes-complet are imported, open a
     await expect(page.getByTestId('nav-item-form-FClients')).toBeVisible();
     await expect(page.getByTestId('nav-item-report-ECommandes')).toBeVisible();
     await checkFormClients(page);
-    await checkReportCommandes(page);
+    await checkReportCommandes(page, 3); // no Prt block in the export: BaseCraft's default page setup (A4, 1 cm margins, 10,772 printable) gives three sheets
 
     // a second import without the box: no new form or report, the report ends as E3's
     await importTables(page, ['Clients1', 'Commandes1', 'Divers1'], 'folder', { designs: false });

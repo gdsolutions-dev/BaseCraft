@@ -1919,14 +1919,11 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     newlineAt: ([c]) => { const s = live.current.shape, f = s?.design.fields[fieldOf(c)]; return !!s && !!f && (f.props.type === 'shortText' || f.props.type === 'longText') && !s.multi?.some((m) => m.col === fieldOf(c)) && !live.current.lookups?.has(f.name); },
     listAt: ([c]) => { const s = live.current.shape, f = s?.design.fields[fieldOf(c)]; return !!s && !!f && (!!s.multi?.some((m) => m.col === fieldOf(c)) || !!live.current.lookups?.has(f.name)); },
   };
-  // With no current cell Glide selects the first one when its canvas gets the focus (from its own, possibly stale, view of the selection): that comes after a click made at
-  // once and replaced it. A selection the user has made is never replaced by one that Glide makes inside a focus event.
+  // With no current cell in its own, possibly stale, view of the selection, Glide selects the first cell inside its canvas's focus event: that comes after a click made at
+  // once and replaced it. A selection the user has made is never replaced by that one. Only while the focus event itself is being handled (from its capture here to its
+  // bubbling back here, a microtask at the latest): a move that merely follows a focus in the same task (Tab out of an editor, a click) is the user's.
   const focusing = useRef(false);
-  useEffect(() => {
-    const on = () => { focusing.current = true; setTimeout(() => { focusing.current = false; }, 0); };
-    const w = wrap.current; w?.addEventListener('focusin', on, true);
-    return () => w?.removeEventListener('focusin', on, true);
-  }, []);
+  const onFocusing = () => { focusing.current = true; queueMicrotask(() => { focusing.current = false; }); };
   useEditKeys(wrap, keysEnv);
   useRecordKeys(wrap, recordKeyAct);   // after useEditKeys: a key typed meanwhile (held there, then replayed in order) reaches it in its turn
 
@@ -1997,7 +1994,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const newHint = [t('datasheet.nav.new'), t('datasheet.nav.newHint')].find((h) => measure(h) + 44 <= ((gridColumns[0] as { width?: number } | undefined)?.width ?? 0)) ?? t('datasheet.nav.newHint');
   return (
     <div className="datasheet">
-      <div className="ds-grid" ref={wrap} role="region" aria-label={t('datasheet.grid', { name: tab.name })} aria-busy={busy} data-testid="datasheet" data-record-keys
+      <div className="ds-grid" ref={wrap} onFocusCapture={onFocusing} onFocus={() => { focusing.current = false; }} role="region" aria-label={t('datasheet.grid', { name: tab.name })} aria-busy={busy} data-testid="datasheet" data-record-keys
         onPointerDownCapture={() => { appendClick.current = false; resizing.current = false; }}>
         <DataEditor ref={editor} theme={theme} verticalBorder={gridlines.vertical} drawCell={look.underline || edge || shape?.design.fields.some((f) => f.props.type === 'hyperlink') ? drawUnderline : undefined} minColumnWidth={20} maxColumnWidth={2112} columns={gridColumns} freezeColumns={view.frozen} rows={count + (more || adding ? 1 : 0)} headerIcons={HEADER_ICONS}
           getCellContent={gridCell} provideEditor={provideEditor} getRowThemeOverride={getRowThemeOverride} getCellsForSelection={cellsFor}

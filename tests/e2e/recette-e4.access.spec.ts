@@ -30,7 +30,7 @@ test('recette E4 + Access: the form and the report read by Access are imported, 
     await expect(page.getByTestId('report-ignored').locator('li').last()).toHaveAttribute('data-testid', 'report-line-macrosOnly');
     await page.getByTestId('import-close').click();
     await checkFormClients(page, [1620, 345, 10157, 330]); // N° as Access lays it out at 100 % (see checkFormClients)
-    await checkReportCommandes(page);
+    await checkReportCommandes(page, 2); // Access's page setup (A4 portrait, 360-twip margins): 22,372 = 2 x 11,186, two sheets as in Access
 
     const truth = JSON.parse(readFileSync(join(FIXTURES, 'Ventes-complet.props.json'), 'utf8').replace(/^﻿/, ''));
     const want = truth.objects.find((o: { kind: string; name: string }) => o.kind === 'report' && o.name === 'ECommandes').page;

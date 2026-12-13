@@ -534,7 +534,7 @@ export function ReportPreviewView({ tab, active, dispatch }: DocViewProps) {
           <div className="rp-spread" style={{ visibility: fontsReady ? 'visible' : 'hidden', gridTemplateColumns: `repeat(${across}, auto)` }}
             data-testid="report-pages" aria-busy={!fontsReady}>
             {shown.map((p) => (
-              <div key={p.number} className="rp-sheet" style={{ width: pw * z, height: ph * z }}>
+              <div key={`${p.number}.${p.strip ?? 0}`} className="rp-sheet" style={{ width: pw * z, height: ph * z }}>
                 {/* renderPageHtml escapes every text and attribute (Task 7); the UI's CSP forbids scripts */}
                 <div style={{ transform: `scale(${z})`, transformOrigin: '0 0' }} dangerouslySetInnerHTML={{ __html: renderPageHtml(p, view!) }} />
               </div>

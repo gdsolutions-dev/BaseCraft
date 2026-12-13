@@ -18,21 +18,21 @@ async function newBase(page: Page) {
 }
 
 /** Spies on a main-process IPC handler (the bridge object is frozen, so the renderer side cannot be spied on): records
- *  the arguments of each call; the next `fail` calls get a missing table name instead, so they reject. Returns a reader. */
-async function spyIpc(app: ElectronApplication, channel: string, fail = 0): Promise<() => Promise<unknown[][]>> {
-  expect(await app.evaluate(({ ipcMain }, [ch, f]) => {
+ *  the arguments of each call; after the first `skip` calls, the next `fail` calls get a missing table name instead, so they reject. Returns a reader. */
+async function spyIpc(app: ElectronApplication, channel: string, fail = 0, skip = 0): Promise<() => Promise<unknown[][]>> {
+  expect(await app.evaluate(({ ipcMain }, [ch, f, s]) => {
     const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...a: unknown[]) => unknown> | undefined;
     const orig = handlers?.get(ch);
     if (!handlers || !orig) return false;
     const g = globalThis as any;
     g.spied = { ...g.spied, [ch]: [] };
-    let left = f;
+    let left = f, pass = s;
     handlers.set(ch, (e: unknown, ...args: unknown[]) => {
       g.spied[ch].push(args);
-      return left-- > 0 ? orig(e, 'bc_absente') : orig(e, ...args);
+      return pass-- > 0 ? orig(e, ...args) : left-- > 0 ? orig(e, 'bc_absente') : orig(e, ...args);
     });
     return true;
-  }, [channel, fail] as const)).toBe(true);
+  }, [channel, fail, skip] as const)).toBe(true);
   return () => app.evaluate((_e, ch) => (globalThis as any).spied[ch] as unknown[][], channel);
 }
 
@@ -194,14 +194,14 @@ for (const rename of [true, false]) {
       await page.getByTestId('design-row-5-name').fill('Nom');
       if (rename) await page.getByTestId('design-row-3-name').fill('Active');
       const saves = await spyIpc(app, 'bc:tables:save');
-      const designs = await spyIpc(app, 'bc:tables:design', 1); // the reload after the first save fails
+      const designs = await spyIpc(app, 'bc:tables:design', 1, 1); // the reload after the first save fails (the save's own history check read the design first)
       await page.keyboard.press('Control+s');
       await expect(page.getByTestId('modal')).toContainText('bc_absente');
       await page.getByTestId('modal-btn-ok').click();
       await expect(page.getByTestId('doc-tab-Clients')).not.toContainText('•');
       await page.keyboard.press('Control+s'); // each field now maps to itself
       await expect.poll(async () => (await saves()).length).toBe(2);
-      await expect.poll(async () => (await designs()).length).toBe(2); // reloaded: the second save succeeded
+      await expect.poll(async () => (await designs()).length).toBe(4); // 2 saves x (history check + reload): the second save succeeded
       await expect(page.getByTestId('modal')).toHaveCount(0);
       const d = await page.evaluate(() => (window as any).basecraft.tables.design('Clients'));
       expect(d.fields.map((x: { name: string }) => x.name)).toEqual(['N°', 'Email', 'Âge', rename ? 'Active' : 'Actif', 'Solde', 'Nom']);

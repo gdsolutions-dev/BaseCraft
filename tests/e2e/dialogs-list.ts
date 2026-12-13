@@ -171,7 +171,7 @@ export const GROUPS: Group[] = [
       { id: 'relation-add-tables', files: ['relations/RelationDialog.tsx'], run: async ({ page }) => { await closeDesign(page); await ribbon(page, 'databaseTools', 'relationships'); await cmd(page, 'addTables'); } },
       { id: 'export-excel', files: [], run: async (c) => {
         await tid(c.page, 'nav-item-Commandes').click(); await ribbon(c.page, 'externalData', 'exportExcel'); await c.look('done'); } },
-      { id: 'export-xml', files: [], run: async (c) => { await ribbon(c.page, 'externalData', 'exportXml'); await c.look('done'); } },
+      { id: 'export-xml', files: [], run: async (c) => { await ribbon(c.page, 'externalData', 'exportMore'); await tid(c.page, 'export-more-xml').click(); await c.look('done'); } },
       { id: 'export-pdf', files: [], run: async (c) => { await ribbon(c.page, 'externalData', 'exportPdf'); await c.look('done'); } },
       { id: 'import-excel', files: [], run: async (c) => {
         await source(c.page, 'file', 'importExcel'); await tid(c.page, 'import-browse').click(); await walk(c, 'import-btn-next'); } },

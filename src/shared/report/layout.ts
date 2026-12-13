@@ -14,6 +14,7 @@ import { formatBand, readNamed, valueOf, type BandContext, type FormattedBand } 
 import { columnWidth, pageGeometry, VALUE_KINDS, type ControlSpec, type ReportIssue, type ReportSpec, type SectionSpec } from './model';
 import { lineHeight } from './text';
 import { rowField } from './totals';
+import { stripsOf } from './wide';
 import { ReportLoadError, type LaidOutBand, type LaidOutItem, type LaidOutPage, type LaidOutReport, type LayoutEnv, type LayoutOpts, type ReportData,
   type SubLayout, type SubreportSource } from './types';
 
@@ -335,7 +336,9 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
   if (!flow && spec.columns.count > 1 && spec.columns.height && spec.detail) spec = { ...spec, detail: { ...spec.detail, height: spec.columns.height, canGrow: false, canShrink: false } };
   const { order, keys } = await sortAndGroup(spec, data, env);
   const { jobs, scopesAt } = bandSequence(spec, order, keys, infoOf(env.locale));
-  const g = pageGeometry(spec.page), width = Math.min(spec.width, g.printableWidth);
+  const g = pageGeometry(spec.page);
+  // wider than the page: the whole width is laid out, then output as strips (wide.ts); not in Layout view nor with Columns
+  const width = flow || spec.columns.count > 1 ? Math.min(spec.width, g.printableWidth) : spec.width;
   // the Page Header and Page Footer never grow: their design height is reserved on every page
   const reserved = (s?: SectionSpec) => (s?.visible ? s.height : 0);
   const phH = reserved(spec.pageHeader), pfH = reserved(spec.pageFooter);
@@ -357,7 +360,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
   parentOf = parent;
   await prepare();
   /** `shown`: a pass whose page count is known (the only one, or one after the count): its pages go to `env.onPage`. */
-  const pass = async (total: number | null, shown: boolean): Promise<{ pages: LaidOutPage[]; issues: Map<string, ReportIssue>; end: number /* the y under the last band */ }> => {
+  const pass = async (total: number | null, shown: boolean): Promise<{ pages: LaidOutPage[]; issues: Map<string, ReportIssue>; end: number /* the y under the last band */; count: number /* logical pages */ }> => {
     const beat = heartbeat(env), issues = new Map<string, ReportIssue>(), times = new Map<Job, number>();
     const pages: LaidOutPage[] = [], active: (Span | undefined)[] = [];   // per level: the group whose header is placed and footer not yet
     const fresh = (number: number): Page => ({ number, bands: [], y: g.bodyTop, phTop: null, body: false, first: null, last: null, col: 0, base: g.bodyTop, bottom: g.bodyTop });
@@ -424,7 +427,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
         if (f) pg.bands.push(await band(f, job, top, 0, h));
       }
       if (shown) await env.hooks?.onPage?.(pg.number);   // once per page: not in the pass that only counts them
-      pages.push({ number: pg.number, bands: pg.bands.sort((a, b) => a.top - b.top) });
+      pages.push(...stripsOf({ number: pg.number, bands: pg.bands.sort((a, b) => a.top - b.top) }, width, g.printableWidth, g.bodyLeft));
       if (shown) env.onPage?.(pages);
     };
     /** Closes the page and opens the next: Page Header, then the open groups' Repeat Section headers, outermost first. */
@@ -437,9 +440,10 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     };
     const newPage = async () => {
       await beat();
+      // the limit counts the sheets output (strips included), as the PDF cap does: a wide report reaches it sooner
       if (pages.length + 1 >= maxPages()) throw new ReportLoadError('tooManyPages');
       await close();
-      pg = fresh(pages.length + 1);
+      pg = fresh(pg.number + 1);
       reservePH();
       await repeatHeaders();
     };
@@ -527,14 +531,14 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
       for (const sp of job.closes ?? []) active[sp.level] = undefined;
     }
     await close();
-    return { pages, issues, end: pg.y + pfH };
+    return { pages, issues, end: pg.y + pfH, count: pg.number };
   };
 
   let r = await pass(flow ? 1 : null, flow || !readsPages || head);   // head: one pass, [Pages] reading « ? »
   if (readsPages && !flow && !head) {
-    const first = r.pages.length;
+    const first = r.count;
     r = await pass(first, true);
-    if (r.pages.length !== first) r = await pass(r.pages.length, true);   // only widening text changes the count: this pass is the last
+    if (r.count !== first) r = await pass(r.count, true);   // only widening text changes the count: this pass is the last
   }
   const issues = new Map(spec.issues.map((i) => [issueKey(i), i]));
   for (const [k, i] of r.issues) if (!issues.has(k)) issues.set(k, i);

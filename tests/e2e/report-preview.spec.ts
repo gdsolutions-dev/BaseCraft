@@ -34,6 +34,10 @@ const cur = (page: Page) => page.locator('.doc:not([hidden])');
 const pageOf = (page: Page) => cur(page).getByTestId('preview-page-of');
 const visiblePages = (page: Page) => cur(page).locator('.bc-page');
 
+// Each test starts one or two applications, opens a report (laid out in the page) and walks its dialogs: 3.3 s here, 22 s with the page 12 times slower (BC_E2E_CPU_THROTTLE=12),
+// a slow runner's case, over the 30 s of the default. No expectation fails at that speed, only the test's whole budget does: it is 90 s, like the other multi-step specs.
+test.beforeEach(() => { test.slow(); });
+
 test('print preview: pages, navigation, two pages, zoom, refresh, fonts, light paper in the dark theme', async () => {
   const { app, page } = await launchApp({ args: [seed()], env: { BASECRAFT_REGION: 'fr-FR' } });
   try {

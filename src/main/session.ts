@@ -38,7 +38,7 @@ import { acquireLock, peekLock, takeOverStaleLock, type HeldLock, type LockDeps,
 import { detectLocationRisk, type LocationRisk, type RiskProbe } from './db/location-risk';
 import { acquireExclusive, dataFileInUse, joinPresence, othersPresent, presenceEntry, sharedRefusal, type ExclusiveResult, type PresenceDeps } from './db/presence';
 import { capped } from './db/read-cap';
-import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByKey, readRowsAmong, readRowsByRowid, sourceListRows, type PageRequest, type RowPage } from './db/rows';
+import { aggregateRows, countRows, fieldListRows, LOOKUP_MAX, lookupRows, NO_LIST, readRowIds, readRows, readRowsByKey, readRowsAmong, readRowsByRowid, sortedRowIds, sourceListRows, type PageRequest, type RowPage } from './db/rows';
 import {
   cascadeChildren, createTable, DanglingKeyError, DesignValidationError, dataDesign, dropTable, hasRealRowid, isQueryName, isTableName, listTables, NameExistsError, reconcile, renameTable,
   getDataMacros, sanitizeStoredProps, setColumnWidths, setDataMacros, setSheetLayout, setTableDescription, systemTableDesign, tableDesign, tableNames, usableProps, ViewBrokenError, type TableSummary,
@@ -2246,19 +2246,32 @@ export class Session {
     let next = -1, last = NaN; // the offset that follows the page just read, and its last rowid: -1 when the next page cannot be read by key
     const hold: RowCursor = { close: () => {} };
     let held = -1; // the offset the open statement of a query gives next: -1 when it is not open
+    let ids: Float64Array | null | undefined; // a sorted table: its rowids in order, sorted once (rows.ts sortedRowIds: chunks, never one long read); null: not read that way
     own.closers.push(() => hold.close());
     return async (offset, limit) => {
       const keyed = ref.kind === 'table' && offset > 0 && offset === next;
       let p: SourcePage | undefined;
       if (hold.read && offset > 0 && offset === held) p = this.settled(() => hold.read!(limit));
       if (p === undefined) {
-        if (keyed) {
+        if (ids === undefined && ref.kind === 'table' && sort?.length && limit > 0 && !this.remoteOf(ref.name) && !this.noRowidLink(ref.name)) {
+          const { db, d } = this.sourceTable(ref.name);
+          ids = (sort.every((x) => d.fields.some((f) => sameName(f.name, x.field))) && (filter ?? []).every((x) => d.fields.some((f) => sameName(f.name, x.field)))
+            ? this.settled(() => sortedRowIds(db, d, { ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) }, this.info.locale, sort)) : undefined) ?? null;
+        }
+        if (ids && limit > 0) {   // the sorted ids are the order of every page; a record deleted meanwhile is skipped
+          const { db, d } = this.sourceTable((ref as { name: string }).name);
+          const want = Array.from(ids.subarray(offset, offset + limit));
+          const got = new Map(readRowsByRowid(db, d, want).rows.map((r) => [r.rowid, r.values] as const));
+          const rowids = want.filter((id) => got.has(id));
+          p = { rows: rowids.map((id) => got.get(id)!), rowids, total: ids.length };
+        } else if (keyed) {
           const { db, d } = this.sourceTable(ref.name);
           const { rows } = readRows(db, d, { offset: 0, limit, after: last, ...(filter ? { filter } : {}), ...(where !== undefined ? { where } : {}) }, this.info.locale, []);
           p = { rows: rows.map((r) => r.values), rowids: rows.map((r) => r.rowid as number), total: -1 };
         } else {
           hold.close();
-          const req = { offset, limit, ...(sort ? { sort } : {}), ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) };
+          const req = { offset, limit, ...(sort && !(limit === 0 && ref.kind === 'table') ? { sort } : {}),   // the count of a table does not depend on its order: no sort (it sorted the whole table to count it)
+            ...(filter ? { filter } : {}), ...(params ? { params } : {}), ...(where !== undefined ? { where } : {}) };
           p = (offset === 0 && limit > 0 && ref.kind !== 'table' && await this.streamQuery(ref, req, hold)) || await this.pageSource(ref, req);
         }
       }

@@ -17,7 +17,7 @@ import { ensureTextKeys } from '../query/text-keys';
 import { multiFilter } from './multi-columns';
 import { pickName, quoteIdent, tableDesign, tableNames } from './schema';
 import { readKeyPage } from './sort-keys';
-import { rowSourceRef, sourceLookupRows } from '../query/source';
+import { noteTempWrites, rowSourceRef, sourceLookupRows, totalChanges } from '../query/source';
 
 import type { FieldFilter, LookupRow, PageRequest, RowPage } from '../../shared/api';
 import type { SortSpec } from '../../shared/record-source';
@@ -127,6 +127,40 @@ function snapshotIds(db: DatabaseSync, design: TableDesign, req: { filter?: Page
   }
   cache.byKey.set(key, ids);
   return ids;
+}
+
+/** The rows of one chunk of a sorted export's key copy: short, so a colleague's save never waits for more than this (journal mode: a reader holds the file's shared lock until its statement ends). */
+const SORT_CHUNK = 20000;
+let sortedNo = 0;
+/** The rowids of the table in the order of `sorts` under `req`, for an export: the sort keys are copied into temporary storage a chunk of SORT_CHUNK records at a time (each chunk a
+ *  statement of its own, in rowid order), then sorted there, so no statement holds the base's lock for a whole pass (the same sort of the whole table in one statement, 1,000,000 records of
+ *  100 fields: 66 seconds, a colleague's save refused as busy after 5). The order is the datasheet's (orderBy). A criterion that reads the clock or draws a number: not for it (undefined).
+ *  ponytail: the keys of every record in memory-backed temp storage (one text of each sort field), as the sorter would hold them. */
+export function sortedRowIds(db: DatabaseSync, design: TableDesign, req: { filter?: PageRequest['filter']; where?: string }, locale: string, sorts: readonly SortSpec[]): Float64Array | undefined {
+  if (!sorts.length || VOLATILE.test(req.where ?? '') || (req.filter ?? []).some((x) => VOLATILE.test(x.criteria))) return undefined;
+  const w = where(db, design, req.filter, locale, req.where);
+  const order = orderBy(design, sorts);   // throws bc:invalidArgument for an unknown field
+  const cols = [...new Set(sorts.map((s) => quoteIdent(design.fields.find((x) => sameName(x.name, s.field))!.name)))];
+  const t = `bcx_sortids${++sortedNo}`;
+  const queryOnly = (db.prepare('PRAGMA query_only').get() as { query_only: number }).query_only === 1;
+  const lift = <T>(f: () => T): T => { if (queryOnly) db.exec('PRAGMA query_only=OFF'); try { return f(); } finally { if (queryOnly) db.exec('PRAGMA query_only=ON'); } };
+  const before = totalChanges(db);
+  try {
+    lift(() => db.exec(`CREATE TEMP TABLE "${t}" (${cols.join(', ')})`));
+    const cond = w.sql ? `${w.sql} AND rowid > ?` : ' WHERE rowid > ?';
+    const copy = db.prepare(`INSERT INTO temp."${t}" (rowid, ${cols.join(', ')}) SELECT rowid, ${cols.join(', ')} FROM ${quoteIdent(design.name)}${cond} ORDER BY rowid LIMIT ?`);
+    const last = db.prepare(`SELECT max(rowid) AS m FROM temp."${t}"`);
+    for (let after = -Infinity, n = SORT_CHUNK; n === SORT_CHUNK;) {
+      n = Number(lift(() => copy.run(...w.params, after === -Infinity ? -9007199254740991 : after, SORT_CHUNK)).changes);
+      if (n) after = Number((last.get() as { m: number | bigint }).m);
+    }
+    const stmt = db.prepare(`SELECT rowid FROM temp."${t}" ORDER BY ${order}`);
+    stmt.setReturnArrays(true);
+    return Float64Array.from(stmt.all() as unknown as [number | bigint][], ([id]) => Number(id));
+  } finally {
+    try { lift(() => db.exec(`DROP TABLE IF EXISTS temp."${t}"`)); } catch { /* the connection's close drops it */ }
+    noteTempWrites(db, before);
+  }
 }
 
 /** The rowids alone of a page, in the order and under the filter of `readRows`, with no value read (a recordset's list of records). */

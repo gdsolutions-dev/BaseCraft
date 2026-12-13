@@ -165,9 +165,9 @@ describe('layoutReport: bands and scopes', () => {
     expect(bands(await run(flat), 'detail').map((b) => b.back!.slice(-2))).toEqual(Array.from({ length: 75 }, (_, i) => (i % 2 ? '51' : '50')));
     expect(new Set(bands(await run(), 'detail').map((b) => b.back)).size).toBe(1);
   });
-  it('a band sits at the body left, as wide as the report but never wider than the page; bands go down each page', async () => {
+  it('a band sits at the body left, never wider than the printable page (a wider report is output in strips, wide.ts); bands go down each page', async () => {
     const r = await run(edit(FACTURES_REPORT, (c) => { c.props.Width = 20000; }));
-    expect(r).toMatchObject({ width: 11906, height: 16838 }); expect(r.pages.every((p) => p.bands.every((b) => b.left === 567 && b.width === 10772))).toBe(true);
+    expect(r).toMatchObject({ width: 11906, height: 16838 }); expect(r.pages.every((p) => p.bands.every((b) => b.left === 567 && (p.strip ? b.width <= 10772 : b.width === 10772)))).toBe(true);
     for (const p of r.pages) expect(p.bands.map((b) => b.top)).toEqual(p.bands.map((b) => b.top).sort((a, b) => a - b));
     expect(r.pages[0]!.bands.slice(0, 3).map((b) => [b.section, b.top])).toEqual([['reportHeader', 567], ['pageHeader', 1701], ['groupHeader', 2268]]);
     expect(r.pages[0]!.bands.at(-1)).toMatchObject({ section: 'pageFooter', top: 567 + 15704 - 567, height: 567 });

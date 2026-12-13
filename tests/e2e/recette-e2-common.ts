@@ -297,8 +297,10 @@ export async function checkFormClients(page: Page, geometry = [1620, 343, 10157,
   await page.getByTestId('doc-tab-close-form-FClients').click();
 }
 
-/** ECommandes in Print Preview: two group levels (customer, then lot), each with a header and a footer per group; the report footer's total is the sum of Montant (as the report formats it). */
-export async function checkReportCommandes(page: Page) {
+/** ECommandes in Print Preview: two group levels (customer, then lot), each with a header and a footer per group; the report footer's total is the sum of Montant (as the report formats it).
+ *  The report is 22,372 twips wide: wider than the printable width, so its one page is printed on `sheets` sheets, as Access does
+ *  (measured 2026-12-13: Access's PDF of it has 2 pages with its own 360-twip margins, 11,186 printable). */
+export async function checkReportCommandes(page: Page, sheets: number) {
   const orders = await tableRows(page, 'Commandes');
   const customers = new Set(orders.map((r) => Number(r[1])));
   const lots = new Set(orders.map((r) => `${r[1]}|${r[8]}`)); // Lot is the ninth column
@@ -306,7 +308,7 @@ export async function checkReportCommandes(page: Page) {
   await page.getByTestId('nav-item-report-ECommandes').dblclick();
   const view = doc(page);
   await expect(view.getByTestId('report-pages')).toBeVisible();
-  await expect(view.getByTestId('preview-page-of')).toHaveText('Page 1 sur 1');
+  await expect(view.getByTestId('preview-page-of')).toHaveText(`Page 1 sur ${sheets}`);
   await expect(view.locator('[data-section="groupHeader"]')).toHaveCount(customers.size + lots.size);
   await expect(view.locator('[data-section="groupFooter"]')).toHaveCount(customers.size + lots.size);
   await expect(view.locator('[data-section="reportFooter"]')).toContainText(new RegExp(`${sum.toFixed(2).replace('.', ',')}\\s€`));

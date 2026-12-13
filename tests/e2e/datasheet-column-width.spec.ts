@@ -31,8 +31,10 @@ async function widen(page: Page, from = 0) {
 async function firstColumnWider(page: Page, extra: number) {
   const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
   await page.mouse.click(b.x + colLeft(1) + extra - 10, b.y + HEADER + ROW / 2);
-  await page.waitForTimeout(300);   // the selection settles (aria-selected is read once)
-  return (await cell(page, 0, 0).getAttribute('aria-selected')) === 'true';
+  // the click lands on the first column (wider) or on the second (not): wait until one of the two shows the selection
+  const selected = async (col: number) => (await cell(page, col, 0).getAttribute('aria-selected')) === 'true';
+  await expect.poll(async () => (await selected(0)) || (await selected(1))).toBe(true);
+  return selected(0);
 }
 const close = (page: Page, id: string) => page.getByTestId(`doc-tab-close-${id}`).click();
 
@@ -362,21 +364,24 @@ test('More › Column Width › Best Fit: the column takes the width of its long
   try {
     await open(page, 'Villes');
     const b = (await sheet(page).getByTestId('data-grid-canvas').boundingBox())!;
-    const beyond = async () => {   // a click past the default width of the last column: on it only once it is wider
+    const beyond = async (wider: boolean) => {   // a click past the default width of the last column: on it only once it is wider
       await page.mouse.click(b.x + colLeft(2) + 200, b.y + HEADER + ROW / 2);   // past the Click to Add column (150 px)
-      await page.waitForTimeout(300);
+      if (wider) await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'true');   // the selection arrives when the grid has drawn the new width
+      else await page.waitForTimeout(300);   // nothing there: no selection to wait for
       return (await cell(page, 1, 0).getAttribute('aria-selected')) === 'true';
     };
     await page.mouse.click(b.x + colLeft(1) + 20, b.y + HEADER + ROW / 2);   // Nom
     await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'true');
     await page.mouse.click(b.x + colLeft(0) + 20, b.y + HEADER + ROW / 2);
-    expect(await beyond()).toBe(false);   // default width: nothing there
+    await expect(cell(page, 0, 0)).toHaveAttribute('aria-selected', 'true');
+    expect(await beyond(false)).toBe(false);   // default width: nothing there
     await page.mouse.click(b.x + colLeft(1) + 20, b.y + HEADER + ROW / 2);
     await page.getByTestId('cmd-moreRecords').click();
     await page.getByTestId('more-column-width').click();
     await page.getByTestId('size-box-fit').click();
     await page.mouse.click(b.x + colLeft(0) + 20, b.y + HEADER + ROW / 2);
-    expect(await beyond()).toBe(true);
+    await expect(cell(page, 0, 0)).toHaveAttribute('aria-selected', 'true');   // handled after the Best Fit: the new width is in
+    expect(await beyond(true)).toBe(true);
   } finally {
     await app.close();
   }

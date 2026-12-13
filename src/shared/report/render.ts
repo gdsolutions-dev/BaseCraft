@@ -63,7 +63,7 @@ function gridHtml(i: LaidOutItem, looks?: Looks): string {
 const uniqueIds = (svg: string, id: string): string => svg.replace(/(?<=["#.(])zr0(?!\d)/g, `zr${id}`);
 
 /** Le compteur de graphiques d'une page : `<page>_<rang>` (le mode Page des formulaires/états n'a qu'une page, numéro 0). */
-const chartIds = (page: number) => { let k = 0; return () => `${page}_${k++}`; };
+const chartIds = (page: number, strip?: number) => { let k = 0; return () => `${page}${strip ? `s${strip}` : ''}_${k++}`; };
 
 function item(i: LaidOutItem, looks?: Looks, nextId?: () => string): string {
   return itemHtml(i, looks, nextId) + gridHtml(i, looks);
@@ -123,8 +123,8 @@ const bg = (report: LaidOutReport): string => report.background ? '<div class="b
 
 /** One self-contained `.bc-page`; every page but the last breaks after itself. `looks`: the print document's classes. */
 export function renderPageHtml(page: LaidOutPage, report: LaidOutReport, looks?: Looks): string {
-  const nextId = chartIds(page.number);
-  const last = page.number === report.pages[report.pages.length - 1]?.number;
+  const nextId = chartIds(page.number, page.strip);
+  const end = report.pages[report.pages.length - 1], last = page.number === end?.number && (page.strip ?? 0) === (end.strip ?? 0);
   const bands = page.bands.map((b) => `<div class="bc-band"${data(looks, { section: esc(b.section), top: n(b.top), height: n(b.height) })} `
     + `style="${box(b.left, b.top, b.width, b.height)}${back(b.back)}">${b.items.map((i) => item(i, looks, nextId)).join('')}</div>`);
   return `<div class="bc-page"${data(looks, { page: n(page.number) })} style="width:${pt(report.width)};height:${pt(report.height)}${last ? '' : ';break-after:page'}">${bg(report)}${bands.join('')}</div>`;

@@ -1,5 +1,6 @@
 // Ruban › Format (formulaires A4, états A5) : chaque commande écrit des propriétés du catalogue sur les contrôles sélectionnés
 // auxquels elles s'appliquent (setProp ; plusieurs écritures = une seule annulation). Sans contrôle qui convienne : rien.
+import { isBoldWeight } from '../../shared/fonts';
 import type { ColorValue } from '../../shared/design/colors';
 import type { ControlDef, ControlKind, DesignDoc } from '../../shared/design/model';
 import { readLayouts } from '../../shared/design/layout';
@@ -93,7 +94,7 @@ export function formatAction(doc: DesignDoc, docKind: 'form' | 'report', sel: Se
   if (toggle) {
     const [name, on, offValue] = toggle;
     const ts = targetsFor(doc, sel, name);
-    return writes([{ targets: ts.map((x) => x.t), name, value: ts.every((x) => read(x, name, docKind) === on) ? offValue : on }], docKind);
+    return writes([{ targets: ts.map((x) => x.t), name, value: ts.every((x) => (name === 'FontWeight' ? isBoldWeight(read(x, name, docKind)) : read(x, name, docKind) === on)) ? offValue : on }], docKind);
   }
   // décimales : chaque contrôle depuis sa propre valeur, groupés par résultat
   const by = new Map<string, PropTarget[]>();

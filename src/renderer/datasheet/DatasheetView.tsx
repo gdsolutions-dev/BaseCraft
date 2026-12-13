@@ -33,7 +33,7 @@ import { currentUi } from '../shell/startup';
 import type { TableFieldsEnv, ValidationItem } from '../table-fields/table-fields-commands';
 import { AttachmentsDialog, type AttachmentTarget } from './AttachmentsDialog';
 import { isAppendOnly, noColumnHistory, showColumnHistory } from './ColumnHistoryModal';
-import { defaultValues, editText, fromEdit, inputCell, isLinkCell, lookupList, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
+import { defaultValues, editText, fromEdit, inputCell, isLinkCell, lookupList, measureIn, texts, toCell, truncateNumber, type LookupList } from './datasheet-cells';
 import { mayEditLink, openLinkValue } from '../form/open-link';
 import { editHyperlink } from '../shell/EditHyperlinkDialog';
 import { formatLink, linkText, parseLink } from '../../shared/hyperlink';
@@ -50,7 +50,7 @@ import { orderByOf, sortOfOrderBy } from '../../shared/order-by';
 import type { SortSpec } from '../../shared/record-source';
 import { keepKey, keyChars } from './add-mode';
 import { MAX_AMONG, WEB_AMONG } from '../../shared/record-source';
-import { columnWidthPx, layoutSavable, linkLook, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
+import { columnWidthPx, headingFitPx, layoutSavable, linkLook, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
 import { parseSheetLayout, type SheetLayout } from '../../shared/sheet-layout';
 import { leaveSheetLayout } from '../form/FormRunView';
 import { passThroughOf } from '../../shared/query/definition';
@@ -158,6 +158,9 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const palette = usePalette();
   const settings0 = useMemo(() => currentSettings(), []); // read when the view opens (O2 R1)
   const { alt, fontOver, setFontOver, skin, setSkin, effect, setEffect, shownEffect, edge, aligns, setAligns, look, gridlines, setGridlines, checkTruncated, fontFamily, measure, theme, drawUnderline } = useSheetLook(palette, settings0);
+  /** The width of a column with no stored or dragged width: the standard one, widened so that its heading is never cut. */
+  const headMeasure = useMemo(() => measureIn(`${palette.theme.headerFontStyle ?? '600 12px'} ${fontFamily}`), [palette, fontFamily]);   // headings are drawn in the header font
+  const defaultPx = useCallback((fd: { name: string; props: { caption?: string } }) => headingFitPx(look.columnPx, headMeasure(fd.props.caption || fd.name)), [look, headMeasure]);
   const editor = useRef<DataEditorRef>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [shape, setShape] = useState<Shape | null>(null);
@@ -1336,7 +1339,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const digit = measure('0') || 7;
     const chars = (px: number) => points(px / 0.75 / digit);
     const px = await modal.custom<number>((close) => <SizeBox label={t('datasheet.more.columnWidthLabel')} standardLabel={t('datasheet.more.standardWidth')}
-      text={chars(widths[at.field.name] ?? stored[at.field.name] ?? look.columnPx)} standard={chars(look.columnPx)}
+      text={chars(widths[at.field.name] ?? stored[at.field.name] ?? defaultPx(at.field))} standard={chars(look.columnPx)}
       parse={(s) => { const d = parseDecimal(s, info); return d === null ? null : columnWidthPx(Number(d) * digit * 15); }}
       fit={{ label: t('datasheet.more.bestFit'), px: () => bestFit(at.col) }} close={close} />, { titleKey: 'datasheet.more.columnWidth' });
     if (px !== null) for (const name of names) onColumnResize({ id: name } as GridColumn, px);
@@ -1367,7 +1370,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     if (!s || s.design.fields.every((f) => next.has(f.name))) return;
     flushCellEditor();
     for (const fd of s.design.fields) {
-      if (next.has(fd.name) !== hidden.has(fd.name)) dragged.current[fd.name] = next.has(fd.name) ? 0 : widths[fd.name] ?? stored[fd.name] ?? look.columnPx;
+      if (next.has(fd.name) !== hidden.has(fd.name)) dragged.current[fd.name] = next.has(fd.name) ? 0 : widths[fd.name] ?? stored[fd.name] ?? defaultPx(fd);
     }
     const sel = live.current.selection, cur = sel.current?.cell;
     const shown = s.design.fields.map((_, i) => i).filter((i) => !next.has(s.design.fields[i]!.name));
@@ -1882,13 +1885,13 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
       const value = isNew ? shape.defaults[col] ?? null : saved?.values[col] ?? null;
       cell = toCell(field, value, { locale: shape.locale, lang: i18n.language.startsWith('fr') ? 'fr' : 'en', ...(shape.year4 ? { fourDigitYear: true } : {}), readOnly: locked, lookup });
     }
-    if (checkTruncated && !(p?.rowIndex === row && Object.hasOwn(p.changes, field.name))) cell = truncateNumber(field, cell, widths[field.name] ?? look.columnPx, measure);
+    if (checkTruncated && !(p?.rowIndex === row && Object.hasOwn(p.changes, field.name))) cell = truncateNumber(field, cell, widths[field.name] ?? stored[field.name] ?? defaultPx(field), measure);
     if (error && p?.rowIndex === row && error.field === field.name) cell = { ...cell, themeOverride: { bgCell: palette.error } };
     if (isLinkCell(cell)) cell = { ...cell, themeOverride: { ...cell.themeOverride, textDark: palette.theme.linkColor } };
     const align = aligns[field.name];
     if (align && cell.kind === GridCellKind.Text) cell = { ...cell, contentAlign: align };
     return cell;
-  }, [aligns, shape, lookups, ro, busy, error, palette, version, t, i18n.language, checkTruncated, measure, widths, look]); // busy, version: Glide redraws when the function changes
+  }, [aligns, shape, lookups, ro, busy, error, palette, version, t, i18n.language, checkTruncated, measure, widths, stored, look, defaultPx]); // busy, version: Glide redraws when the function changes
 
   cellAt.current = getCellContent;
   // Copy reads the cells of rows never shown: their pages are loaded first (a few at a time), then the cells are read. Rows
@@ -1957,10 +1960,10 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const dir = sort?.field === fd.name ? sort.dir : null;
     const filtered = !!activeFilter(filter)?.some((x) => x.field === fd.name);
     return {
-      id: fd.name, title: fd.props.caption || fd.name, width: widths[fd.name] ?? stored[fd.name] ?? look.columnPx, hasMenu: true, // the column menu (R14)
+      id: fd.name, title: fd.props.caption || fd.name, width: widths[fd.name] ?? stored[fd.name] ?? defaultPx(fd), hasMenu: true, // the column menu (R14)
       ...headerDecor(fd.props.type, dir, filtered, palette.theme.accentColor!),
     };
-  }), [shape, sort, filter, widths, stored, palette]);
+  }), [shape, sort, filter, widths, stored, palette, defaultPx]);
   // What the grid gets: the shown fields' columns, cells and selection, in its own column indexes
   const gridColumns = useMemo(() => [...view.order.flatMap((i) => (columns[i] ? [columns[i]] : [])), ...(canAddField ? [{ id: ADD_ID, title: t('datasheet.clickToAdd'), width: 150, themeOverride: { textHeader: palette.theme.textLight, headerFontStyle: palette.theme.headerFontStyle ?? '600 12px' } } as GridColumn] : [])], [columns, view, canAddField, t, palette]);
   const gridCell = useCallback(([c, r]: Item): GridCell => { const col = view.order[c]; return col === undefined ? (canAddField && c === view.order.length ? ADD_CELL : LOADING) : getCellContent([col, r]); }, [getCellContent, view, canAddField]);

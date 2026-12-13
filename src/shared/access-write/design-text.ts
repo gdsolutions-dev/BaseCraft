@@ -7,7 +7,7 @@ import type { ControlDef, ControlKind, DesignDoc, SectionDef, SectionKind } from
 import { PROPERTY_CATALOG, defaultFor, descriptorFor, effectiveProp, type PropertyDescriptor, type PropertyTarget } from '../design/properties';
 import { quoteAccessText } from '../access-text';
 import { isMultiValues } from '../multi-values';
-import { FONT_ALIASES, resolveThemeFont } from '../fonts';
+import { FONT_ALIASES, fontWeightOf, resolveThemeFont } from '../fonts';
 import { DEFAULT_THEME, type Theme } from '../design/theme';
 import { EVENT_PROCEDURE, procedureName } from '../python/code-behind';
 import { accessFormat } from './format';
@@ -58,7 +58,7 @@ const bgr = (hex: string): number | undefined => {
 const indexOf = (table: readonly string[]) => (v: unknown): number | undefined => { const i = table.indexOf(String(v)); return i < 0 ? undefined : i; };
 const ENUM: Record<string, (v: unknown) => number | undefined> = {
   BackStyle: indexOf(['transparent', 'normal']), SpecialEffect: indexOf(['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']),
-  FontWeight: (v) => (v === 'bold' ? 700 : 400), TextAlign: indexOf(['general', 'left', 'center', 'right']), DefaultView: indexOf(['single', 'continuous', 'datasheet']),
+  FontWeight: (v) => fontWeightOf(v), TextAlign: indexOf(['general', 'left', 'center', 'right']), DefaultView: indexOf(['single', 'continuous', 'datasheet']),
   SizeMode: indexOf(['clip', 'stretch', '', 'zoom']), MinMaxButtons: indexOf(['none', 'min', 'max', 'both']), PictureAlignment: indexOf(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight', 'formCenter']),
   ForceNewPage: indexOf(['none', 'before', 'after', 'beforeAndAfter']), NewRowOrCol: indexOf(['none', 'before', 'after', 'beforeAndAfter']), RunningSum: indexOf(['no', 'overGroup', 'overAll']),
   PageHeader: indexOf(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']), PageFooter: indexOf(['allPages', 'notWithReportHeader', 'notWithReportFooter', 'notWithBoth']),
@@ -76,7 +76,7 @@ const ROW_SOURCE_TYPE = (v: unknown): string | undefined => (v === 'valueList' ?
 /** Written whatever the document stores: BaseCraft's defaults follow its theme, Access's do not. */
 const EXPLICIT = ['BackStyle', 'BackColor', 'BorderStyle', 'BorderColor', 'BorderWidth', 'ForeColor', 'FontName', 'FontSize', 'FontWeight', 'FontItalic', 'FontUnderline', 'TextAlign'];
 /** Catalogue names that are not written as a plain property (the document's structure, internal keys, pictures, charts). */
-const SKIPPED = new Set(['Name', 'Left', 'Top', 'Height', 'Pages', 'RecordSource', 'Picture', 'PictureType', 'NavigationTargets', 'GridX', 'GridY']);
+const SKIPPED = new Set(['CornerRadius', 'Name', 'Left', 'Top', 'Height', 'Pages', 'RecordSource', 'Picture', 'PictureType', 'NavigationTargets', 'GridX', 'GridY']);
 /** Properties Access's LoadFromText refuses for a control type (measured against Access 16: one case per property and type, 1,400 loads). */
 const REFUSED: Partial<Record<string, string[]>> = {
   '*': ['TabIndex'], form: ['MinMaxButtons'], optionGroup: ['Caption'], tabControl: ['Caption', 'ControlTipText'],
@@ -139,7 +139,7 @@ class Writer {
       const own = Object.hasOwn(props, d.name) && props[d.name] !== undefined;
       if (!own && !(EXPLICIT.includes(d.name) && d.default !== undefined)) continue;
       if (d.name === 'Width' && target !== 'form' && target !== 'report') continue;
-      const v = own ? props[d.name] : effectiveProp(props, d.name, target, objectKind);
+      const v = own ? props[d.name] : d.name === 'BorderColor' && target === 'line' ? '#000000' : effectiveProp(props, d.name, target, objectKind);   // a default line is Access's black, whatever the theme's text colour
       this.one(d, target, v, out);
     }
     return out;

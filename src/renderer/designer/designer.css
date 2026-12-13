@@ -51,6 +51,7 @@
 .dz-sresize.is-fixed { cursor: default; background: none; }
 
 .dz-ctl { position: absolute; box-sizing: border-box; min-width: 4px; min-height: 4px; cursor: default; }
+.dz-ctl.is-line { min-width: 6px; min-height: 6px; }   /* a hairline or zero-size line stays easy to pick; the line itself is drawn at the box's top-left */
 .dz-ctl:focus-visible { outline: 1px dashed var(--bc-accent); outline-offset: 2px; }
 .dz-ctl.is-sel { z-index: 1; outline: 1.5px solid var(--bc-accent); outline-offset: 1px; }
 .dz-handle { position: absolute; width: 7px; height: 7px; box-sizing: border-box; background: var(--bc-surface); border: 1.5px solid var(--bc-accent); border-radius: 2px; z-index: 2; }
@@ -140,7 +141,7 @@
 .ctxmenu .dz-colors > button { height: 24px; font-size: 12px; }
 
 /* Galerie des thèmes (ruban › Thèmes) */
-.ctxmenu .tg { padding: 4px; }
+.ctxmenu .tg { padding: 4px; max-height: min(400px, calc(100vh - 240px)); overflow-y: auto; }   /* sixteen themes: the list scrolls, the footer buttons stay in view */
 .tg-title { margin: 4px 0; font-size: 12px; font-weight: 600; color: var(--muted, inherit); }
 .tg-grid { display: grid; grid-template-columns: repeat(3, 92px); gap: 6px; }
 .ctxmenu button.tg-item { display: flex; flex-direction: column; align-items: stretch; height: auto; padding: 4px; gap: 4px; border: 1px solid transparent; }

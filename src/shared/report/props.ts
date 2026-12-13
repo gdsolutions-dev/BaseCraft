@@ -8,7 +8,7 @@ import { defaultFor, PROPERTY_CATALOG, type PropertyDescriptor, type PropertyTar
 const valid = (d: PropertyDescriptor, v: unknown): boolean => {
   switch (d.editor) {
     case 'bool': return typeof v === 'boolean';
-    case 'enum': return typeof v === 'string' && d.options!.includes(v);
+    case 'enum': return (typeof v === 'string' && d.options!.includes(v)) || (d.name === 'FontWeight' && typeof v === 'number' && v >= 100 && v <= 900 && v % 100 === 0);   // a weight may be its CSS number
     case 'color': return isColorValue(v);
     case 'twips': return Number.isSafeInteger(v) && (v as number) >= 0;
     case 'number': return typeof v === 'number' && Number.isFinite(v) && v >= (d.min ?? -Infinity) && v <= (d.max ?? Infinity);

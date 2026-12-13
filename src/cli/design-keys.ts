@@ -29,6 +29,7 @@ function valueProblem(d: PropertyDescriptor, v: unknown, where: string): OpOutco
   const wrong = (expected: string): OpOutcome => fail('wrongType', { where, key: d.name, expected, value: shown(v) });
   if (d.editor === 'bool') return typeof v === 'boolean' ? null : wrong('boolean');
   if (d.editor === 'number' || d.editor === 'twips') return typeof v === 'number' && Number.isFinite(v) ? null : wrong('number');
+  if (d.name === 'FontWeight' && typeof v === 'number' && Number.isInteger(v / 100) && v >= 100 && v <= 900) return null;   // the CSS number of a weight, as Access holds it
   if (d.editor === 'enum' && d.options) return d.options.includes(String(v)) && (typeof v === 'string' || typeof v === 'number') ? null : fail('notOneOf', { where, key: d.name, value: shown(v), list: d.options.join(', ') });
   return null;
 }

@@ -4,6 +4,7 @@
 
 .rz { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; pointer-events: none; }
 .rz-text { --bc-ix: 2px; display: flex; align-items: flex-start; gap: 2px; padding: 0 2px; line-height: 1.15; white-space: nowrap; }
+.rz-label, .rz-button { white-space: pre-line; }
 .rz-text > svg { flex: none; margin-left: auto; align-self: center; }
 .rz-clip { overflow: hidden; text-overflow: ellipsis; }
 .rz-button { justify-content: center; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); }

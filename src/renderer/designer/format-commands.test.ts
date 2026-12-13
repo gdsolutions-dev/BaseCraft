@@ -31,6 +31,11 @@ describe('Format tab commands', () => {
     expect(formatAction(withProps(doc, { Nom: { FontItalic: true } }), 'form', sel('Nom', 'Titre'), 'italic')).toMatchObject({ name: 'FontItalic', value: true });
     expect(formatAction(withProps(doc, { Nom: { FontUnderline: true } }), 'form', sel('Nom'), 'underline')).toMatchObject({ name: 'FontUnderline', value: false });
   });
+  it('bold: on writes bold (700), off writes normal (400); Semi-bold and heavier count as bold', () => {
+    expect(formatAction(withProps(doc, { Nom: { FontWeight: 'light' } }), 'form', sel('Nom'), 'bold')).toMatchObject({ value: 'bold' });
+    for (const w of ['semi-bold', 'extra-bold', 'heavy', 700, 800]) expect(formatAction(withProps(doc, { Nom: { FontWeight: w } }), 'form', sel('Nom'), 'bold')).toMatchObject({ value: 'normal' });
+    expect(formatAction(withProps(doc, { Nom: { FontWeight: 'medium' } }), 'form', sel('Nom'), 'bold')).toMatchObject({ value: 'bold' });
+  });
   it('only the controls the property applies to', () => {
     expect(formatAction(doc, 'form', sel('Nom', 'Ligne'), 'alignCenter')).toEqual({ type: 'setProp', targets: [ctlT('Nom')], name: 'TextAlign', value: 'center' });
     expect(formatAction(doc, 'form', sel('Ligne'), 'bold')).toBeNull(); expect(formatAction(doc, 'form', { kind: 'doc' }, 'bold')).toBeNull();

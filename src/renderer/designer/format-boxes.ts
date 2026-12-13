@@ -5,7 +5,7 @@ import { flattenControls, type SectionDef } from '../../shared/design/model';
 import type { Theme } from '../../shared/design/theme';
 import { PROPERTY_CATALOG } from '../../shared/design/properties';
 import { FORMATS_BY_TYPE, formatValue, type NamedFormat } from '../../shared/expr/format';
-import { isThemeFontRef } from '../../shared/fonts';
+import { isBoldWeight, isThemeFontRef } from '../../shared/fonts';
 import { fontChoices } from '../shell/font-options';
 import type { CommandId, CommandState } from '../shell/ribbon-model';
 import { documentKind, type DesignerAction, type DesignerState } from './designer-model';
@@ -88,7 +88,7 @@ export function formatBoxStates(s: DesignerState, send: (a: DesignerAction) => v
       note: (draft) => (draft.trim() && parseFontSize(draft) === null ? { key: 'designer.format.sizeLimits', params: { min: SIZE.min, max: SIZE.max } } : null) } },
   };
   out.alternateRowColor = { enabled: alternateSection(s) !== null };   // a Detail, group header or footer is selected, or holds the selection
-  for (const [id, [name, on]] of Object.entries(PRESSED) as [CommandId, [string, unknown]][]) out[id] = { active: value(name) === on };
+  for (const [id, [name, on]] of Object.entries(PRESSED) as [CommandId, [string, unknown]][]) out[id] = { active: id === 'bold' ? isBoldWeight(value(name)) : value(name) === on };
   // one rule for the tab: a command with nothing in the selection that can take its property is off
   for (const [id, name] of Object.entries(PROPERTY_OF) as [CommandId, string][]) {
     out[id] = { ...out[id], enabled: targetsFor(s.doc, s.selection, name).length > 0 };

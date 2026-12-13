@@ -5,6 +5,7 @@
 // Onglet Événement (B2, R1, R16) : un nom de macro (liste des macros et sous-macros, texte libre) ou « [Macro incorporée] » ; « … » ouvre
 // la macro incorporée (ou une nouvelle) dans son onglet du concepteur de macros, ou la macro nommée en mode Création.
 import { toSourceRef } from '../../shared/record-source';
+import { fontWeightName, fontWeightOf } from '../../shared/fonts';
 import { Ellipsis, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -200,7 +201,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
   const region = ctx.display.region;
   const aggregates = docKind === 'report';   // source contrôle seulement : un état a des groupes (A5) ; valeur par défaut et règle n'en ont jamais
   const installed = useSystemFamilies(d.name === 'FontName');   // read only for the Font Name row, when the sheet shows it
-  const text = (s: string): Parsed => ({ value: s.trim() === '' ? undefined : s.trim() });
+  const text = (s: string): Parsed => ({ value: s.trim() === '' ? undefined : s.trim().replace(/\r?\n/g, '\r\n') });   // a line break (Ctrl+Enter in a Caption) is stored as CR LF, as Access
   // « … » de Source et Contenu : le générateur de requête, un onglet modal qui rend son SQL (null = rien à changer)
   const [building, setBuilding] = useState<{ text: string; resolve(sql: string | null): void } | null>(null);
   const buildSql = (text: string) => new Promise<string | null>((resolve) => setBuilding({ text, resolve }));
@@ -240,7 +241,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
           break;
         }
         // Titre du graphique : le défaut est localisé, la feuille le montre tant que rien n'est saisi
-        editor = field({ shown: v === undefined || v === null ? (d.name === 'ChartTitle' && !mixed ? t('chart.defaultTitle') : '') : String(v), parse: text });
+        editor = field({ shown: v === undefined || v === null ? (d.name === 'ChartTitle' && !mixed ? t('chart.defaultTitle') : '') : String(v), parse: text, multiline: d.name === 'Caption' });
         break;
       case 'chart':   // source, axe, valeurs : résumé en lecture seule, l'édition se fait dans les paramètres du graphique
         editor = <input id={id} data-testid={testId} readOnly value={mixed ? t('sheet.mixed') : chartSummary(d.name, v, (a) => t(`chart.settings.agg.${a}`))} />;
@@ -295,10 +296,11 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
           </select>
         );
         break;
-      case 'enum':
+      case 'enum': {
+        const shown = d.name === 'FontWeight' ? fontWeightName(fontWeightOf(v)) : String(v ?? '');   // a number stored by another tool is read as the nearest name
         editor = (
-          <select id={id} data-testid={testId} disabled={row.readOnly} value={mixed ? '' : String(v ?? '')} onChange={(e) => commit(e.target.value)}>
-            {(mixed || !d.options?.includes(String(v))) && <option value="" disabled>{mixed ? t('sheet.mixed') : ''}</option>}
+          <select id={id} data-testid={testId} disabled={row.readOnly} value={mixed ? '' : shown} onChange={(e) => commit(e.target.value)}>
+            {(mixed || !d.options?.includes(shown)) && <option value="" disabled>{mixed ? t('sheet.mixed') : ''}</option>}
             {d.options?.map((o) => {
               const key = `propValue.${d.name}.${o}`;
               return <option key={o} value={o}>{i18n.exists(key) ? t(key) : o}</option>;
@@ -306,6 +308,7 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
           </select>
         );
         break;
+      }
       case 'color': editor = <ColorEditor id={id} testId={testId} value={v} mixed={mixed} disabled={row.readOnly} fill={!!transparent} commit={commit} transparent={transparent} />; break;
       case 'picture': editor = <PictureEditor id={id} testId={testId} value={v} mixed={mixed} disabled={row.readOnly} commit={commit} pictureType={pictureType ?? 'embedded'} />; break;
       case 'textList': editor = <TextListEditor id={id} testId={testId} value={v} mixed={mixed} disabled={row.readOnly} commit={commit} />; break;
@@ -328,10 +331,10 @@ function PropRow({ row, id, ctx, docKind, rowSourceTable, commit, onLost, macros
 /** Un brouillon validé à la sortie du champ, par Entrée, ou quand la ligne disparaît (une autre sélection) ; Échap l'abandonne.
  *  Un texte inchangé n'est jamais réécrit (l'affichage en cm perd de la précision). Un choix dans la liste est validé aussitôt.
  *  `build` : un bouton « … » (générateur d'expressions) dont le résultat est validé tel quel ; null = annulé. */
-interface TextFieldProps { id: string; testId: string; label: string; disabled: boolean; mixed: boolean; shown: string; options?: string[]; optionList?: ComboOption[]; hints?: string[];
+interface TextFieldProps { id: string; testId: string; label: string; disabled: boolean; mixed: boolean; shown: string; options?: string[]; optionList?: ComboOption[]; hints?: string[]; multiline?: boolean /* Ctrl+Enter types a line break (CR LF), as Access's property sheet */;
   parse(text: string): Parsed; note?(text: string): string | null; build?(text: string): Promise<{ value: unknown } | null>; buildTitle?: string;
   commit(v: unknown): string | null; onLost(msg: string): void }
-function TextField({ id, testId, label, disabled, mixed, shown, options, optionList, hints, parse, note, build, buildTitle, commit, onLost }: TextFieldProps) {
+function TextField({ id, testId, label, disabled, mixed, shown, options, optionList, hints, multiline, parse, note, build, buildTitle, commit, onLost }: TextFieldProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -339,7 +342,7 @@ function TextField({ id, testId, label, disabled, mixed, shown, options, optionL
   const pending = useRef<() => void>(() => {});
   const run = (s: string | null): string | null => {
     if (s === null) return null;
-    if (s === shown && !mixed) { setDraft(null); setError(null); return null; }
+    if (s.replace(/\r\n/g, '\n') === shown.replace(/\r\n/g, '\n') && !mixed) { setDraft(null); setError(null); return null; }
     const r = parse(s);
     const e = 'error' in r ? r.error : commit(r.value);
     setError(e);
@@ -366,10 +369,14 @@ function TextField({ id, testId, label, disabled, mixed, shown, options, optionL
     <div className="dz-pfield" onInputCapture={() => { typing.current = true; }}
       onBlur={(e) => { if (!building.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) run(draft); }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); run(draft); }
+        if (e.key === 'Enter' && e.ctrlKey && multiline) { e.preventDefault(); const el = e.target as HTMLTextAreaElement;   // a real edit: undo works and the caret stays after the break
+          if (!document.execCommand('insertText', false, '\n')) { el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end'); onChange(el.value); } }
+        else if (e.key === 'Enter') { e.preventDefault(); run(draft); }
         else if (e.key === 'Escape' && draft !== null) { e.preventDefault(); e.stopPropagation(); setDraft(null); setError(null); }
       }}>
-      {options?.length || optionList?.length
+      {multiline ? <textarea id={id} data-testid={testId} disabled={disabled} spellCheck={false} rows={2} value={value.replace(/\r\n/g, '\n')} placeholder={mixed ? t('sheet.mixed') : undefined}
+          aria-invalid={!!error} aria-describedby={msg ? msgId : undefined} onChange={(e) => onChange(e.target.value)} />
+      : options?.length || optionList?.length
         ? <ComboBox id={id} testId={testId} label={label} value={value} options={optionList ?? options!.map((o, i) => ({ id: `o${i}`, label: o, ...(hints?.[i] ? { hint: hints[i] } : {}) }))} disabled={disabled}
             onChange={onChange} describedBy={msg ? msgId : undefined} />
         : <input id={id} data-testid={testId} disabled={disabled} spellCheck={false} autoComplete="off" value={value} placeholder={mixed ? t('sheet.mixed') : undefined}

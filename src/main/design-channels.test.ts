@@ -5,7 +5,7 @@ import { DESIGN_CHANNELS, isDesignChannel } from './design-channels';
 // Every other channel: data entry, reads, the window's own and the main → renderer events. A new CH key fails the test below
 // until it is listed here or in DESIGN_CHANNELS (does it write the base's design or structure?).
 const DATA_CHANNELS: string[] = [
-  CH.getSettings, CH.appLanguages, CH.appAddLanguage, CH.setZoomOverride, CH.setLocale, CH.setTheme, CH.setSetting, CH.pickFolder, CH.settingsChanged, CH.appInfo, CH.appLicenses, CH.appSetIcon, CH.openExternal, CH.appTemplates, CH.appFileTimes, CH.updateState, CH.updateAnswer, CH.updateCheckNow, CH.updateSkip, CH.updateWhatsNew, CH.updateChanged, CH.openHyperlink, CH.edit, CH.beep, CH.appWriteClipboard, CH.appReadClipboard, CH.spellPrepare, CH.spellCheck,
+  CH.getSettings, CH.appLanguages, CH.appAddLanguage, CH.setZoomOverride, CH.setLocale, CH.setTheme, CH.setSetting, CH.pickFolder, CH.settingsChanged, CH.appInfo, CH.appLicenses, CH.appSetIcon, CH.openExternal, CH.appTemplates, CH.appTemplateDownload, CH.appTemplateCancel, CH.appTemplateProgress, CH.appFileTimes, CH.updateState, CH.updateAnswer, CH.updateCheckNow, CH.updateSkip, CH.updateWhatsNew, CH.updateChanged, CH.openHyperlink, CH.edit, CH.beep, CH.appWriteClipboard, CH.appReadClipboard, CH.spellPrepare, CH.spellCheck,
   CH.appTrust, CH.appClearApprovals,
   CH.closeRequested, CH.closeAllowed, CH.closeAck,
   CH.baseOpen, CH.baseClose, CH.baseState, CH.baseTakeOverLock, CH.baseStateChanged, CH.baseHostCrashed, CH.baseDataChanged, CH.baseOpenFailure,

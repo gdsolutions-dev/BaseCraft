@@ -477,6 +477,20 @@
     "print": "印刷",
     "moreDatabases": "その他のデータベース",
     "blankDatabase": "空のデータベース",
+    "gallery": {
+      "tutorials": "チュートリアル",
+      "templates": "テンプレート",
+      "all": "すべて",
+      "search": "テンプレートを検索",
+      "clear": "検索をクリア",
+      "categories": "カテゴリ",
+      "download": "選択するとダウンロードされます",
+      "downloading": "ダウンロード中、{{percent}} %",
+      "clickToCancel": "ダウンロード中、{{percent}} %。クリックで中止します。",
+      "blankHint": "空の状態から始める",
+      "more": "その他のテンプレート",
+      "noResult": "一致するテンプレートがありません。"
+    },
     "openPage": {
       "recent": "最近使用したもの",
       "browse": "参照",
@@ -604,6 +618,7 @@
     "title": "ナビゲーション ウィンドウ",
     "search": "検索…",
     "hide": "ナビゲーション ウィンドウを非表示 (F11)",
+    "resize": "Resize navigation pane",
     "show": "ナビゲーション ウィンドウを表示 (F11)",
     "tables": "テーブル",
     "noMatch": "一致するオブジェクトはありません。",
@@ -918,6 +933,10 @@
       "exportTimeout": "Access が時間内に応答しませんでした。エクスポートを中止しました。",
       "exportFailed": "Access へのエクスポートに失敗しました。ファイルは残っていません。",
       "newOverOpen": "新しいデータベースで開いているデータベースを置き換えることはできません。別の名前またはフォルダーを選択してください。",
+      "templateOffline": "テンプレートをダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。",
+      "templateNotFound": "このテンプレートは、このバージョンの BaseCraft ではまだ利用できません。",
+      "templateCorrupt": "ダウンロードしたテンプレートが想定したファイルと異なるため破棄しました。後でもう一度お試しください。",
+      "templateBusy": "別のテンプレートをダウンロード中です。完了するまでお待ちください。",
       "copyCorrupt": "データベースのコピーが整合性チェックに失敗したため、削除しました。元のファイルは変更されていません。",
       "copyFailed": "データベースのコピーに失敗しました。元のファイルは変更されていません。({{detail}})",
       "copyFailed_ENOENT": "フォルダーが存在しません。フォルダーを作成するか、別のフォルダーを選んでください。元のファイルは変更されていません。",
@@ -2588,6 +2607,7 @@
     "HoverForeColor": "ポイント時の前景色",
     "PressedForeColor": "クリック時の前景色",
     "Shape": "図形",
+    "CornerRadius": "角の半径",
     "ControlSource": "コントロールソース",
     "RowSourceType": "値集合タイプ",
     "RowSource": "値集合ソース",
@@ -2818,8 +2838,15 @@
       "dotted": "点線 1"
     },
     "FontWeight": {
+      "thin": "極細",
+      "extra-light": "特細",
+      "light": "細字",
       "normal": "普通",
-      "bold": "太字"
+      "medium": "中太",
+      "semi-bold": "準太字",
+      "bold": "太字",
+      "extra-bold": "特太",
+      "heavy": "極太"
     },
     "ShowDatePicker": {
       "forDates": "日付",

@@ -72,7 +72,7 @@ interface Props {
   updateQuestionOk: boolean;
   onNew(): void; onCloseBase(): void;
   /** File › New › a sample base: a copy saved where the user chooses, then opened. */
-  onTemplate(path: string): void;
+  onTemplate(id: string): void;
   /** File › Print: the active document's kind when it can be printed (a saved report, a form in Form view), else null; the command runs once the Backstage is closed. */
   printKind: 'report' | 'form' | null; onPrint(c: PrintCommand): void;
   /** shift: Shift held on the click or key that asked for it (the base's startup is bypassed, B3 R4). */

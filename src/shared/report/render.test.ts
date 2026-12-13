@@ -31,6 +31,26 @@ const rep = report([pageWithText('a')]);
 const landscapeRep = report([pageWithText('a')], true);
 const repWith = (font: Partial<FontSpec>) => report([page([textItem('a', { font: { ...FONT, ...font } })])]);
 
+describe('nine weights and Corner Radius in a report', () => {
+  it('a weight other than 400 and 700 is the CSS weight', () => {
+    expect(renderPageHtml(page([textItem('a', { font: { ...FONT, weight: 300 } })]), rep)).toContain('font-weight:300;');
+    expect(renderPageHtml(page([textItem('a', { font: { ...FONT, bold: true, weight: 800 } })]), rep)).toContain('font-weight:800;');
+    expect(renderPageHtml(page([textItem('a', { font: { ...FONT, bold: true } })]), rep)).toContain('font-weight:700;');
+  });
+  it('a Corner Radius is a border-radius in pt on a text box, a rectangle and a picture; none when 0', () => {
+    expect(renderPageHtml(page([textItem('a', { radius: 300 })]), rep)).toContain('border-radius:15pt');
+    expect(renderPageHtml(page([{ kind: 'rect', name: 'R', left: 0, top: 0, width: 1000, height: 500, border: null, back: '#ffffff', radius: 200 }]), rep)).toContain('border-radius:10pt');
+    expect(renderPageHtml(page([imgItem({ radius: 100 })]), rep)).toContain('border-radius:5pt');
+    expect(renderPageHtml(page([imgItem({ radius: 100, tiling: true })]), rep)).toContain('border-radius:5pt');
+    expect(renderPageHtml(page([textItem('a')]), rep)).not.toContain('border-radius');
+  });
+  it('a variable font is declared once for every weight', () => {
+    const css = reportCss(report([page([textItem('a', { font: { ...FONT, name: 'Geist', weight: 300 } }), textItem('b', { font: { ...FONT, name: 'Geist', bold: true } })])]), 'fonts/');
+    expect(css.match(/font-family:"BC Geist"/g)).toHaveLength(1);
+    expect(css).toContain('url("fonts/Geist.ttf") format("truetype");font-weight:100 900');
+  });
+});
+
 describe('render (brief)', () => {
   it('escapes data', () => {
     const html = renderPageHtml(pageWithText('<script>alert(1)</script> & "x"'), rep);

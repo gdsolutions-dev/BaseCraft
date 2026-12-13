@@ -25,6 +25,7 @@ import { PagePicture } from './controls/TabCtl';
 import { pagePropsOf } from '../designer/tab-pages';
 import { applies, color, controlLook, gridlineStyle, labelWraps, linkAddress, LINK_LOOK, prop, type ThemeCtx } from './run-model';
 import { useDocTheme } from '../design/doc-theme';
+import { LineShape } from '../design/LineShape';
 import { SubDesign } from '../design/SubDesign';
 import { dataIo, SubUnreadable, type SubIo } from '../design/sub-design';
 import { api } from '../bridge';
@@ -149,7 +150,7 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
   const source = () => live?.text ?? (controlSourceToDisplay(typeof prop(c, 'ControlSource') === 'string' ? String(prop(c, 'ControlSource')) : undefined, display) || unbound);
   const on = live?.checked ? ' is-on' : '';
   switch (c.kind) {
-    case 'label': return <div className={labelWraps(c) ? 'fz fz-text fz-wrap' : 'fz fz-text'} style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><Caption text={String(prop(c, 'Caption') ?? '')} /></div>;
+    case 'label': return <div className={labelWraps(c) ? 'fz fz-text fz-wrap' : 'fz fz-text fz-label'} style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><Caption text={String(prop(c, 'Caption') ?? '')} /></div>;
     case 'textBox': return <div className="fz fz-text" style={st}><span className="fz-clip">{source()}</span></div>;
     case 'comboBox': return <div className="fz fz-text fz-combo" style={st}><span className="fz-clip">{source()}</span><ChevronDown size={14} aria-hidden /></div>;
     case 'listBox': return <div className="fz fz-list" style={st}><span className="fz-clip">{source()}</span></div>;
@@ -162,17 +163,8 @@ function previewBody(c: ControlDef, display: PropertySheetContext['display'], un
     case 'attachment': return <div className="fz fz-image" style={st}><Paperclip size={18} aria-hidden /></div>;
     case 'chart': return <DesignChart c={c} className="fz fz-chart" style={st} />;
     case 'rectangle': return <div className="fz" style={st} />;
-    case 'line': {
-      const slant = prop(c, 'LineSlant') === true;   // faux : du coin haut gauche au coin bas droit (Access)
-      const stroke = prop(c, 'BorderStyle') === 'transparent' ? 'transparent' : color(c, 'BorderColor', tc);
-      const w = Math.max(1, Number(prop(c, 'BorderWidth')) || 0);
-      const dash = ({ dashed: '6 3', dotted: '1 3' } as Record<string, string>)[String(prop(c, 'BorderStyle'))];
-      const [y1, y2] = c.height === 0 ? [0.5, 0.5] : slant ? [1, 0] : [0, 1];
-      const [x1, x2] = c.width === 0 ? [0.5, 0.5] : [0, 1];
-      return <svg className="fz fz-line" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
-        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={w} strokeDasharray={dash} vectorEffect="non-scaling-stroke" />
-      </svg>;
-    }
+    case 'line': return <LineShape c={c} className="fz fz-line" kind={String(prop(c, 'BorderStyle'))} slant={prop(c, 'LineSlant') === true} width={Number(prop(c, 'BorderWidth')) || 0}
+      stroke={prop(c, 'BorderStyle') === 'transparent' ? 'transparent' : color(c, 'BorderColor', tc)} />;
     case 'pageBreak': return <div className="fz fz-pagebreak" />;
     case 'navigationControl': return <div className="fz fz-tabs" style={st}><div className="fz-tabstrip">{parseTargets(prop(c, 'NavigationTargets')).map((x, i) => <span key={i} className={i === 0 ? 'is-on' : ''}>{x.caption}</span>)}</div></div>;
     case 'tabControl': {

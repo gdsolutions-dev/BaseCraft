@@ -9,7 +9,7 @@ import { hasAggregate } from '../../shared/expr/parser';
 import { compileSql, compileValue, outSql, type SqlCompileCtx, type SqlFragment, type SqlParam, type SqlRef } from '../../shared/expr/sql';
 import type { SqlValue } from '../../shared/coerce';
 import { quoteIdent, sameName, type FieldType, type NumberSize, type TableDesign } from '../../shared/field-types';
-import type { FromItem, SelectQuery } from '../../shared/query/ast';
+import type { FromItem, JoinKind, SelectQuery } from '../../shared/query/ast';
 import type { MultiField } from '../../shared/query/bind';
 import { actionSelect } from '../../shared/query/action-select';
 import { boundArgType, exprType, isMixed, LOCAL_SOURCE, mergedType, recordsOf, writeTarget, type BoundQuery, type BoundSelect, type BoundSource, type ResolvedRef } from '../../shared/query/bind';
@@ -154,6 +154,39 @@ export function idsOf(e: Expr, out: Expr[] = []): Expr[] {
     default: break;
   }
   return out;
+}
+
+const size = (x: FromItem): number => (x.k === 'join' ? size(x.l) + size(x.r) : 1);
+/** SQLite loses the rowid of the tables of `X JOIN (Y JOIN (Z ...))` ("no such column: a3.rowid"): that shape is written left-nested (the same rows) when its ON conditions allow it.
+ *  `at`: the index in `sel.sources` of the first table of `x`. */
+export function leftNest(qb: BoundQuery, sel: BoundSelect, x: FromItem, at: number): FromItem {
+  const hasSub = (e: unknown): boolean => !!e && typeof e === 'object' && ((e as { k?: string }).k === 'sub' || (e as { k?: string }).k === 'inSub' || Object.values(e).some(hasSub));   // idsOf does not see a subquery's outer references
+  /** Whether `on` is False or Null whenever the columns of the sources `ys` are Null: a top-level And has a plain comparison of one of their columns (no Or, Not, IsNull, Nz, IIf…). */
+  const rejectsNull = (on: Expr, ys: BoundSource[]): boolean => {
+    if (on.k === 'bin' && on.op === 'And') return rejectsNull(on.l, ys) || rejectsNull(on.r, ys);
+    const col = (e: Expr): boolean => { const r = e.k === 'id' ? qb.refs.get(e) : undefined; return r?.kind === 'column' && r.depth === 0 && ys.includes(r.src); };
+    if (on.k === 'bin' && ['=', '<>', '<', '<=', '>', '>='].includes(on.op)) return col(on.l) || col(on.r);
+    return on.k === 'like' && !on.not && col(on.e);
+  };
+  const attach = (X: FromItem, k1: JoinKind, R: FromItem, o1: Expr, at: number): FromItem => {   // `X k1 R ON o1`, R starting at leaf `at`
+    const z = R.k === 'join' ? sel.sources[at + size(R.l)] : undefined;
+    // X LEFT (Y LEFT Z ON p) is (X LEFT Y) LEFT Z ON p only when p drops the rows of Z for a Y that is Null (an X without a Y)
+    if (R.k !== 'join' || R.r.k === 'join' || R.kind === 'right' || k1 === 'right' || (k1 === 'left' && (R.kind !== 'left' || !rejectsNull(R.on, sel.sources.slice(at, at + size(R.l))))) || hasSub(o1) || hasSub(R.on)
+      || idsOf(o1).some((id) => { const r = qb.refs.get(id); return r?.kind === 'column' && r.depth === 0 && r.src === z; })) return { k: 'join', kind: k1, l: X, r: R, on: o1 };
+    return { k: 'join', kind: R.kind, l: attach(X, k1, R.l, o1, at), r: R.r, on: R.on };
+  };
+  const norm = (x: FromItem, at: number, deep = false): FromItem => {
+    if (x.k !== 'join') return x;
+    const go = deep || (x.r.k === 'join' && x.r.r.k === 'join'), l = norm(x.l, at), r = norm(x.r, at + size(x.l), go);
+    return go && x.r.k === 'join' ? attach(l, x.kind, r, x.on, at + size(x.l)) : { ...x, l, r };
+  };
+  return norm(x, at);
+}
+/** Whether a join of the SELECT's FROM still nests to the right twice after leftNest: its tables have no rowid in SQLite, so the query cannot be updatable. */
+export function stuckNesting(qb: BoundQuery, sel: BoundSelect, from: FromItem[]): boolean {
+  const stuck = (x: FromItem): boolean => x.k === 'join' && ((x.r.k === 'join' && x.r.r.k === 'join') || stuck(x.l) || stuck(x.r));
+  let at = 0;
+  return from.some((f) => { const r = stuck(leftNest(qb, sel, f, at)); at += size(f); return r; });
 }
 
 /** `rowid`: `"bcx_rowid"` first (an updatable query, and its saved source). `encoded`: columns left bc-encoded (a scalar or
@@ -1140,6 +1173,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const whereSql = (): F | '' => { const c = early !== undefined ? early : whereOf(); if (tick) return cat(' WHERE ', tick, c ? cat(' AND (', c, ')') : '', guard ? ' AND ' + guard : ''); return guard ? cat(' WHERE ', c ? cat('(', c, ') AND ') : '', guard) : c ? cat(' WHERE ', c) : ''; };
 
     let i = 0; // sources in binding order: joins flattened left to right
+    const norm = (x: FromItem, at: number): FromItem => leftNest(qb, sel, x, at);
     const fromItem = (x: FromItem): F => {
       if (x.k === 'join') {
         const l = fromItem(x.l); // before the right side: `i` follows the binding order
@@ -1194,7 +1228,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     };
     if (mode.locate) { // a locator: the rowid of each of these sources, on the row whose first one has rowid ?
       const at = (a: string) => { const s = sel.sources.find((x) => x.alias === a)!; return `"${lvl.alias.get(s)}".${keyed.has(s) ? '"bcx_rowid"' : 'rowid'}`; };
-      const from = list(q.from.map(fromItem));
+      const from = list(q.from.map((x) => fromItem(norm(x, i))));
       return cat('SELECT ', mode.locate.map((a, k) => `${at(a)} AS "bcx_r${k}"`).join(', '), ' FROM ', from, ` WHERE ${at(mode.by ?? mode.locate[0])} = ?`);
     }
     const cols = sel.columns.map((col, k): F => {
@@ -1288,7 +1322,7 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
     const hidden = wrapped ? order.flatMap((o, k) => [cat(o.parts?.sk ?? cat('bc_skey(', o.x, ')'), ` AS "bcx_s${k}"`), cat(o.parts?.gk ?? cat('bc_gkey(', o.x, ')'), ` AS "bcx_o${k}"`)]) : [];
     const core = cat(
       'SELECT ', list([...cols, ...hidden]),
-      q.from.length ? cat(' FROM ', list(q.from.map(fromItem))) : '',
+      q.from.length ? cat(' FROM ', list(q.from.map((x) => fromItem(norm(x, i))))) : '',
       whereSql(),
       groupBy.length ? cat(' GROUP BY ', list(groupBy)) : '',
       q.having ? cat(' HAVING ', cond(px(q.having), stack, grouped, 0, false)) : '',

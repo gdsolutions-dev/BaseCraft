@@ -477,6 +477,20 @@
     "print": "Afdrukken",
     "moreDatabases": "Meer databases",
     "blankDatabase": "Lege database",
+    "gallery": {
+      "tutorials": "Handleidingen",
+      "templates": "Sjablonen",
+      "all": "Alle",
+      "search": "Sjablonen zoeken",
+      "clear": "Zoekopdracht wissen",
+      "categories": "Categorieën",
+      "download": "Wordt gedownload als u het kiest",
+      "downloading": "Downloaden, {{percent}} %",
+      "clickToCancel": "Downloaden, {{percent}} %. Klik om te annuleren.",
+      "blankHint": "Helemaal opnieuw beginnen",
+      "more": "Meer sjablonen",
+      "noResult": "Geen sjabloon gevonden."
+    },
     "openPage": {
       "recent": "Recent",
       "browse": "Bladeren",
@@ -604,6 +618,7 @@
     "title": "Navigatiedeelvenster",
     "search": "Zoeken…",
     "hide": "Navigatiedeelvenster verbergen (F11)",
+    "resize": "Resize navigation pane",
     "show": "Navigatiedeelvenster weergeven (F11)",
     "tables": "Tabellen",
     "noMatch": "Geen overeenkomende objecten.",
@@ -923,6 +938,10 @@
       "exportTimeout": "Access reageerde niet op tijd. De export is gestopt.",
       "exportFailed": "De export naar Access is mislukt. Er is geen bestand bewaard.",
       "newOverOpen": "Een nieuwe database kan de geopende database niet vervangen. Kies een andere naam of map.",
+      "templateOffline": "Het sjabloon kon niet worden gedownload. Controleer uw internetverbinding en probeer het opnieuw.",
+      "templateNotFound": "Dit sjabloon is nog niet beschikbaar voor deze versie van BaseCraft.",
+      "templateCorrupt": "Het gedownloade sjabloon is niet het verwachte bestand en is verworpen. Probeer het later opnieuw.",
+      "templateBusy": "Er wordt al een ander sjabloon gedownload. Wacht tot het klaar is.",
       "copyCorrupt": "De kopie van de database is niet door de integriteitscontrole gekomen en is verwijderd. Het oorspronkelijke bestand is niet gewijzigd.",
       "copyFailed": "Het kopiëren van de database is mislukt; het oorspronkelijke bestand is niet gewijzigd. ({{detail}})",
       "copyFailed_ENOENT": "De map bestaat niet. Maak de map aan of kies een andere map. Het oorspronkelijke bestand is niet gewijzigd.",
@@ -2606,6 +2625,7 @@
     "HoverForeColor": "Voorgrondkleur bij aanwijzen",
     "PressedForeColor": "Voorgrondkleur ingedrukt",
     "Shape": "Vorm",
+    "CornerRadius": "Hoekradius",
     "ControlSource": "Besturingselementbron",
     "RowSourceType": "Type rijbron",
     "RowSource": "Rijbron",
@@ -2836,8 +2856,15 @@
       "dotted": "Stippen"
     },
     "FontWeight": {
+      "thin": "Dun",
+      "extra-light": "Extra licht",
+      "light": "Licht",
       "normal": "Normaal",
-      "bold": "Vet"
+      "medium": "Middel",
+      "semi-bold": "Halfvet",
+      "bold": "Vet",
+      "extra-bold": "Extra vet",
+      "heavy": "Zwart"
     },
     "ShowDatePicker": {
       "forDates": "Voor datums",

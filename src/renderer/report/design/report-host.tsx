@@ -12,11 +12,11 @@ import { colorCss, type ColorValue } from '../../../shared/design/colors';
 import type { ControlDef, DesignDoc, SectionDef } from '../../../shared/design/model';
 import { defaultFor, effectiveProp, PROPERTY_CATALOG } from '../../../shared/design/properties';
 import type { DisplayContext } from '../../../shared/expr/localize';
-import { genericOf, resolveFont } from '../../../shared/fonts';
+import { fontWeightOf, genericOf, resolveFont } from '../../../shared/fonts';
 import type { DesignerHost, ToolDef } from '../../designer/Designer';
 import { controlSourceToDisplay } from '../../designer/property-sheet-model';
 import type { PropertySheetContext } from '../../designer/sheet-types';
-import { gridlineStyle, linkAddress, LINK_LOOK, marginInset, themedFamily, type ThemeCtx } from '../../form/run-model';
+import { cornerRadius, gridlineStyle, linkAddress, LINK_LOOK, marginInset, themedFamily, type ThemeCtx } from '../../form/run-model';
 import { useDocTheme } from '../../design/doc-theme';
 import { SubDesign } from '../../design/SubDesign';
 import { dataIo, SubUnreadable, type SubIo } from '../../design/sub-design';
@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '../../i18n';
 import type { HeaderToggle } from '../../designer/design-menu';
 import { newReportControls, sectionLabel, togglePageHeaderFooter, toggleReportHeaderFooter } from './report-sections';
+import { LineShape } from '../../design/LineShape';
 import { Caption } from '../../form/Caption';
 import './report-design.css';
 
@@ -62,12 +63,13 @@ function boxStyle(c: ControlDef, tc: ThemeCtx): CSSProperties {
     st.border = b === 'transparent' ? '1px dotted var(--bc-border)' /* repère du mode Création, non imprimé */
       : `${Math.max(1, Number(prop(c, 'BorderWidth')) || 0)}px ${b} ${color(c, 'BorderColor', tc)}`;
   }
+  Object.assign(st, cornerRadius(c));
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');
     const f = resolveFont(name, tc.theme);
     const generic = genericOf(f.family);
     Object.assign(st, { fontFamily: themedFamily(name, f, generic) ?? `"${f.family}", ${generic}`, fontSize: `${Number(prop(c, 'FontSize')) || 10}pt`, color: color(c, 'ForeColor', tc),
-      fontWeight: prop(c, 'FontWeight') === 'bold' ? 700 : 400, fontStyle: prop(c, 'FontItalic') ? 'italic' : 'normal',
+      fontWeight: fontWeightOf(prop(c, 'FontWeight')), fontStyle: prop(c, 'FontItalic') ? 'italic' : 'normal',
       textDecoration: prop(c, 'FontUnderline') ? 'underline' : 'none' });
   }
   if (applies(c, 'TextAlign')) {
@@ -92,7 +94,7 @@ export function reportRenderControl(display: DisplayContext, owner = ''): Design
     const st = boxStyle(c, tc);
     const source = () => controlSourceToDisplay(typeof prop(c, 'ControlSource') === 'string' ? String(prop(c, 'ControlSource')) : undefined, display) || unbound;
     switch (c.kind) {
-      case 'label': return <div className="rz rz-text" style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><span className="rz-clip"><Caption text={String(prop(c, 'Caption') ?? '')} /></span></div>;
+      case 'label': return <div className="rz rz-text rz-label" style={linkAddress(c) ? { ...st, ...LINK_LOOK } : st}><span className="rz-clip"><Caption text={String(prop(c, 'Caption') ?? '')} /></span></div>;
       case 'textBox': return <div className="rz rz-text" style={st}><span className="rz-clip">{source()}</span></div>;
       case 'comboBox': return <div className="rz rz-text" style={st}><span className="rz-clip">{source()}</span><ChevronDown size={14} aria-hidden /></div>;
       case 'listBox': return <div className="rz rz-text" style={st}><span className="rz-clip">{source()}</span></div>;
@@ -110,17 +112,8 @@ export function reportRenderControl(display: DisplayContext, owner = ''): Design
       case 'chart': return <DesignChart c={c} className="rz rz-chart" style={st} />;
       case 'rectangle': return <div className="rz" style={st} />;
       case 'subform': return <ReportSub c={c} display={display} owner={owner} style={st} />;
-      case 'line': {
-        const slant = prop(c, 'LineSlant') === true;   // faux : du coin haut gauche au coin bas droit (Access)
-        const stroke = prop(c, 'BorderStyle') === 'transparent' ? 'var(--bc-border)' : color(c, 'BorderColor', tc);
-        const w = Math.max(1, Number(prop(c, 'BorderWidth')) || 0);
-        const dash = ({ dashed: '6 3', dotted: '1 3' } as Record<string, string>)[String(prop(c, 'BorderStyle'))];
-        const [y1, y2] = c.height === 0 ? [0.5, 0.5] : slant ? [1, 0] : [0, 1];
-        const [x1, x2] = c.width === 0 ? [0.5, 0.5] : [0, 1];
-        return <svg className="rz rz-line" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
-          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={w} strokeDasharray={dash} vectorEffect="non-scaling-stroke" />
-        </svg>;
-      }
+      case 'line': return <LineShape c={c} className="rz rz-line" kind={String(prop(c, 'BorderStyle'))} slant={prop(c, 'LineSlant') === true} width={Number(prop(c, 'BorderWidth')) || 0}
+        stroke={prop(c, 'BorderStyle') === 'transparent' ? 'transparent' : color(c, 'BorderColor', tc)} />;
       case 'pageBreak': return <div className="rz rz-pagebreak" />;
       default: return <div className="rz rz-other" />;   // non imprimé (avertissement unsupportedControl sous la surface)
     }

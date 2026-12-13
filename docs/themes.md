@@ -1,6 +1,6 @@
 # Themes, Colors and Fonts
 
-A **theme** is a set of colors and fonts that gives your forms and reports one consistent look. BaseCraft ships six themes (BaseCraft, Ardoise, Forêt, Sable, Océan, Prune) and lets you make your own.
+A **theme** is a set of colors and fonts that gives your forms and reports one consistent look. BaseCraft ships sixteen themes (BaseCraft, Ardoise, Forêt, Sable, Océan, Prune, then the ten styles Studio, Nocturne, Brut, Papier, Dragée, Console, Grille, Bento, Guichet, Encre) and lets you make your own. Nocturne and Console are dark by nature: their light and dark versions are the same dark look.
 
 A theme has two halves, each with its own name:
 

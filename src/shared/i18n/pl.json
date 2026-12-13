@@ -477,6 +477,20 @@
     "print": "Drukuj",
     "moreDatabases": "Więcej baz danych",
     "blankDatabase": "Pusta baza danych",
+    "gallery": {
+      "tutorials": "Samouczki",
+      "templates": "Szablony",
+      "all": "Wszystkie",
+      "search": "Szukaj szablonów",
+      "clear": "Wyczyść wyszukiwanie",
+      "categories": "Kategorie",
+      "download": "Pobierany po wybraniu",
+      "downloading": "Pobieranie, {{percent}} %",
+      "clickToCancel": "Pobieranie, {{percent}} %. Kliknij, aby anulować.",
+      "blankHint": "Zacznij od zera",
+      "more": "Więcej szablonów",
+      "noResult": "Żaden szablon nie pasuje."
+    },
     "openPage": {
       "recent": "Ostatnie",
       "browse": "Przeglądaj",
@@ -604,6 +618,7 @@
     "title": "Okienko nawigacji",
     "search": "Szukaj…",
     "hide": "Ukryj okienko nawigacji (F11)",
+    "resize": "Resize navigation pane",
     "show": "Pokaż okienko nawigacji (F11)",
     "tables": "Tabele",
     "noMatch": "Brak pasujących obiektów.",
@@ -933,6 +948,10 @@
       "exportTimeout": "Program Access nie odpowiedział na czas. Eksport zatrzymano.",
       "exportFailed": "Eksport do programu Access nie powiódł się. Nie zachowano żadnego pliku.",
       "newOverOpen": "Nowa baza danych nie może zastąpić otwartej bazy danych. Wybierz inną nazwę lub folder.",
+      "templateOffline": "Nie udało się pobrać szablonu. Sprawdź połączenie z Internetem i spróbuj ponownie.",
+      "templateNotFound": "Ten szablon nie jest jeszcze dostępny dla tej wersji BaseCraft.",
+      "templateCorrupt": "Pobrany szablon nie jest oczekiwanym plikiem i został odrzucony. Spróbuj ponownie później.",
+      "templateBusy": "Trwa pobieranie innego szablonu. Poczekaj na jego zakończenie.",
       "copyCorrupt": "Kopia bazy danych nie przeszła kontroli integralności: została usunięta. Oryginalny plik nie został zmieniony.",
       "copyFailed": "Kopiowanie bazy danych nie powiodło się; oryginalny plik nie został zmieniony. ({{detail}})",
       "copyFailed_ENOENT": "Folder nie istnieje. Utwórz go lub wybierz inny folder. Plik oryginalny nie został zmieniony.",
@@ -2642,6 +2661,7 @@
     "HoverForeColor": "Kolor pierwszego planu po wskazaniu",
     "PressedForeColor": "Kolor pierwszego planu po naciśnięciu",
     "Shape": "Kształt",
+    "CornerRadius": "Promień narożnika",
     "ControlSource": "Źródło formantu",
     "RowSourceType": "Typ źródła wierszy",
     "RowSource": "Źródło wierszy",
@@ -2872,8 +2892,15 @@
       "dotted": "Kropki"
     },
     "FontWeight": {
+      "thin": "Cienka",
+      "extra-light": "Bardzo lekka",
+      "light": "Lekka",
       "normal": "Normalna",
-      "bold": "Pogrubiona"
+      "medium": "Średnia",
+      "semi-bold": "Półpogrubiona",
+      "bold": "Pogrubiona",
+      "extra-bold": "Bardzo gruba",
+      "heavy": "Czarna"
     },
     "ShowDatePicker": {
       "forDates": "Dla dat",

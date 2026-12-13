@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidthPx, layoutSavable, linkLook, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
+import { columnWidthPx, headingFitPx, layoutSavable, linkLook, rowHeightPx, storedPx, toTwips, withQuerySheet, withQueryWidths } from './sheet-layout';
 
 describe('sheet-layout', () => {
+  it('headingFitPx: the standard width, widened to the heading', () => {
+    expect(headingFitPx(96, 40)).toBe(96);
+    expect(headingFitPx(96, 120.2)).toBe(165);
+    expect(headingFitPx(96, 9000)).toBe(2112);
+  });
   it('storedPx: integer twips > 0 to px, else undefined', () => {
     expect(storedPx(1500)).toBe(100);
     for (const v of [0, -1, 1.5, 'x', undefined, null]) expect(storedPx(v)).toBeUndefined();

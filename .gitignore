@@ -18,6 +18,9 @@ dist-web/
 
 # Demo base built by scripts/demo-base.mjs (6 MB, dates follow the build day): regenerate it, never commit it
 samples/SummitCycles.basecraft
+# Sample bases built by scripts/samples/build-all.mjs (tutorials and Summit Cycles in templates/, downloadable templates in templates-download/): regenerate them, never commit them
+samples/templates/
+samples/templates-download/
 # Wide test base built by scripts/big-table.mjs (about 2 GB): regenerate it, never commit it
 samples/BigTable*.basecraft
 

@@ -1,6 +1,6 @@
 # Embedded fonts: sources
 
-The 24 TTF files below are shipped unmodified. Each is SIL Open Font License 1.1 data, except Caladea, which is
+The 24 static TTF files and the 13 variable TTF files (section « Variable fonts ») below are shipped unmodified. Each is SIL Open Font License 1.1 data, except Caladea, which is
 Apache License 2.0 data (contract §1.5, ruling C12); the licence of each family is in `LICENSES/`. The **SHA-256 pins the version**: `src/shared/ttf.test.ts` checks every file against
 this table, and `src/shared/font-metrics.json` is regenerated from these files with
 `BC_WRITE_FONT_METRICS=1 npx vitest run src/shared/ttf`. Version = `name` table, ID 5. Downloaded 2026-10-22.
@@ -44,6 +44,26 @@ google/fonts files are taken at commit `45e3d5269e4a17d823f6d84470bc084dc5ae46f6
 | Inter-Italic.ttf | Version 4.001;git-9221beed3 | bbc051dd204b5019a1aa0bc0ae2aa8a05ab13e7a3f979fa357631dc7feb6833a | `Inter-4.1.zip`, path `extras/ttf/Inter-Italic.ttf` |
 | Inter-BoldItalic.ttf | Version 4.001;git-9221beed3 | 948405a16cdc62701da5f4005ed068ca5f4d27061d98f7974ccfc37831d9581d | `Inter-4.1.zip`, path `extras/ttf/Inter-BoldItalic.ttf` |
 
+## Variable fonts
+
+Added 2026-12-12, all SIL OFL 1.1, from google/fonts at commit `97b86ff6f36da243cc5de16185f9e82eebec2970` (`ofl/<family>/`). One file serves every weight (100 to 900); Archivo Black and Instrument Serif have one weight only. Report layout measures them through static 400 and 700 instances (`scripts/variable-font-instances.py`, then `BC_VARIABLE_FONT_INSTANCES=<dir> BC_WRITE_FONT_METRICS=1 npx vitest run src/shared/ttf` writes `src/shared/font-metrics-variable.json`). A family without an italic file (all but Geist, Source Serif 4, Instrument Serif) is drawn slanted by the browser and measured with its upright advances. The files are not subsetted or instanced (IBM Plex Sans has a Reserved Font Name).
+
+| File | Version | SHA-256 | Source |
+|---|---|---|---|
+| Geist.ttf | variable, google/fonts 97b86ff6f36d | 73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/geist/Geist%5Bwght%5D.ttf |
+| Geist-Italic.ttf | variable, google/fonts 97b86ff6f36d | a464348abe41a6392f18d04c0ac2ad3c26619357ff5fdd76aff3059116f45e62 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/geist/Geist-Italic%5Bwght%5D.ttf |
+| JetBrainsMono.ttf | variable, google/fonts 97b86ff6f36d | 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf |
+| SpaceGrotesk.ttf | variable, google/fonts 97b86ff6f36d | acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf |
+| ArchivoBlack-Regular.ttf | variable, google/fonts 97b86ff6f36d | dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/archivoblack/ArchivoBlack-Regular.ttf |
+| SourceSerif4.ttf | variable, google/fonts 97b86ff6f36d | 97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf |
+| SourceSerif4-Italic.ttf | variable, google/fonts 97b86ff6f36d | 15fbc7e4679489a501998c3669272637a6646388ef7e4bd77eebb5bf967a1f42 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/sourceserif4/SourceSerif4-Italic%5Bopsz%2Cwght%5D.ttf |
+| Nunito.ttf | variable, google/fonts 97b86ff6f36d | bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/nunito/Nunito%5Bwght%5D.ttf |
+| Manrope.ttf | variable, google/fonts 97b86ff6f36d | 3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/manrope/Manrope%5Bwght%5D.ttf |
+| PublicSans.ttf | variable, google/fonts 97b86ff6f36d | d75a7dc1a27eb9e336d5b33f55489d2ecb5621bf694d5c43b2415bce2ca830a8 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/publicsans/PublicSans%5Bwght%5D.ttf |
+| IBMPlexSans.ttf | variable, google/fonts 97b86ff6f36d | 3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf |
+| InstrumentSerif-Regular.ttf | variable, google/fonts 97b86ff6f36d | 498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/instrumentserif/InstrumentSerif-Regular.ttf |
+| InstrumentSerif-Italic.ttf | variable, google/fonts 97b86ff6f36d | 08939b8bdf534afec24ae0ef5e03f948940cd9a8fe08e7fecbad040e62327385 | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/instrumentserif/InstrumentSerif-Italic.ttf |
+
 ## Licences
 
 | File in `LICENSES/` | Copied from | SHA-256 |
@@ -52,6 +72,16 @@ google/fonts files are taken at commit `45e3d5269e4a17d823f6d84470bc084dc5ae46f6
 | OFL-Carlito.txt | https://raw.githubusercontent.com/google/fonts/45e3d5269e4a17d823f6d84470bc084dc5ae46f6/ofl/carlito/OFL.txt | 58402f82a7c332a700294988fe7554fbb0a63a8d27ccc1ee3bbc640311990a00 |
 | Apache-Caladea.txt | https://www.apache.org/licenses/LICENSE-2.0.txt (the archive has no licence file; each Caladea file declares Apache-2.0 in its `name` table, IDs 13 and 14, under "Copyright (c) 2012 Huerta Tipografia", ID 0) | cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 |
 | OFL-Inter.txt | `LICENSE.txt` in `Inter-4.1.zip` | 262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a |
+| OFL-ArchivoBlack.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/archivoblack/OFL.txt | 3173acd82f8c6159b5b1037b539fcbd4edff68e65c2ea8b9412b5a5ca97b08ff |
+| OFL-Geist.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/geist/OFL.txt | 1781d2806a07d91c4edf4740b88449fab7d0eadad53f7c351b94cd4d4eb8c00f |
+| OFL-IBMPlexSans.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexsans/OFL.txt | 7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da |
+| OFL-InstrumentSerif.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/instrumentserif/OFL.txt | 129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521 |
+| OFL-JetBrainsMono.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/OFL.txt | b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d |
+| OFL-Manrope.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/manrope/OFL.txt | 58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b |
+| OFL-Nunito.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/nunito/OFL.txt | 580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65 |
+| OFL-PublicSans.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/publicsans/OFL.txt | 157a9e77f7580246e97c769490e2e977ae94399f9d30f4556015c41fe8c28bac |
+| OFL-SourceSerif4.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/sourceserif4/OFL.txt | 5f94c3fd3a23131a417ab5a0c8452de57e70c3cfb9f604d88241f7065ebf9fd9 |
+| OFL-SpaceGrotesk.txt | https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/spacegrotesk/OFL.txt | 564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72 |
 
 ## Notes
 

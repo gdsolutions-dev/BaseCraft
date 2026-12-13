@@ -362,6 +362,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   const shownError = useRef<unknown>(undefined);
   const subs = useRef(new Map<string, RunnerApi>());   // the subform controls' forms, by control name
   const subForms = useRef(new Map<string, FormInstance>());   // those forms as Python reaches them, there before they show (their On Open)
+  const rowMove = useRef<{ row: number; done: Promise<boolean> } | null>(null);   // the last move to a row, for the click that made it (ContinuousFormView)
   const typedIn = useRef(new Set<string>());           // text boxes and combos typed in since they got the focus (their update events)
   const editMode = useRef<string | null>(null);        // R3: the control in edit mode (typed into, clicked into, F2); none: navigation
   const entered = useRef<string | null>(null);         // the control whose Enter has fired and whose Exit has not
@@ -579,6 +580,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
         }
       };
       scopeRun.current = { key, p: (async () => {
+        await null;   // the memo below is set first: `live()` is read from the first page on, so it must not run inside this object literal
         if (!r || !inf) return null;
         const got = await computeAggregates(aggs.specs, inf.fields, pages(), base);
         return live() ? new Map(aggs.specs.map((a, i) => [aggKey(a), got[i]!])) : null;
@@ -1876,6 +1878,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     focusOf: (n) => { lastFocused.current = n; setFocused(n); },
   }), [records, JSON.stringify(ancestors), ro, active, region]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const growing = useRef(new Set<string>());   // (before the early return: the hooks keep their order)
   if (snap.status === 'error' || badLink) {
     const m = sourceError(snap.error, doc);
     return (
@@ -1888,7 +1891,6 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
   }
   if (selectionSeen.current !== shownKey) { selectionSeen.current = shownKey; selection.current = null; }
   /** A long list: the next rows (a list box scrolled to its end) or the row of a value beyond the rows read; added after the rows already shown. */
-  const growing = useRef(new Set<string>());
   const grow = (name: string, read: (l: ListState) => Promise<{ rows: LookupData['rows']; cells: SqlValue[][]; done?: boolean }> | undefined) => {
     const l = listsNow.current[name];
     const p = l && !growing.current.has(name) ? read(l) : undefined;
@@ -1909,11 +1911,15 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
     // no Edit List Items without the designers (a runtime base, a browser), on a read-only base, nor with table design off in Datasheet view (as the datasheet)
     ...(design && !ro && currentUi().datasheetDesign ? { editList: (c: ControlDef) => { const e = lists[c.name]?.edit; return e ? () => setListDlg(e) : undefined; } } : {}) };
   /** Another record, made current; then the focus on `n` there (the control clicked: already focused), else on the last control. */
-  const goRow = (i: number, n?: string) => void userAttempt(() => records.goTo(i)).then((ok) => {
-    if (!ok) return;
-    const target = n ?? lastFocused.current ?? firstStop();
-    if (target) focusLater(() => { focusCtl(target); onFocusOf(target); });
-  });
+  const goRow = (i: number, n?: string) => {
+    const done = userAttempt(() => records.goTo(i));
+    rowMove.current = { row: i, done };
+    void done.then((ok) => {
+      if (!ok) return;
+      const target = n ?? lastFocused.current ?? firstStop();
+      if (target) focusLater(() => { focusCtl(target); onFocusOf(target); });
+    });
+  };
   /** Another row of Continuous Forms or of the datasheet: its values as read (blank while its page loads), its calculations,
    *  no entry, no error; focusing one of its controls makes it current. Unbound controls show the form's value, as in Access. */
   const rowCtx = (i: number): RunCtx => {
@@ -2054,7 +2060,7 @@ function FormRunnerBody({ tab, active, readOnly, doc, records, hub, region, name
           : <FormFilterView doc={shown} info={info} ctx={host.ctx} lists={x.lists} initial={fbf} values={host.values} handle={fbfHandle} onClose={close} onApply={(tabs, where, subs, again) => void apply(tabs, where, subs, again)} initialSubs={filterRef.current.subs} picks={host.picks} onSaveQuery={(tabs) => void saveQuery(host, tabs, host.sort)} />;
       })()}
       {!fbf && view === 'single' && <SingleFormView doc={shown} x={x} root={root} onSelector={onSelector} printRows={printRows} rowCtx={rowCtx} {...nav} />}
-      {!fbf && view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} {...nav} />}
+      {!fbf && view === 'continuous' && <ContinuousFormView doc={shown} x={x} rowCtx={rowCtx} printRows={printRows} root={root} onSelector={onSelector} onRowSelector={onRowSelector} onRow={(i) => goRow(i)} rowMove={rowMove} {...nav} />}
       {!fbf && view === 'datasheet' && sheetEl(root, false)}
       {!fbf && view === 'split' && (
         <SplitFormView doc={shown}

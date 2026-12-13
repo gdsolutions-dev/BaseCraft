@@ -72,8 +72,8 @@ describe('Theme', () => {
     expect(isTheme(bad)).toBe(false);
   });
   it('built-ins', () => {
-    expect(BUILTIN_THEMES).toHaveLength(6);
-    expect(new Set(BUILTIN_THEMES.map((t) => t.name)).size).toBe(6);
+    expect(BUILTIN_THEMES.map((t) => t.name)).toEqual(['BaseCraft', 'Ardoise', 'Forêt', 'Sable', 'Océan', 'Prune',
+      'Studio', 'Nocturne', 'Brut', 'Papier', 'Dragée', 'Console', 'Grille', 'Bento', 'Guichet', 'Encre']);
     expect(DEFAULT_THEME).toBe(BUILTIN_THEMES[0]);
     for (const t of BUILTIN_THEMES) {
       expect(isTheme(t)).toBe(true);
@@ -82,6 +82,12 @@ describe('Theme', () => {
       }
       for (const f of [t.fonts.major, t.fonts.minor]) expect(EMBEDDED_FONTS.some((e) => e.family === f)).toBe(true);
     }
+  });
+  it('Text 1 reads on Background 1 (4.5:1 at least), in light and in dark, for every built-in theme', () => {
+    const lum = (h: string): number => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const ratio = (a: string, b: string): number => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+    for (const t of BUILTIN_THEMES) for (const p of [t.colors.light, t.colors.dark]) expect(ratio(p.dk1, p.lt1), t.name).toBeGreaterThanOrEqual(4.5);
   });
   it('picker order', () => {
     expect(THEME_SLOTS).toEqual(['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink']);

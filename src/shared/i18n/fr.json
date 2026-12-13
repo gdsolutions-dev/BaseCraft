@@ -475,6 +475,20 @@
     "print": "Imprimer",
     "moreDatabases": "Plus de bases de données",
     "blankDatabase": "Base de données vide",
+    "gallery": {
+      "tutorials": "Tutoriels",
+      "templates": "Modèles",
+      "all": "Tous",
+      "search": "Rechercher un modèle",
+      "clear": "Effacer la recherche",
+      "categories": "Catégories",
+      "download": "Téléchargé quand vous le choisissez",
+      "downloading": "Téléchargement, {{percent}} %",
+      "clickToCancel": "Téléchargement, {{percent}} %. Cliquez pour annuler.",
+      "blankHint": "Partir de zéro",
+      "more": "Plus de modèles",
+      "noResult": "Aucun modèle ne correspond."
+    },
     "openPage": {
       "recent": "Récent",
       "browse": "Parcourir",
@@ -602,6 +616,7 @@
     "title": "Volet de navigation",
     "search": "Rechercher…",
     "hide": "Masquer le volet de navigation (F11)",
+    "resize": "Redimensionner le volet de navigation",
     "show": "Afficher le volet de navigation (F11)",
     "tables": "Tables",
     "noMatch": "Aucun objet ne correspond.",
@@ -916,6 +931,10 @@
       "exportTimeout": "Access n’a pas répondu à temps. L’exportation a été arrêtée.",
       "exportFailed": "L’exportation vers Access a échoué. Aucun fichier n’a été conservé.",
       "newOverOpen": "Une nouvelle base ne peut pas remplacer la base ouverte. Choisissez un autre nom ou un autre dossier.",
+      "templateOffline": "Le modèle n’a pas pu être téléchargé. Vérifiez votre connexion Internet et réessayez.",
+      "templateNotFound": "Ce modèle n’est pas encore disponible pour cette version de BaseCraft.",
+      "templateCorrupt": "Le modèle téléchargé n’est pas le fichier attendu et a été écarté. Réessayez plus tard.",
+      "templateBusy": "Un autre modèle est en cours de téléchargement. Attendez qu’il soit terminé.",
       "copyCorrupt": "La copie de la base n’a pas passé le contrôle d’intégrité : elle a été supprimée. Le fichier d’origine n’a pas été modifié.",
       "copyFailed": "La copie de la base a échoué ; le fichier d’origine n’a pas été modifié. ({{detail}})",
       "copyFailed_ENOENT": "Le dossier n’existe pas. Créez-le ou choisissez un autre dossier. Le fichier d’origine n’a pas été modifié.",
@@ -2582,6 +2601,7 @@
     "HoverForeColor": "Couleur texte pointage",
     "PressedForeColor": "Couleur de texte au clic",
     "Shape": "Forme",
+    "CornerRadius": "Rayon des coins",
     "ControlSource": "Source contrôle",
     "RowSourceType": "Origine source",
     "RowSource": "Contenu",
@@ -2812,8 +2832,15 @@
       "dotted": "Pointillés"
     },
     "FontWeight": {
+      "thin": "Fin",
+      "extra-light": "Extra-léger",
+      "light": "Léger",
       "normal": "Standard",
-      "bold": "Gras"
+      "medium": "Moyen",
+      "semi-bold": "Demi-gras",
+      "bold": "Gras",
+      "extra-bold": "Extra-gras",
+      "heavy": "Noir"
     },
     "ShowDatePicker": {
       "forDates": "À certaines dates",

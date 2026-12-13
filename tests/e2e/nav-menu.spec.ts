@@ -88,7 +88,7 @@ test('C6: a table\'s context menu — Access order, access keys, placeholders, k
     await dialog.getByTestId('object-properties-description').fill('Nos clients');
     await dialog.getByTestId('object-properties-ok').click();
     await expect(dialog).toHaveCount(0);
-    await expect(item).toHaveAttribute('title', 'Nos clients');
+    await expect(item).toHaveAttribute('title', 'Clients\nNos clients'); // the full name, then the description
     await item.click({ button: 'right' });
     await page.keyboard.press('p');
     await expect(page.getByTestId('object-properties-description')).toHaveValue('Nos clients');
@@ -136,7 +136,7 @@ test('C6: a query has its Open, Design View and SQL View (A3), a form gets its i
     await expect(page.getByTestId('object-properties-modified')).not.toBeEmpty();
     await page.getByTestId('object-properties-description').fill('Saisie des clients');
     await page.getByTestId('object-properties-ok').click();
-    await expect(item).toHaveAttribute('title', 'Saisie des clients');
+    await expect(item).toHaveAttribute('title', 'Saisie\nSaisie des clients');
   } finally {
     await app.close();
   }

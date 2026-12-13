@@ -95,6 +95,26 @@ describe('run model', () => {
     expect(controlStyle(ctl('textBox', 'B', { BackStyle: 'transparent' })).background).toBe('transparent');
   });
 
+  it('nine weights: a name, or a number an older base or a tool stored', () => {
+    const w = (v: unknown) => controlStyle(ctl('label', 'W', { FontWeight: v })).fontWeight;
+    expect([w('thin'), w('light'), w('normal'), w('medium'), w('semi-bold'), w('bold'), w('extra-bold'), w('heavy'), w(300), w(undefined)]).toEqual([100, 300, 400, 500, 600, 700, 800, 900, 300, 400]);
+  });
+
+  it('a bundled variable font is drawn under its BC name, whatever the case it is typed in', () => {
+    expect(controlStyle(ctl('label', 'G', { FontName: 'geist' })).fontFamily).toBe('"BC Geist", "Geist", sans-serif');
+    expect(controlStyle(ctl('textBox', 'M', { FontName: 'JetBrains Mono' })).fontFamily).toBe('"BC JetBrains Mono", "JetBrains Mono", monospace');
+  });
+
+  it('Corner Radius: twips to px, wins over a button Shape, clips what overflows; 0 changes nothing', () => {
+    expect(controlStyle(ctl('rectangle', 'R', { CornerRadius: 300 }))).toMatchObject({ borderRadius: twipsToPx(300), overflow: 'hidden' });
+    expect(controlStyle(ctl('textBox', 'T', { CornerRadius: 150 }))).toMatchObject({ borderRadius: twipsToPx(150) });
+    expect(controlStyle(ctl('textBox', 'T', { CornerRadius: 150 })).overflow).toBeUndefined();
+    expect(controlStyle(ctl('commandButton', 'B', { Shape: 'rectangle', CornerRadius: 150 }))).toMatchObject({ borderRadius: twipsToPx(150) });
+    expect(controlStyle(ctl('commandButton', 'B', { Shape: 'rectangle' }))).toMatchObject({ borderRadius: 0 });
+    expect(controlStyle(ctl('rectangle', 'R')).borderRadius).toBeUndefined();
+    expect(controlStyle(ctl('checkBox', 'C', { CornerRadius: 300 })).borderRadius).toBeUndefined();   // not a kind that has it
+  });
+
   it('enabled/locked', () => {
     expect(controlEnabled(bound('N°'), snap, sf('N°', 'autoNumber'))).toEqual({ disabled: false, readOnly: true });
     expect(controlEnabled(bound('Nom', { Enabled: false }), snap, sf('Nom', 'shortText')).disabled).toBe(true);

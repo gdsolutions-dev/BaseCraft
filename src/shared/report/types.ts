@@ -13,7 +13,8 @@ import type { ChartData } from '../chart/query';
 import type { ChartSpec } from '../chart/spec';
 
 /** A font as typed in a property sheet; `name` may be any font, portable or not. */
-export interface FontSpec { name: string /* nom saisi */; size: number /* pt */; bold: boolean; italic: boolean; underline: boolean }
+export interface FontSpec { name: string /* nom saisi */; size: number /* pt */; bold: boolean; italic: boolean; underline: boolean;
+  /** CSS weight 100..900 when it is neither 400 nor 700 (absent: `bold` says it; `bold` is true from 600, which picks the bold advances and, for a font without that weight, the bold face). */ weight?: number }
 
 /** style: a line style, or a Special Effect drawn as a border (CSS outset / inset / groove / ridge); shadow: Special Effect Shadowed's offset shadow. */
 export interface Border { width: number /* twips */; color: string; style: 'solid' | 'dashed' | 'dotted' | 'outset' | 'inset' | 'groove' | 'ridge'; shadow?: true }
@@ -25,13 +26,13 @@ export interface Gridlines { top: Border | null; right: Border | null; bottom: B
 /** A drawn control, in twips relative to its band. A text line's `x`/`y` are relative to the box inside the border. */
 export type LaidOutItem =
   | { kind: 'text'; name: string; left: number; top: number; width: number; height: number; font: FontSpec; color: string; back: string | null;
-      border: Border | null; align: 'left' | 'center' | 'right'; lines: { text: string; x: number; y: number; width: number }[]; grid?: Gridlines;
+      border: Border | null; /** twips, absent: square corners */ radius?: number; align: 'left' | 'center' | 'right'; lines: { text: string; x: number; y: number; width: number }[]; grid?: Gridlines;
       /** A Rich Text value: its HTML (sanitized when drawn), drawn instead of `lines`, which only measured it; inset = the control margins [top, right, bottom, left] */
       rich?: { html: string; inset: [number, number, number, number] } }
   | { kind: 'check'; name: string; left: number; top: number; width: number; height: number; checked: boolean | null; color: string; grid?: Gridlines }
   | { kind: 'line'; name: string; x1: number; y1: number; x2: number; y2: number; border: Border }
-  | { kind: 'rect'; name: string; left: number; top: number; width: number; height: number; border: Border | null; back: string | null; grid?: Gridlines }
-  | { kind: 'image'; name: string; left: number; top: number; width: number; height: number; src: string; sizeMode: 'clip' | 'stretch' | 'zoom'; pictureAlign?: PictureAlignment; tiling?: true; grid?: Gridlines }
+  | { kind: 'rect'; name: string; left: number; top: number; width: number; height: number; border: Border | null; back: string | null; radius?: number; grid?: Gridlines }
+  | { kind: 'image'; name: string; left: number; top: number; width: number; height: number; src: string; sizeMode: 'clip' | 'stretch' | 'zoom'; pictureAlign?: PictureAlignment; tiling?: true; radius?: number; grid?: Gridlines }
   /** Graphique : dessiné en SVG par le rendu (chartSvg) ; `fontFamily` : la police embarquée de la palette (déclarée par reportCss). */
   | { kind: 'chart'; name: string; left: number; top: number; width: number; height: number; spec: ChartSpec; data: ChartData | null;
       format: ChartFormat; palette: ChartPalette; fontFamily: string; /** The other fonts of the chart (legend, axes), embedded too. */ fontFamilies?: string[]; /** La police embarquée du titre (TitleFontName), déclarée en normal et en gras. */ titleFamily: string; /** L'aide imprimée quand rien ne se trace (ex. nuage de points sur un X texte). */ hint?: string };

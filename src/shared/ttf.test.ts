@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { FONT_ALIASES, FONT_FILES, fontFile, type FontStyleKey } from './fonts';
+import { EMBEDDED_FONTS, FONT_ALIASES, FONT_FILES, VARIABLE_FONT_FILES, VARIABLE_FONTS, fontFile, type FontStyleKey } from './fonts';
 import { metricsOf, type FontMetrics } from './font-metrics';
 import { readMetrics } from './ttf';
 import CAMBRIA from './cambria-advances.json';
 
 const FONTS_DIR = fileURLToPath(new URL('../renderer/public/fonts/', import.meta.url));
 const JSON_PATH = fileURLToPath(new URL('./font-metrics.json', import.meta.url));
+const VARIABLE_JSON_PATH = fileURLToPath(new URL('./font-metrics-variable.json', import.meta.url));
 
 const allFiles = (): string[] => Object.values(FONT_FILES).flatMap((s) => Object.values(s));
 const read = (f: string): Uint8Array => new Uint8Array(fs.readFileSync(FONTS_DIR + f));
@@ -33,8 +34,22 @@ describe('embedded TTF files', () => {
 
   it('every embedded file matches SOURCES.md sha256, and nothing else is shipped', () => {
     expect(allFiles()).toHaveLength(24);
-    expect(fs.readdirSync(FONTS_DIR).filter((f) => f.endsWith('.ttf')).sort()).toEqual(allFiles().sort());
-    for (const f of allFiles()) expect(sha256(read(f)), f).toBe(sourcesSha(f));
+    expect(VARIABLE_FONT_FILES).toHaveLength(13);
+    expect(fs.readdirSync(FONTS_DIR).filter((f) => f.endsWith('.ttf')).sort()).toEqual([...allFiles(), ...VARIABLE_FONT_FILES].sort());
+    for (const f of [...allFiles(), ...VARIABLE_FONT_FILES]) expect(sha256(read(f)), f).toBe(sourcesSha(f));
+  });
+
+  // The variable fonts are measured through static 300 to 900 instances (scripts/variable-font-instances.py), kept in font-metrics-variable.json.
+  const variableKeys = (): string[] => VARIABLE_FONT_FILES.flatMap((f) => (['ArchivoBlack-Regular.ttf', 'InstrumentSerif-Regular.ttf', 'InstrumentSerif-Italic.ttf'].includes(f) ? [400, 700] : [300, 400, 500, 600, 700, 800, 900]).map((w) => `${f.slice(0, -4)}-${w}.ttf`));
+  const instances = process.env.BC_VARIABLE_FONT_INSTANCES;
+  if (process.env.BC_WRITE_FONT_METRICS === '1' && instances) {
+    fs.writeFileSync(VARIABLE_JSON_PATH, serialize(Object.fromEntries(variableKeys().sort().map((k) => [k, stripVersion(readMetrics(new Uint8Array(fs.readFileSync(`${instances}/${k}`))))]))));
+  }
+
+  it('every variable font has metrics for its regular and bold instances, and every bundled font a metrics file', () => {
+    for (const k of variableKeys()) { const m = metricsOf(k); expect(m.upm, k).toBeGreaterThan(0); expect(m.runs.length, k).toBeGreaterThan(0); }
+    for (const { family } of EMBEDDED_FONTS) for (const bold of [false, true]) for (const italic of [false, true]) expect(metricsOf(fontFile(family, bold, italic)).upm, family).toBeGreaterThan(0);
+    expect(Object.keys(VARIABLE_FONTS).every((f) => EMBEDDED_FONTS.some((e) => e.family === f))).toBe(true);
   });
 
   it('metrics json is the parse of the files', () => {

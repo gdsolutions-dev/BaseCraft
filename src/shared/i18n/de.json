@@ -477,6 +477,20 @@
     "print": "Drucken",
     "moreDatabases": "Weitere Datenbanken",
     "blankDatabase": "Leere Datenbank",
+    "gallery": {
+      "tutorials": "Lernprogramme",
+      "templates": "Vorlagen",
+      "all": "Alle",
+      "search": "Vorlagen suchen",
+      "clear": "Suche löschen",
+      "categories": "Kategorien",
+      "download": "Wird beim Auswählen heruntergeladen",
+      "downloading": "Wird heruntergeladen, {{percent}} %",
+      "clickToCancel": "Wird heruntergeladen, {{percent}} %. Zum Abbrechen klicken.",
+      "blankHint": "Bei null anfangen",
+      "more": "Weitere Vorlagen",
+      "noResult": "Keine Vorlage passt."
+    },
     "openPage": {
       "recent": "Zuletzt verwendet",
       "browse": "Durchsuchen",
@@ -604,6 +618,7 @@
     "title": "Navigationsbereich",
     "search": "Suchen…",
     "hide": "Navigationsbereich ausblenden (F11)",
+    "resize": "Resize navigation pane",
     "show": "Navigationsbereich einblenden (F11)",
     "tables": "Tabellen",
     "noMatch": "Keine passenden Objekte.",
@@ -923,6 +938,10 @@
       "exportTimeout": "Access hat nicht rechtzeitig geantwortet. Der Export wurde abgebrochen.",
       "exportFailed": "Der Export nach Access ist fehlgeschlagen. Es wurde keine Datei behalten.",
       "newOverOpen": "Eine neue Datenbank kann die geöffnete Datenbank nicht ersetzen. Wählen Sie einen anderen Namen oder Ordner.",
+      "templateOffline": "Die Vorlage konnte nicht heruntergeladen werden. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+      "templateNotFound": "Diese Vorlage ist für diese Version von BaseCraft noch nicht verfügbar.",
+      "templateCorrupt": "Die heruntergeladene Vorlage ist nicht die erwartete Datei und wurde verworfen. Versuchen Sie es später erneut.",
+      "templateBusy": "Es wird gerade eine andere Vorlage heruntergeladen. Warten Sie, bis sie fertig ist.",
       "copyCorrupt": "Die Kopie der Datenbank hat die Integritätsprüfung nicht bestanden und wurde gelöscht. Die Originaldatei wurde nicht geändert.",
       "copyFailed": "Das Kopieren der Datenbank ist fehlgeschlagen; die Originaldatei wurde nicht geändert. ({{detail}})",
       "copyFailed_ENOENT": "Der Ordner existiert nicht. Legen Sie ihn an oder wählen Sie einen anderen Ordner. Die Originaldatei wurde nicht geändert.",
@@ -2606,6 +2625,7 @@
     "HoverForeColor": "Hovervordergrundfarbe",
     "PressedForeColor": "Vordergrundfarbe bei Gedrückt",
     "Shape": "Form",
+    "CornerRadius": "Eckenradius",
     "ControlSource": "Steuerelementinhalt",
     "RowSourceType": "Herkunftstyp",
     "RowSource": "Datensatzherkunft",
@@ -2836,8 +2856,15 @@
       "dotted": "Punkte"
     },
     "FontWeight": {
+      "thin": "Dünn",
+      "extra-light": "Extraleicht",
+      "light": "Leicht",
       "normal": "Normal",
-      "bold": "Fett"
+      "medium": "Mittel",
+      "semi-bold": "Halbfett",
+      "bold": "Fett",
+      "extra-bold": "Extrafett",
+      "heavy": "Schwarz"
     },
     "ShowDatePicker": {
       "forDates": "Für Datumsangaben",

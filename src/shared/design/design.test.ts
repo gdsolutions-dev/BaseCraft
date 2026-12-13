@@ -91,7 +91,8 @@ describe('property catalog', () => {
     expect(form.options).toEqual(['none', 'thin', 'sizable', 'dialog']);
     expect([defaultFor(form, 'form'), defaultFor(ctl, 'textBox')]).toEqual(['sizable', 'solid']);
     expect([effectiveProp({}, 'BorderStyle', 'form'), effectiveProp({}, 'BorderStyle', 'label')]).toEqual(['sizable', 'transparent']);
-    expect(byName('FontWeight').options).toEqual(['normal', 'bold']);
+    expect(byName('FontWeight').options).toEqual(['thin', 'extra-light', 'light', 'normal', 'medium', 'semi-bold', 'bold', 'extra-bold', 'heavy']);
+    expect(byName('CornerRadius')).toMatchObject({ editor: 'twips', default: 0, tab: 'format', appliesTo: ['rectangle', 'label', 'textBox', 'comboBox', 'listBox', 'subform', 'image', 'commandButton'] });
     expect(byName('BackColor').default).toBe('theme:surface');
     expect(byName('FontName').editor).toBe('font');
     expect(byName('ColumnWidths').editor).toBe('text');
@@ -269,7 +270,7 @@ describe('slot colours', () => {
 
 describe('fonts', () => {
   it('embedded fonts, case ignored', () => {
-    expect(EMBEDDED_FONTS.map((f) => f.family)).toEqual(['Liberation Sans', 'Liberation Serif', 'Liberation Mono', 'Carlito', 'Caladea', 'Inter']);
+    expect(EMBEDDED_FONTS.map((f) => f.family)).toEqual(['Liberation Sans', 'Liberation Serif', 'Liberation Mono', 'Carlito', 'Caladea', 'Inter', 'Geist', 'JetBrains Mono', 'Space Grotesk', 'Archivo Black', 'Source Serif 4', 'Nunito', 'Manrope', 'Public Sans', 'IBM Plex Sans', 'Instrument Serif']);
     expect(isEmbeddedFont('carlito')).toBe(true);
     expect(isEmbeddedFont('Arial')).toBe(false);
     expect(PROPERTY_CATALOG.find((p) => p.name === 'FontName')!.default).toBe('(Body)'); // theme reference, resolved by resolveFont

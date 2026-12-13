@@ -5,7 +5,7 @@
 import type { ControlDef } from '../../shared/design/model';
 import { effectiveProp } from '../../shared/design/properties';
 import type { Theme } from '../../shared/design/theme';
-import { resolveFont } from '../../shared/fonts';
+import { isBoldWeight, resolveFont } from '../../shared/fonts';
 import { lineHeight, measure } from '../../shared/report/text';
 import type { FontSpec } from '../../shared/report/types';
 
@@ -17,7 +17,7 @@ export function fitSize(c: ControlDef, docKind: 'form' | 'report', theme?: Theme
   const pad = PAD[c.kind];
   if (!pad) return null;
   const prop = (n: string) => effectiveProp(c.props, n, c.kind, docKind);
-  const font: FontSpec = { name: resolveFont(String(prop('FontName')), theme).family, size: Number(prop('FontSize')), bold: prop('FontWeight') === 'bold',
+  const font: FontSpec = { name: resolveFont(String(prop('FontName')), theme).family, size: Number(prop('FontSize')), bold: isBoldWeight(prop('FontWeight')),
     italic: prop('FontItalic') === true, underline: prop('FontUnderline') === true };
   const line = lineHeight(font);
   if (c.kind === 'textBox') return { height: line + pad[1] };   // Access fits a text box's height only

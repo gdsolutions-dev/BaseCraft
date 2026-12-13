@@ -212,19 +212,35 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
     }
   };
   const namedForm = (name: string): FormInstance => { const f = formNamed(name); if (!f) throw notOpen(name); return f; };
+  /** The form of a path `Top, Sub, Sub…` (a form shown in subform controls), undefined when one is not loaded. */
+  const formAt = ([top, ...subs]: string[]): FormInstance | undefined => {
+    let f = namedForm(top!);
+    for (const c of subs) { const g = f.subform(c); if (!g) return undefined; f = g; }
+    return f;
+  };
   /** The form an action acts on: the event's form, else the active tab's (a dialog when one is open: it is the active tab, R12). */
   const currentForm = (event: EventContext | undefined): FormInstance => {
     if (event?.object.kind === 'form') {
       // a form shown in a subform control: its instance (`Top␟Sub`), not an open form of its own name
-      const [top, ...subs] = (event.path ?? event.object.name).split(SUB_SEP);
-      let f = namedForm(top!);
-      for (const c of subs) f = f.subform(c) ?? ((): never => { throw notOpen(`${top} > ${subs.join(' > ')}`); })();   // not loaded (runEvent loads those it can first)
+      const f = formAt((event.path ?? event.object.name).split(SUB_SEP));
+      if (!f) throw notOpen((event.path ?? event.object.name).split(SUB_SEP).join(' > '));   // not loaded (runEvent loads those it can first)
       return f;
     }
     const tab = d.active();
     const f = tab && formOfTab(tab.id);
     if (!f) throw new Error('bc:noActiveForm');
     return f;
+  };
+
+  /** Requery: no name, the form's own source; a control of the form the macro runs in (a bare name: a subform's macro does not look in the
+   *  form that holds it, as Access); `[Forms]![F]![Control]` and `[Forms]![F]` (also `Forms!F!C`, `[Forms].[F].[C]`) another open form's control or the form. */
+  const requery = async (event: EventContext | undefined, name: string): Promise<void> => {
+    if (!name) return currentForm(event).requery(undefined);
+    if (!/^\[?Forms\]?\s*[!.]/i.test(name)) return currentForm(event).requery(name);
+    const q = /^\[?Forms\]?\s*[!.]\s*(\[[^\]]+\]|[^[\]!.\s]+)(?:\s*[!.]\s*(\[[^\]]+\]|[^[\]!.\s]+))?$/i.exec(name);
+    if (!q) throw new Error(`bc:badReference||${name}`);   // [Forms]![Form]![Control] or [Forms]![Form] expected
+    const bare = (n: string | undefined) => n?.replace(/^\[|\]$/g, '');
+    return namedForm(bare(q[1])!).requery(bare(q[2]));
   };
 
   /** [Form]! (NewRecord, Dirty) and [Screen]! (PreviousControl, ActiveControl, then Name) of the form the macro runs for; anything
@@ -385,7 +401,7 @@ export function shellHost(d: MacroShellDeps, opts: { singleStep: boolean }): Mac
         return;
       }
       case 'ShowAllRecords': return currentForm(event).showAllRecords();
-      case 'Requery': return currentForm(event).requery(a.ControlName || undefined);
+      case 'Requery': return requery(event, (a.ControlName ?? '').trim());
       case 'SaveRecord': return currentForm(event).saveRecord();
       case 'UndoRecord': return currentForm(event).undoRecord();
       case 'RefreshRecord': return currentForm(event).refreshRecord();

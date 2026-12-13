@@ -142,6 +142,8 @@ function defaultFormat(src: ControlSource, data: ReportData): string | undefined
 
 /** The gridlines a drawn item carries (nothing when none: the markup is then unchanged). */
 const grid = (c: ControlSpec) => (c.gridlines ? { grid: c.gridlines } : {});
+/** The rounded corners a drawn item carries (nothing when square: the markup is then unchanged). */
+const round = (c: ControlSpec) => (c.radius ? { radius: c.radius } : {});
 
 /** A text control's lines inside its border; Can Grow keeps every line, otherwise the lines that fit (one at least). */
 function textItem(c: ControlSpec, text: string, numeric: boolean, issues: ReportIssue[]): Extract<LaidOutItem, { kind: 'text' }> {
@@ -159,7 +161,7 @@ function textItem(c: ControlSpec, text: string, numeric: boolean, issues: Report
   const align = c.align === 'general' ? (numeric ? 'right' : 'left') : c.align;
   return { kind: 'text', name: c.name, left: c.left, top: c.top, width: c.width,
     height: c.canGrow ? Math.max(c.height, kept.length * lh + 2 * bw + mt + mb) : c.height,
-    font: c.font, color: c.color, back: c.back, border: c.border, align, ...grid(c),
+    font: c.font, color: c.color, back: c.back, border: c.border, align, ...round(c), ...grid(c),
     lines: kept.map((t, i) => {
       const w = measure(t, c.font).width;
       return { text: t, x: ml + Math.round(align === 'right' ? inner - w : align === 'center' ? (inner - w) / 2 : 0), y: mt + i * lh, width: Math.round(w) };
@@ -169,7 +171,7 @@ function textItem(c: ControlSpec, text: string, numeric: boolean, issues: Report
 /** A small box of text drawn over a control (a group's caption, a tab): `text` at `left` inside the control, on `back`. */
 function tag(c: ControlSpec, text: string, left: number, back: string, border: Border | null, issues: ReportIssue[], height = lineHeight(c.font)): Extract<LaidOutItem, { kind: 'text' }> {
   const width = Math.ceil(measure(text, c.font).width) + 120 + 2 * (border?.width ?? 0);
-  return textItem({ ...c, left: c.left + left, top: c.top, width, height, border, back, align: 'left', canGrow: false, margin: { top: 0, right: 0, bottom: 0, left: 60 }, gridlines: null },
+  return textItem({ ...c, radius: 0, left: c.left + left, top: c.top, width, height, border, back, align: 'left', canGrow: false, margin: { top: 0, right: 0, bottom: 0, left: 60 }, gridlines: null },
     text, false, issues);
 }
 
@@ -288,7 +290,7 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
         if (c.border) box.item = { kind: 'line', name: c.name, x1: c.left, x2: c.left + c.width, border: c.border,
           y1: c.slant ? c.top + c.height : c.top, y2: c.slant ? c.top : c.top + c.height };
         break;
-      case 'rectangle': box.item = { kind: 'rect', ...at, border: c.border, back: c.back, ...grid(c) }; break;
+      case 'rectangle': box.item = { kind: 'rect', ...at, border: c.border, back: c.back, ...round(c), ...grid(c) }; break;
       case 'subform': {
         // the subreport's bands for this row inside the frame (empty without a Source Object); it grows to its content
         const sub = c.sub?.source ? await ctx.sub?.(c, ctx.row) ?? null : null;
@@ -296,7 +298,7 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
         if (sub && c.canShrink && sub.height === 0) { box.shrunk = true; break; }
         const bw = c.border?.width ?? 0, w = c.width - 2 * bw;
         const height = sub && c.canGrow ? Math.max(c.height, sub.height + 2 * bw) : c.height;
-        box.item = { kind: 'rect', ...at, height, border: c.border, back: c.back, ...grid(c) };
+        box.item = { kind: 'rect', ...at, height, border: c.border, back: c.back, ...round(c), ...grid(c) };
         box.grow = height - c.height;
         // ponytail: what starts outside the frame is dropped, what straddles its edge overflows (no clip); a clipping
         // group item when a subreport wider than its control matters
@@ -304,7 +306,7 @@ export async function formatBand(s: SectionSpec, data: ReportData, ctx: BandCont
           .map((i) => moved(i, c.left + bw, c.top + bw));
         break;
       }
-      case 'image': if (c.picture) box.item = { kind: 'image', ...at, src: c.picture, sizeMode: c.sizeMode ?? 'zoom', ...(c.pictureAlign ? { pictureAlign: c.pictureAlign } : {}), ...(c.tiling ? { tiling: true } : {}), ...grid(c) }; break;
+      case 'image': if (c.picture) box.item = { kind: 'image', ...at, src: c.picture, sizeMode: c.sizeMode ?? 'zoom', ...(c.pictureAlign ? { pictureAlign: c.pictureAlign } : {}), ...(c.tiling ? { tiling: true } : {}), ...round(c), ...grid(c) }; break;
       case 'attachment': {   // the first file of the row's cell: its picture, else the file-type icon (as the form control)
         const field = c.source.kind === 'field' ? data.fields.find((f) => sameName(f.name, (c.source as { name: string }).name)) : undefined;
         const face = field && ctx.row !== null ? data.attachments?.[field.name]?.[ctx.row] : null;

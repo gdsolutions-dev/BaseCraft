@@ -475,6 +475,20 @@
     "print": "Print",
     "moreDatabases": "More databases",
     "blankDatabase": "Blank database",
+    "gallery": {
+      "tutorials": "Tutorials",
+      "templates": "Templates",
+      "all": "All",
+      "search": "Search templates",
+      "clear": "Clear the search",
+      "categories": "Categories",
+      "download": "Downloaded when you choose it",
+      "downloading": "Downloading, {{percent}} %",
+      "clickToCancel": "Downloading, {{percent}} %. Click to cancel.",
+      "blankHint": "Start from nothing",
+      "more": "More templates",
+      "noResult": "No template matches."
+    },
     "openPage": {
       "recent": "Recent",
       "browse": "Browse",
@@ -602,6 +616,7 @@
     "title": "Navigation pane",
     "search": "Search…",
     "hide": "Hide navigation pane (F11)",
+    "resize": "Resize navigation pane",
     "show": "Show navigation pane (F11)",
     "tables": "Tables",
     "noMatch": "No matching objects.",
@@ -916,6 +931,10 @@
       "exportTimeout": "Access did not answer in time. The export was stopped.",
       "exportFailed": "The export to Access failed. No file was kept.",
       "newOverOpen": "A new database cannot replace the open database. Choose another name or folder.",
+      "templateOffline": "The template could not be downloaded. Check your internet connection and try again.",
+      "templateNotFound": "This template is not available for this version of BaseCraft yet.",
+      "templateCorrupt": "The downloaded template is not the expected file and was discarded. Try again later.",
+      "templateBusy": "Another template is being downloaded. Wait for it to finish.",
       "copyCorrupt": "The copy of the database failed the integrity check: it was deleted. The original file was not changed.",
       "copyFailed": "Copying the database failed; the original file was not changed. ({{detail}})",
       "copyFailed_ENOENT": "The folder does not exist. Create it, or choose another folder. The original file was not changed.",
@@ -2581,6 +2600,7 @@
     "HoverForeColor": "Hover Fore Color",
     "PressedForeColor": "Pressed Fore Color",
     "Shape": "Shape",
+    "CornerRadius": "Corner Radius",
     "ControlSource": "Control Source",
     "RowSourceType": "Row Source Type",
     "RowSource": "Row Source",
@@ -2811,8 +2831,15 @@
       "dotted": "Dots"
     },
     "FontWeight": {
+      "thin": "Thin",
+      "extra-light": "Extra Light",
+      "light": "Light",
       "normal": "Normal",
-      "bold": "Bold"
+      "medium": "Medium",
+      "semi-bold": "Semi-bold",
+      "bold": "Bold",
+      "extra-bold": "Extra Bold",
+      "heavy": "Heavy"
     },
     "ShowDatePicker": {
       "forDates": "For dates",

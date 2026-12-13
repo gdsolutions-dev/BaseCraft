@@ -1013,7 +1013,7 @@ function Shell() {
       {session !== undefined && showBackstage && (
         <Backstage view={backstage ?? 'home'} onView={setBackstage} onBack={session ? () => setBackstage(null) : null}
           hasBase={!!session} settings={settings} updateQuestionOk={!session || quietBase}
-          onNew={() => void switchBase(api.base.create)} onTemplate={(path) => void switchBase(() => api.base.createFromTemplate(path))}
+          onNew={() => void switchBase(api.base.create)} onTemplate={(id) => void switchBase(() => api.base.createFromTemplate(id))}
           printKind={active && !active.isNew && !active.embedded && (active.kind === 'report' || (active.kind === 'form' && active.mode === 'run')) ? active.kind : null} onPrint={(c) => void printFromBackstage(c)} onOpen={(p, shift) => void openFromBackstage(p, shift)}
           onCloseBase={() => void closeBase()} readOnly={readOnly} needsRecovery={!!session?.needsRecovery} basePath={session?.path ?? null}
           forms={objects.filter((x) => x.kind === 'form').map((x) => x.name)} onStartupApplied={onStartupApplied} onNavigationOptions={design ? () => void openNavigationOptions() : undefined}

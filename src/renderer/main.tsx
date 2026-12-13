@@ -10,7 +10,9 @@ import { i18n } from './i18n';
 import { AppGuard } from './shell/ErrorGuard';
 import { trackShift } from './shell/shift-key';
 import './expr/domain-run';
+import { declareVariableFonts } from './design/bundled-fonts';
 
+declareVariableFonts();
 trackShift(window); // B3 R4: Shift held at an opening bypasses the base's startup
 
 createRoot(document.getElementById('root')!).render(

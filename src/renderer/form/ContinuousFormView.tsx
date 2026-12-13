@@ -18,13 +18,16 @@ import { scrollStyle, visibleRange } from './views';
 export interface ContinuousFormProps extends SingleFormProps {
   rowCtx(i: number): RunCtx;   // another row's context (the current row uses x)
   onRowSelector?: (i: number) => void;   // the selector of another row clicked: moves there (saving this one) and selects it
+  rowMove?: { current: { row: number; done: Promise<boolean> } | null };   // the last move to a row (goRow): done = it is current now
   onRow(i: number): void;      // another row clicked elsewhere than on a control (its selector, a label, its background)
 }
 
+/** What a click on another row ticks or chooses once that row is current (Access: the first click moves and toggles). */
+const TOGGLES = 'input[type="checkbox"], [role="radio"], .frun-toggle';
 /** What takes the focus on a click (its focus makes its row current, the form's goRow): the row's click leaves it alone. */
 const TAKES_FOCUS = 'input, textarea, button, label[for], [role="listbox"], [role="radio"], [role="tab"], [tabindex]:not([tabindex="-1"])';
 
-export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, onRowSelector, onRow, printRows }: ContinuousFormProps) {
+export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, filter, onGo, onNew, onToggleFilter, onSelector, onRowSelector, onRow, rowMove, printRows }: ContinuousFormProps) {
   const { t } = useTranslation();
   const body = useRef<HTMLDivElement>(null);
   const bound = design.recordSource !== null;   // an unbound form: one row, no selector, no navigation bar
@@ -39,6 +42,9 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
   const current = bound ? snap.index : 0;
   const [port, setPort] = useState({ top: 0, height: 0 });
   const armed = useRef<number | null>(null);   // the row a click began on while it was not current
+  const currentRef = useRef(0);
+  currentRef.current = current;
+  const replay = useRef(0);   // a key or a press elsewhere cancels the click waiting for its row
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -49,6 +55,18 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  /** The click on a check box, an option or a toggle of another row: once the row is current (the move done, not refused) the
+   *  control gets the click again, as a normal one. Found again by its place among the row's toggles (never one of a nested subform). */
+  const replayClick = (rowEl: HTMLElement, i: number, k: number) => {
+    const tok = ++replay.current;
+    const move = rowMove?.current?.row === i ? rowMove.current.done : Promise.resolve(currentRef.current === i);
+    void move.then(async (ok) => {
+      for (let n = 0; ok && n < 60 && (n === 0 || currentRef.current !== i); n++) await new Promise((r) => requestAnimationFrame(r));
+      if (!ok || tok !== replay.current || currentRef.current !== i) return;
+      const own = rowEl.closest('.frun');
+      [...rowEl.querySelectorAll<HTMLElement>(TOGGLES)].filter((el) => el.closest('.frun') === own)[k]?.click();
+    });
+  };
   // the current record kept in view (navigation, Tab past the last control, a new record)
   useLayoutEffect(() => {
     const el = body.current;
@@ -79,7 +97,7 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
           // ponytail: one spacer as tall as every row; Chromium caps an element near 33.5 M px (about 800 000 rows of 40 px),
           // beyond that the last rows cannot be scrolled to: scale the scroll position if forms ever get that many
           // any press forgets the last one's row: a right click or a drag released elsewhere never swallows the next click
-          <div className="frun-rows" style={{ height: count * rowH, width: width + (selectors ? 18 : 0) }} onMouseDownCapture={() => { armed.current = null; }}>
+          <div className="frun-rows" style={{ height: count * rowH, width: width + (selectors ? 18 : 0) }} onMouseDownCapture={() => { armed.current = null; replay.current++; }} onKeyDownCapture={() => { replay.current++; }}>
             {rows.map((i) => (
               <div key={i} className={effectiveProp(doc.props, 'DividingLines', 'form') === true ? 'frun-detail frun-row frun-divided' : 'frun-detail frun-row'} data-testid={`form-row-${i}`} data-current={i === current} data-row-other={i === current ? undefined : ''}
                 style={{ top: i * rowH }}
@@ -91,9 +109,15 @@ export function ContinuousFormView({ doc: design, x, rowCtx, root, messages, fil
                   if (onRowSelector && (e.target as Element).closest('.frun-selector')) onRowSelector(i); else onRow(i);
                 }}
                 onClickCapture={(e) => {
-                  // a click begun on another row only moves to it: never a check box ticked or an option chosen by it (the
+                  // a click begun on another row moves to it, and its check box, option or toggle gets the click once it is current (the
                   // row may already be current when the click ends)
-                  if (armed.current === i) { e.preventDefault(); e.stopPropagation(); }
+                  if (armed.current === i) {
+                    e.preventDefault(); e.stopPropagation();
+                    const t = e.target as Element, hit = t.closest(TOGGLES) ?? (t.closest('label') as HTMLLabelElement | null)?.control ?? null;
+                    const own = e.currentTarget.closest('.frun');
+                    const k = hit ? [...e.currentTarget.querySelectorAll(TOGGLES)].filter((el) => el.closest('.frun') === own).indexOf(hit) : -1;
+                    if (k >= 0) replayClick(e.currentTarget, i, k);
+                  }
                   armed.current = null;
                 }}>
                 {selectors && selectorOf(i)}

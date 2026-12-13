@@ -477,6 +477,20 @@
     "print": "Imprimir",
     "moreDatabases": "Mais bases de dados",
     "blankDatabase": "Base de dados em branco",
+    "gallery": {
+      "tutorials": "Tutoriais",
+      "templates": "Modelos",
+      "all": "Todos",
+      "search": "Pesquisar modelos",
+      "clear": "Limpar a pesquisa",
+      "categories": "Categorias",
+      "download": "Transferido quando o escolher",
+      "downloading": "A transferir, {{percent}} %",
+      "clickToCancel": "A transferir, {{percent}} %. Clique para cancelar.",
+      "blankHint": "Começar do zero",
+      "more": "Mais modelos",
+      "noResult": "Nenhum modelo corresponde."
+    },
     "openPage": {
       "recent": "Recentes",
       "browse": "Procurar",
@@ -604,6 +618,7 @@
     "title": "Painel de Navegação",
     "search": "Pesquisar…",
     "hide": "Ocultar o Painel de Navegação (F11)",
+    "resize": "Resize navigation pane",
     "show": "Mostrar o Painel de Navegação (F11)",
     "tables": "Tabelas",
     "noMatch": "Nenhum objeto correspondente.",
@@ -923,6 +938,10 @@
       "exportTimeout": "O Access não respondeu a tempo. A exportação foi interrompida.",
       "exportFailed": "A exportação para o Access falhou. Nenhum ficheiro foi mantido.",
       "newOverOpen": "Um novo banco de dados não pode substituir o banco de dados aberto. Escolha outro nome ou pasta.",
+      "templateOffline": "Não foi possível transferir o modelo. Verifique a sua ligação à Internet e tente novamente.",
+      "templateNotFound": "Este modelo ainda não está disponível para esta versão do BaseCraft.",
+      "templateCorrupt": "O modelo transferido não é o ficheiro esperado e foi descartado. Tente novamente mais tarde.",
+      "templateBusy": "Outro modelo está a ser transferido. Aguarde que termine.",
       "copyCorrupt": "A cópia do banco de dados falhou na verificação de integridade: ela foi excluída. O arquivo original não foi alterado.",
       "copyFailed": "A cópia do banco de dados falhou; o arquivo original não foi alterado. ({{detail}})",
       "copyFailed_ENOENT": "A pasta não existe. Crie-a ou escolha outra pasta. O arquivo original não foi alterado.",
@@ -2618,6 +2637,7 @@
     "HoverForeColor": "Cor de Primeiro Plano de Foco",
     "PressedForeColor": "Cor de Primeiro Plano Pressionada",
     "Shape": "Forma",
+    "CornerRadius": "Raio dos cantos",
     "ControlSource": "Fonte do Controle",
     "RowSourceType": "Tipo de Origem da Linha",
     "RowSource": "Origem da Linha",
@@ -2848,8 +2868,15 @@
       "dotted": "Pontos"
     },
     "FontWeight": {
+      "thin": "Fina",
+      "extra-light": "Extra leve",
+      "light": "Leve",
       "normal": "Normal",
-      "bold": "Negrito"
+      "medium": "Média",
+      "semi-bold": "Seminegrito",
+      "bold": "Negrito",
+      "extra-bold": "Extranegrito",
+      "heavy": "Preta"
     },
     "ShowDatePicker": {
       "forDates": "Para datas",

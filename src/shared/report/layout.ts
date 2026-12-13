@@ -409,7 +409,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     const put = async (f: FormattedBand, job: Job, from: number, to: number, flag?: 'repeated' | 'continued') => {
       pg.bands.push(await band(f, job, pg.y, from, to, flag));
       pg.y += to - from;
-      if (flag !== 'repeated') pg.body = true;
+      if (flag !== 'repeated' && to > from) pg.body = true;   // a band of height 0 prints nothing: a page break after it opens no blank page (Access)
       if (job.s.kind === 'detail') { pg.first ??= job.row; pg.last = job.row; }
     };
     /** Page Header (row: the page's first Detail) and Page Footer (its last), formatted now that the page is complete. */

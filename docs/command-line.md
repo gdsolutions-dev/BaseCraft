@@ -573,6 +573,7 @@ The keys allowed in `props` of a form or report document (`doc.props`), of a sec
 | `BorderWidth` | `number 0..6` | label, textBox, checkBox, comboBox, listBox, optionGroup, rectangle, line, image, subform, attachment, commandButton |
 | `BorderColor` | `color` | label, textBox, checkBox, comboBox, listBox, optionGroup, rectangle, line, image, subform, attachment, commandButton |
 | `Shape` | `rounded|rectangle` | commandButton |
+| `CornerRadius` | `number (twips)` | rectangle, label, textBox, comboBox, listBox, subform, image, commandButton |
 | `HoverColor` | `color` | commandButton |
 | `PressedColor` | `color` | commandButton |
 | `HoverForeColor` | `color` | commandButton |
@@ -599,7 +600,7 @@ The keys allowed in `props` of a form or report document (`doc.props`), of a sec
 | `ForeColor` | `color` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
 | `FontName` | `font` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
 | `FontSize` | `number 6..72` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
-| `FontWeight` | `normal|bold` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
+| `FontWeight` | `thin|extra-light|light|normal|medium|semi-bold|bold|extra-bold|heavy` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
 | `FontItalic` | `true|false` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
 | `FontUnderline` | `true|false` | label, textBox, comboBox, listBox, commandButton, toggleButton, tabControl |
 | `TextAlign` | `general|left|center|right` | label, textBox, comboBox |

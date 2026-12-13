@@ -41,6 +41,13 @@ const api: BasecraftApi = {
     licenses: () => ipcRenderer.invoke(CH.appLicenses),
     openExternal: (url) => ipcRenderer.invoke(CH.openExternal, url),
     templates: () => ipcRenderer.invoke(CH.appTemplates),
+    downloadTemplate: (id) => ipcRenderer.invoke(CH.appTemplateDownload, id),
+    cancelTemplateDownload: () => ipcRenderer.invoke(CH.appTemplateCancel),
+    onTemplateProgress: (cb) => {
+      const listener = (_e: IpcRendererEvent, p: { id: string; received: number; total: number }) => cb(p);
+      ipcRenderer.on(CH.appTemplateProgress, listener);
+      return () => { ipcRenderer.removeListener(CH.appTemplateProgress, listener); };
+    },
     fileTimes: (paths) => ipcRenderer.invoke(CH.appFileTimes, paths),
     updateState: () => ipcRenderer.invoke(CH.updateState),
     updateAnswer: (a) => ipcRenderer.invoke(CH.updateAnswer, a),
@@ -92,7 +99,7 @@ const api: BasecraftApi = {
   },
   base: {
     create: () => ipcRenderer.invoke(CH.baseCreate),
-    createFromTemplate: (path) => ipcRenderer.invoke(CH.baseCreateFromTemplate, path),
+    createFromTemplate: (id) => ipcRenderer.invoke(CH.baseCreateFromTemplate, id),
     open: (path) => ipcRenderer.invoke(CH.baseOpen, path),
     close: () => ipcRenderer.invoke(CH.baseClose),
     state: () => ipcRenderer.invoke(CH.baseState),

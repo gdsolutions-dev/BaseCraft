@@ -45,7 +45,7 @@ function PlainTextBoxCtl({ c, x, style: ownStyle }: CtlProps) {
     const r = x.results[c.name];
     value = !r ? '' : r.ok ? r.text : x.t(`form.calc.${r.code}`);
   } else if (b) {
-    const texts = controlTexts(c, b.f, b.stored, b.pending, x.display);
+    const texts = controlTexts(c, b.f, b.stored, b.pending, { ...x.display, invalid: x.errors[c.name] !== undefined });
     value = focused ? texts.edit : texts.display;
   } else if (src) {
     value = x.t('form.calc.name');

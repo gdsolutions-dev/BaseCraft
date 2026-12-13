@@ -224,3 +224,42 @@ it('the answers kept are bounded by their size, values included: a long text und
   call('DLookup', 'Memo', 'Notes', '[N°]=1');
   expect(keptCount(db)).toBe(0);   // an answer above the whole budget is not kept (the write that changed the text emptied the rest)
 });
+
+// a domain that is a GROUP BY (totals) query, a crosstab or a query with a calculated column
+const totals = (name: string, sql: string) => session.saveObject('query', name, { formatVersion: '1.0', sql }, null);
+it('a totals query as a domain: count, sum, criteria on the group field and on the aggregated column', () => {
+  totals('QTot', 'SELECT Client, Sum(Montant) AS SumOfMontant, Count(*) AS N, Sum(Montant) * 2 AS Double FROM Commandes GROUP BY Client');
+  expect(call('DCount', '*', 'QTot')).toEqual(n(3));
+  expect(call('DCount', '*', '[QTot]', '[Client]=1')).toEqual(n(1));
+  expect(call('DCount', '[Client]', 'QTot', '[SumOfMontant]>1')).toEqual(n(2));
+  expect(call('DSum', '[SumOfMontant]', 'QTot')).toEqual(expect.objectContaining({ t: 'num' }));
+  expect(call('DSum', 'N', 'QTot', 'Client<3')).toEqual(n(4));
+  expect(call('DSum', 'Double', 'QTot')).toEqual(expect.objectContaining({ t: 'num' }));
+  expect(call('DLookup', 'N', 'QTot', 'Client=2')).toEqual(n(2));
+  expect(call('DMax', 'SumOfMontant', 'QTot', 'N>1')).toEqual(expect.objectContaining({ t: 'num' }));
+  expect(call('DCount', '*', 'QTot', 'N>1 And Client>0')).toEqual(n(2));
+});
+it('a totals query with HAVING, TOP, ORDER BY and a domain function inside', () => {
+  totals('QTot2', 'SELECT Client, Sum(Montant) AS Tot, DCount("*","Clients") AS NC FROM Commandes GROUP BY Client HAVING Sum(Montant) > 0.25');
+  expect(call('DCount', '*', 'QTot2')).toEqual(n(3));
+  expect(call('DSum', 'NC', 'QTot2')).toEqual(n(12));
+  totals('QTot3', 'SELECT TOP 2 Client, Sum(Montant) AS Tot FROM Commandes GROUP BY Client ORDER BY Sum(Montant) DESC');
+  expect(call('DCount', '*', 'QTot3')).toEqual(n(2));
+  expect(call('DCount', '*', 'QTot3', 'Tot>50')).toEqual(n(1));
+  totals('QTot4', 'SELECT Clients.Ville, Count(Commandes.[N°]) AS CountOfN, Sum(Commandes.Montant) AS SumOfMontant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client GROUP BY Clients.Ville');
+  expect(call('DCount', '*', 'QTot4', "Ville='Lyon'")).toEqual(n(1));
+  expect(call('DSum', 'CountOfN', 'QTot4')).toEqual(n(5));
+  expect(call('DSum', '[SumOfMontant]', 'QTot4', 'Ville Like "L*"')).toEqual(expect.objectContaining({ t: 'num' }));
+});
+it('a totals query without GROUP BY, with no rows, or with unnamed columns as a domain', () => {
+  totals('QAll', 'SELECT Sum(Montant) AS Tot, Count(*) FROM Commandes');
+  expect(call('DCount', '*', 'QAll')).toEqual(n(1));
+  expect(call('DLookup', 'Tot', 'QAll')).toEqual(expect.objectContaining({ t: 'num' }));
+  expect(call('DLookup', 'Expr1000', 'QAll')).toEqual(n(5));
+  totals('QNone', 'SELECT Client, Sum(Montant) AS Tot FROM Commandes WHERE Montant > 1000 GROUP BY Client');
+  expect(call('DCount', '*', 'QNone')).toEqual(n(0));
+  expect(call('DSum', 'Tot', 'QNone')).toBeNull();
+  totals('QEmpty', 'SELECT Sum(Montant) AS Tot FROM Commandes WHERE Montant > 1000');
+  expect(call('DCount', '*', 'QEmpty')).toEqual(n(1));
+  expect(call('DSum', 'Tot', 'QEmpty')).toBeNull();
+});

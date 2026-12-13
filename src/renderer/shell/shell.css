@@ -140,7 +140,10 @@ button:disabled { opacity: .45; }
 .work { flex: 1; min-height: 0; display: flex; gap: var(--bc-space-2); padding: var(--bc-space-2); }
 
 /* Volet de navigation */
-.nav { position: relative; width: 236px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.nav { position: relative; width: 236px; min-width: 0; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.nav-grip { position: absolute; top: 0; bottom: 0; right: -5px; width: 6px; z-index: 5; cursor: col-resize; touch-action: none; }
+.nav-grip:focus-visible { outline: 2px solid var(--bc-accent); outline-offset: -2px; }
+.nav-grip:hover, .nav-grip:active { background: color-mix(in srgb, var(--bc-accent) 45%, transparent); }
 .nav-head { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 0 0 var(--bc-space-2); }
 .nav-filter { font-weight: 600; display: inline-flex; align-items: center; gap: var(--bc-space-1); height: 26px; padding: 0 var(--bc-space-2); border-radius: var(--bc-radius); }
 .nav-filter:hover { background: var(--hover); }
@@ -318,6 +321,25 @@ button:disabled { opacity: .45; }
 .bs-tile-art { display: flex; align-items: center; justify-content: center; width: 124px; height: 124px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: var(--bc-surface); color: var(--bc-accent); }
 .bs-tile:hover .bs-tile-art, .bs-tile:focus-visible .bs-tile-art { border-color: var(--bc-accent); }
 .bs-tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+/* File › New gallery: search and category chips on top, groups of tiles (title, one-line description) under */
+.bs-gallery { display: flex; flex-direction: column; gap: var(--bc-space-3); }
+.bs-gallery-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bc-space-3); }
+.bs-gallery-bar .bs-search { flex: 0 1 280px; }
+.bs-chips { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); }
+.bs-chip { padding: 3px 12px; border: 1px solid var(--bc-border); border-radius: 999px; background: var(--bc-surface); }
+.bs-chip:hover { border-color: var(--bc-accent); }
+.bs-chip.is-active { background: var(--bc-accent); border-color: var(--bc-accent); color: var(--bc-accent-contrast); }
+.bs-ghead { margin: var(--bc-space-4) 0 0; font-size: 14px; font-weight: 600; color: var(--bc-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.bs-gtile { width: 164px; align-items: stretch; text-align: left; }
+.bs-gtile .bs-tile-art { position: relative; width: 100%; height: 96px; }
+.bs-gtile .bs-tile-art .ic-xl { width: 36px; height: 36px; }
+.bs-gtile .bs-tile-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.bs-tile-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.35; color: var(--bc-text-muted); min-height: 2.7em; }
+.bs-gtile:disabled { opacity: 0.5; }
+.bs-tile-badge { position: absolute; top: 6px; right: 6px; display: flex; padding: 3px; border-radius: 999px; background: var(--accent-soft); color: var(--bc-accent); }
+.bs-tile-badge .ic { width: 14px; height: 14px; }
+.bs-tile-progress { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
+.bs-tile-progress > span { display: block; height: 100%; background: var(--bc-accent); transition: width 0.15s; }
 /* File › Open: Recent / Browse on the left, the search, the Files / Folders tabs and the grouped list on the right */
 .bs-openbody { display: flex; flex-wrap: wrap; gap: var(--bc-space-5); align-items: flex-start; }
 .bs-opencats { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }

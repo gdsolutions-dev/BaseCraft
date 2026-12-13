@@ -1,16 +1,16 @@
 // The options of every font list: the theme's fonts, the bundled ones (the same on every computer), then every font of this computer
 // A to Z, each name drawn in its own font. Typing finds a name by its beginning.
 import type { TFunction } from 'i18next';
-import { cssFamily, EMBEDDED_FONTS, fontFaceCss, type FontStyleKey } from '../../shared/fonts';
+import { cssFamily, EMBEDDED_FONTS, fontFaceCss, isVariableFont, type FontStyleKey } from '../../shared/fonts';
 import type { ComboOption } from './combobox-model';
 
 let faces = false;
-/** The regular face of each bundled family, declared once (under « BC … ») so the list can draw their names. */
+/** The regular face of each static bundled family (the variable ones are declared by declareVariableFonts), declared once (under « BC … ») so the list can draw their names. */
 function declareBundledFaces(): void {
   if (faces || typeof document === 'undefined') return;
   faces = true;
   const el = document.createElement('style');
-  el.textContent = fontFaceCss(EMBEDDED_FONTS.map(({ family }) => ({ family, bold: false, italic: false })), 'fonts/');
+  el.textContent = fontFaceCss(EMBEDDED_FONTS.filter(({ family }) => !isVariableFont(family)).map(({ family }) => ({ family, bold: false, italic: false })), 'fonts/');
   document.head.append(el);
 }
 

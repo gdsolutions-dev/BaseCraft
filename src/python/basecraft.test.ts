@@ -815,4 +815,10 @@ missing`).toJs()
     expect(bad("msgbox('a', 'yes_no', default=True)")).toBe('ValueError')
     expect(sent('ui.msgbox')).toHaveLength(1)
   })
+
+  it("msgbox icon='exclamation' (VBA's vbExclamation) is the warning icon", () => {
+    handler = () => 'ok'
+    run("msgbox('a', icon='exclamation')")
+    expect(calls[0]).toEqual(['ui.msgbox', ['a', 'ok', 'BaseCraft', 'warning']])
+  })
 })

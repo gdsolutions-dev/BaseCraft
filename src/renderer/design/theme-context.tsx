@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_THEME, effectiveTheme, type Mode, type Theme } from '../../shared/design/theme';
 import { Ctx, modeOf, setBaseThemeNow, useAppMode, useDocTheme } from './doc-theme';
-import { fontFaceCss } from '../../shared/fonts';
+import { fontFaceCss, isVariableFont } from '../../shared/fonts';
 import { api } from '../bridge';
 
 /** Le thème par défaut de la base ; relu quand il change et quand la base change (le défaut intégré tant que rien n'est lu). */
@@ -29,7 +29,7 @@ export function DocThemeProvider({ docProps, mode, children }: { docProps: Recor
   const theme = effectiveTheme(docProps, base);
   const value = useMemo(() => ({ theme, mode }), [theme, mode]);
   // Les polices du thème (embarquées) pour les contrôles dessinés à l'écran sous le nom « BC <famille> », comme dans l'aperçu d'un état.
-  const faces = useMemo(() => fontFaceCss([theme.fonts.major, theme.fonts.minor].flatMap((family) =>
+  const faces = useMemo(() => fontFaceCss([theme.fonts.major, theme.fonts.minor].filter((family) => !isVariableFont(family)).flatMap((family) =>
     [false, true].flatMap((bold) => [false, true].map((italic) => ({ family, bold, italic })))), 'fonts/'), [theme]);
   useEffect(() => {   // dans <head> : aucun élément de plus dans la mise en page de la vue
     const el = document.createElement('style');

@@ -56,7 +56,8 @@ describe('fontSchemes', () => {
     const mine = { ...forest!, name: 'Mien', fonts: { name: 'Mes polices', major: 'Caladea', minor: 'Inter' } };
     const e = fontSchemes(slate!, [mine], BUILTIN_THEMES);
     expect(e.map((x) => [x.section, x.scheme.name])).toEqual([
-      ['current', 'Ardoise'], ['custom', 'Mes polices'], ['builtin', 'BaseCraft'], ['builtin', 'Forêt'], ['builtin', 'Sable'], ['builtin', 'Océan'], ['builtin', 'Prune']]);
+      ['current', 'Ardoise'], ['custom', 'Mes polices'], ['builtin', 'BaseCraft'], ['builtin', 'Forêt'], ['builtin', 'Sable'], ['builtin', 'Océan'], ['builtin', 'Prune'],
+      ...['Studio', 'Nocturne', 'Brut', 'Papier', 'Dragée', 'Console', 'Grille', 'Bento', 'Guichet', 'Encre'].map((n) => ['builtin', n])]);
   });
 });
 

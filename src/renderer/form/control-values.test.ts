@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDef } from '../../shared/design/model';
 import { defaultProps, type FieldProps, type FieldType } from '../../shared/field-types';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
+import { coerce } from '../../shared/coerce';
+import { infoOf } from '../../shared/expr/library';
 import { boundField, controlMask, controlTexts, isRichBox, maskedStart, isUnbound } from './control-values';
 import { parseMask } from '../../shared/expr/input-mask';
 import { editText } from '../datasheet/datasheet-cells';
@@ -27,6 +29,30 @@ describe('controlTexts', () => {
   it('control texts use control format then field format', () => {
     expect(controlTexts(bound('Prix', { Format: 'percent' }), sf('Prix', 'number', { numberSize: 'double', format: 'fixed' }), 0.5, undefined, { locale: 'fr-FR', lang: 'fr' }).display).toBe(`50,00%`);
     expect(controlTexts(bound('Prix'), sf('Prix', 'number', { numberSize: 'double' }), 0.5, '0,7', { locale: 'fr-FR', lang: 'fr' })).toEqual({ display: '0,7', edit: '0,7' });
+  });
+  it('a pending text that reads as a value shows with the control format; one that does not stays as typed (edit text always as typed)', () => {
+    const ctx = { locale: 'fr-FR', lang: 'fr' as const };
+    expect(controlTexts(bound('P', { Format: 'fixed' }), sf('P', 'number', { numberSize: 'double' }), 1, '42', ctx)).toEqual({ display: '42,00', edit: '42' });
+    expect(controlTexts(bound('P', { Format: 'fixed' }), sf('P', 'number', { numberSize: 'double' }), 1, 'abc', ctx)).toEqual({ display: 'abc', edit: 'abc' });
+  });
+  it('a pending entry is shown as the save will store it (same coerce): 0.5 given as a number, a partial date, Percent typed or set', () => {
+    const ctx = { locale: 'fr-FR', lang: 'fr' as const };
+    const num = sf('P', 'number', { numberSize: 'double' }), dt = sf('D', 'dateTime');
+    expect(controlTexts(bound('P', { Format: 'fixed' }), num, 1, 0.5, ctx)).toEqual({ display: '0,50', edit: '0.5' });
+    // whatever coerce stores for the entry, the display is that value formatted
+    const shownAs = (c: ControlDef, f: SourceField, entry: string | number) => {
+      const r = coerce(f, entry, infoOf('fr-FR'), 'leading');
+      if (!r.ok) throw new Error('unreadable');
+      return controlTexts(c, f, r.value, undefined, ctx).display;
+    };
+    for (const entry of ['3/4', '3/4/25']) expect(controlTexts(bound('D', { Format: 'shortDate' }), dt, null, entry, ctx).display).toBe(shownAs(bound('D', { Format: 'shortDate' }), dt, entry));
+    for (const entry of ['50', '50%', 0.5]) expect(controlTexts(bound('P', { Format: 'percent' }), num, null, entry, ctx).display).toBe(shownAs(bound('P', { Format: 'percent' }), num, entry));
+  });
+  it('a blank pending entry is formatted as a Null; one the control refuses stays as typed', () => {
+    const ctx = { locale: 'fr-FR', lang: 'fr' as const };
+    const num = sf('P', 'number', { numberSize: 'double' });
+    expect(controlTexts(bound('P', { Format: '0;-0;0;"Vide"' }), num, 5, '', ctx).display).toBe('Vide');
+    expect(controlTexts(bound('P', { Format: 'fixed' }), num, 1, '42', { ...ctx, invalid: true }).display).toBe('42');
   });
   it('empty control format falls back, decimal places stored as text', () => {
     const frCtx = { locale: 'fr-FR', lang: 'fr' as const };

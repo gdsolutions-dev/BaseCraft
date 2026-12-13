@@ -60,7 +60,7 @@ const CanvasControl = memo(function CanvasControl({ c, s, sel, label, render, on
   const drawn = useMemo(() => (page === undefined ? c : { ...c, props: { ...c.props, ShownPage: page, ...(pageSel ? { PageSelected: true } : {}) } }), [c, page, pageSel]);   // the page shown is drawn, never stored
   return (
     <div data-ctl={c.name} data-testid={`ctl-${c.name}`} role="button" tabIndex={0} aria-pressed={sel} aria-label={`${c.name}, ${label}`}
-      className={`dz-ctl${sel ? ' is-sel' : ''}${CONTAINER_KINDS.includes(c.kind) ? ' is-container' : ''}`} style={{ left: px(c.left), top: px(c.top), width: px(c.width), height: px(c.height) }}
+      className={`dz-ctl${c.kind === 'line' ? ' is-line' : ''}${sel ? ' is-sel' : ''}${CONTAINER_KINDS.includes(c.kind) ? ' is-container' : ''}`} style={{ left: px(c.left), top: px(c.top), width: px(c.width), height: px(c.height) }}
       onFocus={() => onFocusCtl(c.name)}>
       {render(drawn, s)}
       {/* the large handle moves the control (and its label) */}

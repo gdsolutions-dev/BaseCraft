@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { convertAccessDesign } from '../access-design';
 import { parseAccessText } from '../access-text';
 import type { ControlDef, DesignDoc } from '../design/model';
+import { BUILTIN_THEMES } from '../design/theme';
 import { designToAccessText, type DesignContext } from './design-text';
 
 const ctx = (over: Partial<DesignContext> = {}): DesignContext => ({ kind: 'form', name: 'F', objectKind: (n) => (n === 'sub' ? 'Form' : undefined), vbaFunction: (p) => (p === 'calc_double' ? 'CalcDouble' : undefined), codeIsVba: false, hasCode: false, ...over });
@@ -26,6 +27,21 @@ const form = (): DesignDoc => ({
     ] },
     { kind: 'formFooter', height: 300, props: {}, controls: [] },
   ],
+});
+
+describe('nine weights and Corner Radius to SaveAsText', () => {
+  const doc = (props: Record<string, unknown>): DesignDoc => ({ formatVersion: '1.0', recordSource: null, props: {}, sections: [{ kind: 'detail', height: 1000, props: {}, controls: [k('label', 'L', 0, 0, { Caption: 'x', ...props })] }] });
+  it.each([['thin', 100], ['extra-light', 200], ['light', 300], ['normal', 400], ['medium', 500], ['semi-bold', 600], ['bold', 700], ['extra-bold', 800], ['heavy', 900], [300, 300], ['400', 400]])('FontWeight %s is written as %i and read back', (stored, n) => {
+    const out = designToAccessText(doc({ FontWeight: stored }), ctx(), 'F', null);
+    expect(out.text).toContain(`FontWeight =${n}`);
+    const back = convertAccessDesign(out.text, 'form');
+    expect(back.doc.sections[0]!.controls[0]!.props.FontWeight).toBe(n === 400 ? undefined : n === 700 ? 'bold' : ['thin', 'extra-light', 'light', '', 'medium', 'semi-bold', '', 'extra-bold', 'heavy'][n / 100 - 1]);
+  });
+  it('Corner Radius is not an Access property: dropped without a note, a rebuilt base never has it', () => {
+    const out = designToAccessText(doc({ CornerRadius: 300 }), ctx(), 'F', null);
+    expect(out.text).not.toContain('CornerRadius');
+    expect(convertAccessDesign(out.text, 'form').doc.sections[0]!.controls[0]!.props).not.toHaveProperty('CornerRadius');
+  });
 });
 
 describe('form to SaveAsText', () => {
@@ -124,5 +140,13 @@ describe('form to SaveAsText: texts and pictures', () => {
     const c = Object.fromEntries(r.doc.sections[0]!.controls.map((x) => [x.name, x]));
     expect(c.Run!.props).toMatchObject({ RunningSum: 'overGroup' });
     expect(c.Dup!.props).toMatchObject({ HideDuplicates: true });
+  });
+});
+
+describe('a default Line to SaveAsText', () => {
+  it('is black (0) in a dark-by-nature theme, never the theme text colour', () => {
+    const doc: DesignDoc = { formatVersion: '1.0', recordSource: null, props: {}, sections: [{ kind: 'detail', height: 1000, props: {}, controls: [k('line', 'Trait', 0, 0)] }] };
+    const out = designToAccessText(doc, ctx({ theme: BUILTIN_THEMES.find((t) => t.name === 'Nocturne')! }), 'F', null);
+    expect(out.text).toMatch(/BorderColor =0\b/);
   });
 });

@@ -309,7 +309,7 @@ test('form actions in On Load and Before Insert; SetValue raises no update event
     // SetValue on a bound control with Before / After Update: no event, the record dirty, the value saved
     await open(page, 'form', 'FValeur');
     await ctl('cmdSet').click();
-    await expect(ctl('Montant')).toHaveValue(/^42/);
+    await expect(ctl('Montant')).toHaveValue(/^42,00/);   // shown with the field's Currency format at once, not the raw 42
     await expect(shown(page, 'form-dirty')).toBeVisible();
     await ctl('cmdEnreg').click();
     await expect(shown(page, 'form-dirty')).toHaveCount(0);

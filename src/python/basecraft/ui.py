@@ -2,6 +2,7 @@ from ._bridge import call
 
 BUTTONS = ('ok', 'ok_cancel', 'yes_no', 'yes_no_cancel', 'retry_cancel', 'abort_retry_ignore')
 ICONS = (None, 'critical', 'warning', 'question', 'information')
+ICON_ALIASES = {'exclamation': 'warning'}   # VBA's vbExclamation
 
 
 _COUNT = {'ok': 1, 'ok_cancel': 2, 'yes_no': 2, 'yes_no_cancel': 3, 'retry_cancel': 2, 'abort_retry_ignore': 3}
@@ -11,6 +12,7 @@ def msgbox(prompt, buttons='ok', title='BaseCraft', icon=None, default=None):
     """`default`: the button (1-based, left to right) that has the focus when the box opens."""
     if buttons not in BUTTONS:
         raise ValueError(f'buttons must be one of {BUTTONS}')
+    icon = ICON_ALIASES.get(icon, icon)
     if icon not in ICONS:
         raise ValueError(f'icon must be one of {ICONS}')
     if default is not None and (isinstance(default, bool) or not isinstance(default, int) or not 1 <= default <= _COUNT[buttons]):

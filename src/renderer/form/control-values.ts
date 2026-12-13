@@ -53,13 +53,24 @@ export function maskedStart(mask: Mask, f: SourceField, edit: string, locale: st
 
 /** Typed text as is; otherwise the field's texts with the control's Format and DecimalPlaces winning over the field's. */
 export function controlTexts(c: ControlDef, f: SourceField, stored: SqlValue, pending: CellInput | undefined,
-  ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean }): { display: string; edit: string } {
-  if (pending !== undefined) { const t = pending === null ? '' : String(pending); return { display: t, edit: t }; }
+  ctx: { locale: string; lang: 'fr' | 'en'; fourDigitYear?: boolean; invalid?: boolean }): { display: string; edit: string } {
+  const typed = pending === undefined ? undefined : pending === null ? '' : String(pending);
+  // A pending entry is shown with the control's Format once it is left, as what the save will store (the same coerce, on the entry as given);
+  // one that does not read, or that the control refuses (`invalid`), stays as typed. A blank one is shown as a Null.
+  let shown: SqlValue = stored;
+  if (pending !== undefined) {
+    if (typed === '') shown = null;
+    else {
+      const read = ctx.invalid ? null : coerce(f, pending, infoOf(ctx.locale), 'leading');
+      if (!read?.ok) return { display: typed!, edit: typed! };
+      shown = read.value;
+    }
+  }
   const format = (typeof c.props.Format === 'string' && c.props.Format) || f.props.format;
   const props = { ...f.props, format, decimalPlaces: dp(c.props.DecimalPlaces) ?? f.props.decimalPlaces, ...(controlMask(c, f) ? { inputMask: c.props.InputMask as string } : {}),
     ...(f.type === 'longText' ? { textFormat: showsRich(c.props.TextFormat, f.props.textFormat) ? 'rich' as const : 'plain' as const } : {}) };
-  const [display, edit] = texts({ ...f, props }, stored, ctx);
-  return { display, edit };
+  const [display, edit] = texts({ ...f, props }, shown, ctx);
+  return typed !== undefined ? { display, edit: typed } : { display, edit };
 }
 
 /** A text box bound to a Long Text field shown as Rich Text (the box's Text Format, else the field's): edited and shown as its HTML subset (rich-text.ts). */

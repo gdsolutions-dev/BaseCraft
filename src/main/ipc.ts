@@ -22,7 +22,8 @@ import { readNavOptions } from '../shared/nav-view';
 import { RUNTIME_EXTENSION, isRuntimeBase } from '../shared/product';
 import { COPY_KINDS, emptySelection, selectionKey, type CopyKind } from '../shared/copy-objects';
 import { repairInProcess } from './db/repair-run';
-import { fileTimes, listTemplates } from './backstage-files';
+import { fileTimes } from './backstage-files';
+import { RELEASES_URL, downloadVerified, galleryLang, giveNewIdentity, pruneCache, resolveGallery, templateUrl, toGalleryTemplate, type Resolved } from './template-gallery';
 import { FILE_EXTENSION, checkBaseFile, createBaseFile, openBaseFile } from './db/file-format';
 import { baseFileInfo } from './file-info';
 import { exportToAccdb, type ExportOutcome } from './export/access-build';
@@ -980,15 +981,38 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (p !== null) trustBase(p);
     return p === null ? null : openBase(p, true);
   });
-  // File › New › a sample base: only a file app.templates() lists is copied (never the renderer's path), to a place the user chose, then the copy is opened
-  const templates = () => listTemplates(app.isPackaged ? join(process.resourcesPath, 'templates') : join(app.getAppPath(), 'samples'));
-  handle(CH.appTemplates, () => templates());
+  // File › New › the gallery (catalog.json): the tutorials shipped with the app, the templates downloaded on demand. Only an id of the catalog is accepted (never a path from the renderer).
+  const templatesDir = () => (e2e() && process.env.BASECRAFT_TEMPLATES_DIR) || (app.isPackaged ? join(process.resourcesPath, 'templates') : join(app.getAppPath(), 'samples', 'templates'));
+  const templatesCache = () => join(dir, 'templates', app.getVersion());
+  const gallery = () => resolveGallery(templatesDir(), templatesCache(), uiLanguage());
+  const templatesBase = () => (e2e() && process.env.BASECRAFT_TEMPLATES_URL) || RELEASES_URL;
+  let templateDownload: AbortController | null = null;
+  pruneCache(join(dir, 'templates'), app.getVersion());
+  handle(CH.appTemplates, async () => (await gallery()).map((r) => toGalleryTemplate(r, uiLanguage())));
+  handle(CH.appTemplateCancel, () => { templateDownload?.abort(); });
+  /** The file of a gallery entry, downloaded first when it is not on this computer. */
+  const fetchTemplate = async (id: unknown, progress: (r: number, t: number) => void): Promise<Resolved> => {
+    const r = typeof id === 'string' ? (await gallery()).find((x) => x.entry.id === id) : undefined;
+    if (!r) throw new TypeError('bc:invalidArgument');
+    if (r.entry.delivery === 'bundled') return r;
+    if (r.cached) return r;   // verified against the catalog; a cached file that fails is downloaded again
+    if (templateDownload) throw new Error('bc:templateBusy');
+    const ctl = templateDownload = new AbortController();
+    try {
+      const base = templatesBase(), local = base !== RELEASES_URL;
+      await downloadVerified({ url: templateUrl(base, app.getVersion(), r.entry.id, r.lang), file: r.file, dest: r.path, signal: ctl.signal, onProgress: progress,
+        ...(local ? { allowed: (u: URL) => u.host === new URL(base).host } : {}) });
+    } finally { templateDownload = null; }
+    return { ...r, cached: true };
+  };
+  handle(CH.appTemplateDownload, async (id) => {
+    await fetchTemplate(id, (received, total) => { const w = mainWindow(); if (w && !w.isDestroyed()) w.webContents.send(CH.appTemplateProgress, { id, received, total }); });
+  });
   handle(CH.appFileTimes, (paths) => fileTimes(paths, (f) => [...settings.recentFiles, ...settings.pinnedFiles].some((x) => sameFile(x, f))));
   handle(CH.baseCreateFromTemplate, async (src) => {
-    const tpl = typeof src === 'string' ? templates().find((x) => sameFile(x.path, src)) : undefined;
-    if (!tpl) throw new TypeError('bc:invalidArgument');
+    const tpl = await fetchTemplate(src, () => {});   // the window downloads first; this finds the file (and downloads it when called directly)
     if (!(await exportsMayStop())) return null;
-    const p = await pickSavePath(tpl.name + FILE_EXTENSION, await startDir());
+    const p = await pickSavePath((tpl.entry.title[galleryLang(uiLanguage())] ?? tpl.entry.title.en!) + FILE_EXTENSION, await startDir());
     if (p === null) return null;
     if (sameFile(p, tpl.path)) throw new Error('bc:sameFile'); // the template is never written to
     if (host && sameFile(p, host.opened.path)) throw new Error('bc:newOverOpen');
@@ -997,6 +1021,8 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     for (const s of ['', '-journal', '-wal', '-shm']) rmSync(p + s, { force: true }); // what an older base of that name left beside it
     await copyFile(tpl.path, p);
     await chmod(p, 0o666); // the copy keeps the read-only mode of a shipped resource (macOS, AppImage): it must open for writing
+    // every copy of a template carries the same db_uuid (the builds are byte-deterministic): a new base gets its own (trust and front-end copies are keyed by it)
+    giveNewIdentity(p, app.getVersion(), randomUUID);
     trustBase(p);
     return openBase(p);
   });

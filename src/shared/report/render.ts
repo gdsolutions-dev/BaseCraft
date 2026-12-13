@@ -22,6 +22,8 @@ const back = (c: string | null) => { const h = hex(c); return h ? `;background:$
 const STYLES = ['solid', 'dashed', 'dotted', 'outset', 'inset', 'groove', 'ridge'];
 /** A box's border declaration (Special Effect Shadowed adds its offset shadow). */
 const bd = (b: Border | null) => (b ? `;border:${stroke(b)}${b.shadow ? ';box-shadow:2px 2px 0 #808080' : ''}` : '');
+/** The rounded corners of a box (twips), none when square; its back and border follow. */
+const rad = (r: number | undefined): string => (r ? `;border-radius:${pt(r)}` : '');
 const stroke = (b: Border) => `${pt(b.width)} ${STYLES.includes(b.style) ? b.style : 'solid'} ${hex(b.color) ?? '#000000'}`;
 /** A number written raw (attribute, SVG): never anything but a number, even from a model that did not come from layout. */
 const n = (v: number): string => String(Number(v));
@@ -29,7 +31,7 @@ const n = (v: number): string => String(Number(v));
 /** The face the engine measured: an installed font whose metrics were read draws as itself, any other font that is not bundled
  *  draws in the bundled family of its kind, so drawing matches measuring (fontNotPortable says so). */
 function fontCss(f: FontSpec): string {
-  return `font-family:${reportFontFamily(f.name)};font-size:${Number(Number(f.size).toFixed(2))}pt;font-weight:${f.bold ? 700 : 400};font-style:${f.italic ? 'italic' : 'normal'}`;
+  return `font-family:${reportFontFamily(f.name)};font-size:${Number(Number(f.size).toFixed(2))}pt;font-weight:${f.weight ?? (f.bold ? 700 : 400)};font-style:${f.italic ? 'italic' : 'normal'}`;
 }
 
 const OBJECT_FIT = { clip: 'none', stretch: 'fill', zoom: 'contain' } as const;
@@ -78,7 +80,7 @@ function itemHtml(i: LaidOutItem, looks?: Looks, nextId: () => string = chartIds
       // Rich Text: the stored HTML through the allow-list, the margins as padding; every other text is escaped above
       const inner = i.rich ? sanitizeRich(i.rich.html) : lines.join('');
       const rich = i.rich ? `${lh};padding:${i.rich.inset.map(pt).join(' ')};text-align:${i.align}` : '';
-      return `<div ${attrs(i.rich ? 'bc-text bc-rich' : 'bc-text', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}`
+      return `<div ${attrs(i.rich ? 'bc-text bc-rich' : 'bc-text', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}${rad(i.radius)}`
         + `;color:${hex(i.color) ?? '#000000'};${fontCss(i.font)}${rich}`, looks)}>${inner}</div>`;
     }
     case 'check': {
@@ -96,11 +98,11 @@ function itemHtml(i: LaidOutItem, looks?: Looks, nextId: () => string = chartIds
         + `x2="${n(i.x2 - left)}" y2="${n(i.y2 - top)}" stroke="${hex(i.border.color) ?? '#000000'}" stroke-width="${bw}"${dash}/></svg>`;
     }
     case 'rect':
-      return `<div ${attrs('bc-rect', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}`, looks)}></div>`;
+      return `<div ${attrs('bc-rect', box(i.left, i.top, i.width, i.height), `${bd(i.border)}${back(i.back)}${rad(i.radius)}`, looks)}></div>`;
     case 'image':
       if (!i.src.startsWith('data:image/')) return '';
-      if (i.tiling) return `<div class="bc-img" style="${box(i.left, i.top, i.width, i.height)};${esc(cssDecl(pictureCss({ src: i.src, sizeMode: 'clip', alignment: i.pictureAlign ?? 'center', tiling: true })))}"></div>`;
-      return `<img class="bc-img" alt="" src="${esc(i.src)}" style="${box(i.left, i.top, i.width, i.height)};object-fit:${Object.hasOwn(OBJECT_FIT, i.sizeMode) ? OBJECT_FIT[i.sizeMode] : 'contain'}${i.pictureAlign ? `;object-position:${objectPosition(i.pictureAlign)}` : ''}">`;
+      if (i.tiling) return `<div class="bc-img" style="${box(i.left, i.top, i.width, i.height)};${esc(cssDecl(pictureCss({ src: i.src, sizeMode: 'clip', alignment: i.pictureAlign ?? 'center', tiling: true })))}${rad(i.radius)}"></div>`;
+      return `<img class="bc-img" alt="" src="${esc(i.src)}" style="${box(i.left, i.top, i.width, i.height)}${rad(i.radius)};object-fit:${Object.hasOwn(OBJECT_FIT, i.sizeMode) ? OBJECT_FIT[i.sizeMode] : 'contain'}${i.pictureAlign ? `;object-position:${objectPosition(i.pictureAlign)}` : ''}">`;
     case 'chart': {
       // cadre : sa largeur est en px (0 = filet de 1 px), 15 twips le px ; aucun trait quand la bordure est transparente
       const fr = chartFrame(i.format, i.palette);

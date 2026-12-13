@@ -1,10 +1,10 @@
 // The pure parts of report printing, shared by the desktop (report-print.ts, Electron) and the web server (src/server/pdf.ts, headless Chromium): what the
 // print page may load, and the name of the PDF. No Electron import.
-import { FONT_FILES } from '../shared/fonts';
+import { FONT_FILES, VARIABLE_FONT_FILES } from '../shared/fonts';
 
 export const PRINT_SCHEME = 'bc-print';
 export const PREFIX = `${PRINT_SCHEME}://doc/`;
-export const FONTS = new Set(Object.values(FONT_FILES).flatMap((f) => Object.values(f)));
+export const FONTS = new Set([...Object.values(FONT_FILES).flatMap((f) => Object.values(f)), ...VARIABLE_FONT_FILES]);
 
 /** What a bc-print URL serves: a job's document, or an embedded font file (exact allowlist). Anything else: null (404). */
 export function resolvePrintRequest(url: string, docs: ReadonlyMap<string, string>, prefix = PREFIX): { kind: 'doc'; html: string } | { kind: 'font'; file: string } | null {

@@ -387,8 +387,11 @@ export const CH = {
   scriptWaiting: 'bc:script:waiting', // main → renderer: a write waits for a script's transaction for over a second (true), or none waits any more (false)
   closeAck: 'bc:app:closeAck', // renderer → main: the close request arrived (the renderer is not hung)
   baseCreate: 'bc:base:create',
-  baseCreateFromTemplate: 'bc:base:createFromTemplate', // File › New › a sample base: a save dialog, a copy of one of app.templates() (main re-checks the path), opened
-  appTemplates: 'bc:app:templates', // the sample bases offered as templates
+  baseCreateFromTemplate: 'bc:base:createFromTemplate', // File › New › a gallery base: a save dialog, a copy of one of app.templates() (by id; main finds the file), opened
+  appTemplates: 'bc:app:templates', // the gallery: tutorials and templates of catalog.json, in the interface language
+  appTemplateDownload: 'bc:app:templateDownload', // downloads a template not on this computer yet (by id; checked against the catalog)
+  appTemplateCancel: 'bc:app:templateCancel',
+  appTemplateProgress: 'bc:app:templateProgress', // main -> renderer: { id, received, total }
   appFileTimes: 'bc:app:fileTimes', // modification times of files of the recent or pinned lists
   baseOpen: 'bc:base:open',
   baseClose: 'bc:base:close',
@@ -573,6 +576,9 @@ export interface PrintRequest { html: string; name: string; landscape: boolean }
 /** The longest `PrintRequest.html` main accepts; the renderer checks it before sending (report.tooLarge). */
 export const MAX_PRINT_HTML_CHARS = 64 * 1024 ** 2;
 
+/** A File › New tile: a tutorial or a template of catalog.json. `download`: not on this computer yet. */
+export interface GalleryTemplate { id: string; series: 'tutorial' | 'template'; order: number; icon: string; category: string; title: string; description: string; tags: string[]; download: boolean; size: number }
+
 /** Shown in File › About. The links are the only URLs the renderer may ask the main process to open. */
 export interface AppInfo {
   version: string;
@@ -634,8 +640,12 @@ export interface BasecraftApi {
     /** The third-party licence inventory shipped with the app (read by the main process, never a renderer path). */
     licenses(): Promise<LicenseEntry[]>;
     openExternal(url: string): Promise<void>;
-    /** The sample bases File › New offers as templates (read-only files shipped with the app). */
-    templates(): Promise<{ name: string; path: string }[]>;
+    /** The gallery File › New offers (catalog.json): tutorials, then templates, for the interface language. */
+    templates(): Promise<GalleryTemplate[]>;
+    /** Downloads a template that is not on this computer yet (progress through onTemplateProgress); rejects bc:templateOffline, bc:templateNotFound or bc:templateCorrupt, bc:templateCancelled when cancelled. */
+    downloadTemplate(id: string): Promise<void>;
+    cancelTemplateDownload(): Promise<void>;
+    onTemplateProgress(cb: (p: { id: string; received: number; total: number }) => void): () => void;
     /** Modification time (ms) of each path of the recent or pinned list, null for a file that is gone (or a path not in those lists). */
     fileTimes(paths: string[]): Promise<(number | null)[]>;
     /** The notice of a newer version. No request leaves the computer until updateAnswer('yes'); the web client has none (available false). */
@@ -676,8 +686,8 @@ export interface BasecraftApi {
   serve: ServeApi;
   base: {
     create(): Promise<SessionState | null>;
-    /** A copy of a template (a path from app.templates()) saved where the user chooses, then opened; null when the dialog is cancelled. */
-    createFromTemplate(path: string): Promise<SessionState | null>;
+    /** A copy of a gallery template (its id from app.templates(), downloaded first when needed) saved where the user chooses, then opened; null when the dialog is cancelled. */
+    createFromTemplate(id: string): Promise<SessionState | null>;
     /** `importSource`: an Access, Excel, text or SQLite file was picked; a new base was made beside it and the window opens that import on it. */
     open(path?: string): Promise<(SessionState & { importSource?: { kind: 'access' | 'excel' | 'text' | 'sqlite'; path: string } }) | null>;
     close(): Promise<void>;

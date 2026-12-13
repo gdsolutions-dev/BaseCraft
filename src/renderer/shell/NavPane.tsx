@@ -56,10 +56,15 @@ interface Props {
   selectRequest?: { kind: string; name: string; n: number } | null;
 }
 
+const NAV_KEY = 'bc.navWidth', NAV_MIN = 160, NAV_MAX = 700, NAV_DEFAULT = 236;
 export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, onOpenOptions, region, visible, onToggle, dispatch, onSelect, runtime, shortcutMenus, strip, openTabOf, tabs, selectRequest }: Props) {
   const design = activeDesign();   // null for a runtime base (.basecraftr)
   const { t } = useTranslation();
   const modal = useModal();
+  // The pane's width: dragged by its right edge, kept for next time (this machine)
+  const [navW, setNavW] = useState(() => { try { const n = Number(localStorage.getItem(NAV_KEY)); return n >= NAV_MIN && n <= NAV_MAX ? n : NAV_DEFAULT; } catch { return NAV_DEFAULT; } });
+  const grip = useRef<{ x: number; w: number } | null>(null);
+  const setNavWidth = (w: number, keep = true) => { const v = Math.round(Math.min(NAV_MAX, Math.max(NAV_MIN, w))); setNavW(v); if (keep) try { localStorage.setItem(NAV_KEY, String(v)); } catch { /* not remembered */ } };
   const [query, setQuery] = useState('');
   const [sel, setSelState] = useState<Sel.NavSel>(Sel.EMPTY_SEL);   // the objects selected (several with Ctrl and Shift), by key
   const selRef = useRef(sel);   // the model as the last key left it: the keys act on it, not on a render that may be behind or on where the DOM focus is
@@ -187,7 +192,13 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
     : x.kind === 'macro' ? runNavItem({ ...ctxOf(x), multi: undefined } as NavMenuContext /* this one alone: the selection's own Open calls this */, 'open') : dispatch({ type: 'open', kind: x.kind, name: x.name, mode: x.kind === 'table' ? 'datasheet' : x.kind === 'module' ? 'design' : 'run' });
 
   return (
-    <aside className="nav" data-testid="nav-pane" data-view={navOptions.viewBy} aria-label={t('nav.title')}>
+    <aside className="nav" data-testid="nav-pane" data-view={navOptions.viewBy} aria-label={t('nav.title')} style={{ width: navW, maxWidth: '60vw' }}>
+      <div className="nav-grip" data-testid="nav-grip" role="separator" aria-orientation="vertical" aria-label={t('nav.resize')} aria-valuenow={navW} aria-valuemin={NAV_MIN} aria-valuemax={NAV_MAX} tabIndex={0}
+        onDoubleClick={() => setNavWidth(NAV_DEFAULT)}
+        onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0; if (d) { e.preventDefault(); setNavWidth(navW + d); } }}
+        onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grip.current = { x: e.clientX, w: navW }; }}
+        onPointerMove={(e) => { if (grip.current) setNavWidth(grip.current.w + e.clientX - grip.current.x, false); }}
+        onPointerUp={() => { if (grip.current) setNavWidth(navW); grip.current = null; }} onPointerCancel={() => { grip.current = null; }} />
       <div className="nav-head" onContextMenu={(e) => { // Access: right-click on the pane's header gives the background menu
         e.preventDefault();
         if (!shortcutMenus) return;
@@ -245,7 +256,7 @@ export function NavPane({ tables, objects, readOnly, navOptions, onNavOptions, o
                   </div>
                 );
                 return (
-                <button key={itemKey(x)} data-testid={itemTestId(x)} title={x.description || x.name} draggable onDragStart={(e) => { const refs = many && sel.keys.includes(itemKey(x)) ? multiOf().items : [x]; dragged.current = refs.some((r) => isSys(r as NavObject)) ? null : { refs: refs.map((r) => ({ kind: r.kind, name: r.name, from: r.kind === x.kind && r.name === x.name ? g.id : groupOfRef(r) })), from: g.id }; startNavDrag(e, x, many ? multiOf().items : undefined); }}
+                <button key={itemKey(x)} data-testid={itemTestId(x)} title={x.description ? `${x.name}\n${x.description}` : x.name} draggable onDragStart={(e) => { const refs = many && sel.keys.includes(itemKey(x)) ? multiOf().items : [x]; dragged.current = refs.some((r) => isSys(r as NavObject)) ? null : { refs: refs.map((r) => ({ kind: r.kind, name: r.name, from: r.kind === x.kind && r.name === x.name ? g.id : groupOfRef(r) })), from: g.id }; startNavDrag(e, x, many ? multiOf().items : undefined); }}
                   onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                   role="option" aria-selected={sel.keys.includes(itemKey(x))} className={`nitem${sel.keys.includes(itemKey(x)) ? ' is-selected' : ''}${x.hidden ? ' is-hidden' : ''}${x.system ? ' is-system' : ''}`}
                   onFocus={() => { const k = itemKey(x); if (selRef.current.cursor !== k) setSel({ ...selRef.current, cursor: k }); }}   // reached with Tab or by an assistive tool: Enter and Delete are for it, not for the object left

@@ -477,6 +477,20 @@
     "print": "Stampa",
     "moreDatabases": "Altri database",
     "blankDatabase": "Database vuoto",
+    "gallery": {
+      "tutorials": "Esercitazioni",
+      "templates": "Modelli",
+      "all": "Tutti",
+      "search": "Cerca modelli",
+      "clear": "Cancella la ricerca",
+      "categories": "Categorie",
+      "download": "Scaricato quando lo scegli",
+      "downloading": "Download in corso, {{percent}} %",
+      "clickToCancel": "Download in corso, {{percent}} %. Fai clic per annullare.",
+      "blankHint": "Partire da zero",
+      "more": "Altri modelli",
+      "noResult": "Nessun modello corrisponde."
+    },
     "openPage": {
       "recent": "Recenti",
       "browse": "Sfoglia",
@@ -604,6 +618,7 @@
     "title": "Riquadro di spostamento",
     "search": "Cerca…",
     "hide": "Nascondi riquadro di spostamento (F11)",
+    "resize": "Resize navigation pane",
     "show": "Mostra riquadro di spostamento (F11)",
     "tables": "Tabelle",
     "noMatch": "Nessun oggetto corrispondente.",
@@ -923,6 +938,10 @@
       "exportTimeout": "Access non ha risposto in tempo. L’esportazione è stata interrotta.",
       "exportFailed": "L’esportazione in Access non è riuscita. Nessun file è stato conservato.",
       "newOverOpen": "Un nuovo database non può sostituire il database aperto. Scegli un altro nome o un'altra cartella.",
+      "templateOffline": "Impossibile scaricare il modello. Controlla la connessione a Internet e riprova.",
+      "templateNotFound": "Questo modello non è ancora disponibile per questa versione di BaseCraft.",
+      "templateCorrupt": "Il modello scaricato non è il file previsto ed è stato scartato. Riprova più tardi.",
+      "templateBusy": "Un altro modello è in fase di download. Attendi che finisca.",
       "copyCorrupt": "La copia del database non ha superato il controllo di integrità: è stata eliminata. Il file originale non è stato modificato.",
       "copyFailed": "Copia del database non riuscita; il file originale non è stato modificato. ({{detail}})",
       "copyFailed_ENOENT": "La cartella non esiste. Crearla oppure scegliere un'altra cartella. Il file originale non è stato modificato.",
@@ -2618,6 +2637,7 @@
     "HoverForeColor": "Colore primo piano al passaggio",
     "PressedForeColor": "Colore primo piano premuto",
     "Shape": "Forma",
+    "CornerRadius": "Raggio angoli",
     "ControlSource": "Origine controllo",
     "RowSourceType": "Tipo origine riga",
     "RowSource": "Origine riga",
@@ -2848,8 +2868,15 @@
       "dotted": "Punti"
     },
     "FontWeight": {
+      "thin": "Sottile",
+      "extra-light": "Extra leggero",
+      "light": "Leggero",
       "normal": "Normale",
-      "bold": "Grassetto"
+      "medium": "Medio",
+      "semi-bold": "Semigrassetto",
+      "bold": "Grassetto",
+      "extra-bold": "Extra grassetto",
+      "heavy": "Nero"
     },
     "ShowDatePicker": {
       "forDates": "Per date",

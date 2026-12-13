@@ -64,6 +64,8 @@ const base = () => seedBase('fx-sous-formulaires', (db) => {
     subform('Saisie unique', { LinkMasterFields: 'Choix', LinkChildFields: 'Client' })]));
   seedForm(db, 'Fiche vide', formOf('Clients', [box('textBox', 'Nom', 1800, 100, { ControlSource: 'Nom', TabIndex: 0 })]));
   seedForm(db, 'Boucle', formOf('Clients', [box('textBox', 'Nom', 1800, 100, { ControlSource: 'Nom', TabIndex: 0 }), box('subform', 'Moi', 100, 1000, { SourceObject: 'Boucle' }, 4000, 2000)]));
+  // Link Child Fields names a field the subform's source does not have: its message, the form stays up
+  seedForm(db, 'Fiche lien absent', fiche('Saisie des commandes', { LinkMasterFields: 'N°', LinkChildFields: 'Absent' }));
   seedForm(db, 'Fiche orpheline', fiche('Copie des commandes', { LinkMasterFields: 'N°', LinkChildFields: 'Client' }));
   seedForm(db, 'Onglets client', formOf('Clients', [box('textBox', 'Nom', 1800, 100, { ControlSource: 'Nom', TabIndex: 0 }),
     { ...box('tabControl', 'Pages', 100, 600, { Pages: ['Commandes', 'Autre'], TabIndex: 1 }, 6000, 4000), children: [
@@ -649,6 +651,17 @@ test("a subform's new record shows the master's link value at once (Access), sav
     await expect(frame.getByTestId('form-ctl-Client')).toHaveValue('2');
     await page.getByTestId('form-ctl-Nom').click();
     await expect.poll(async () => (await rows(page, 'Commandes')).at(-1)).toEqual([3, 2, 5]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Link Child Fields missing from the subform source: the subform shows its message and the form does not crash', async () => {
+  const { app, page } = await launchApp({ args: [base()], env: FR });
+  try {
+    await page.getByTestId('nav-item-form-Fiche lien absent').dblclick();
+    await expect(page.getByTestId('form-ctl-Commandes').getByTestId('form-subform-error')).toHaveText(fr.form.subform.badLink);
+    await expect(page.getByTestId('form-ctl-Nom')).toBeVisible();
   } finally {
     await app.close();
   }

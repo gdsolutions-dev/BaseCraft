@@ -109,6 +109,16 @@ describe('readReport', () => {
     expect(one(tb('B', '[Client]')).detail!.controls[0]!.format).toBeUndefined();
     expect(one(ctl('label', 'L', { Caption: 'Titre' })).detail!.controls[0]).toMatchObject({ caption: 'Titre', source: { kind: 'none' }, back: null, border: null });
   });
+  it('reads the nine weights and the Corner Radius', () => {
+    const f = (w: unknown) => one(tb('A', 'Client', { FontWeight: w })).detail!.controls[0]!.font;
+    expect(f('light')).toMatchObject({ bold: false, weight: 300 });
+    expect(f('semi-bold')).toMatchObject({ bold: true, weight: 600 });
+    expect(f(800)).toMatchObject({ bold: true, weight: 800 });
+    expect(f('bold')).not.toHaveProperty('weight');
+    expect(f('normal')).not.toHaveProperty('weight');
+    expect(one(tb('A', 'Client', { CornerRadius: 240 })).detail!.controls[0]!.radius).toBe(240);
+    expect(one(tb('A', 'Client')).detail!.controls[0]).not.toHaveProperty('radius');
+  });
   it('reads section properties, page sections never grow', () => {
     const s = readReport(doc({ grouping: [g('Client')], sections: [sec('groupHeader', 0, [], { RepeatSection: true, ForceNewPage: 'before', BackColor: '#eeeeee' }),
       sec('pageHeader', undefined, [], { CanGrow: true, Visible: false })] }), fields);

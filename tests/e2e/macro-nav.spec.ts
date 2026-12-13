@@ -91,7 +91,7 @@ test('Navigation Pane: the Macros group, double-click runs, menu order, Rename, 
     await expect(page.getByTestId('object-properties-name')).toHaveText('MBip');
     await page.getByTestId('object-properties-description').fill('Fait un bip');
     await page.getByTestId('object-properties-ok').click();
-    await expect(item(page, 'MBip')).toHaveAttribute('title', 'Fait un bip');
+    await expect(item(page, 'MBip')).toHaveAttribute('title', 'MBip\nFait un bip'); // the full name, then the description
   } finally {
     await app.close();
   }

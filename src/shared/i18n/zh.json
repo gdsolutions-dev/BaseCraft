@@ -477,6 +477,20 @@
     "print": "打印",
     "moreDatabases": "更多数据库",
     "blankDatabase": "空白数据库",
+    "gallery": {
+      "tutorials": "教程",
+      "templates": "模板",
+      "all": "全部",
+      "search": "搜索模板",
+      "clear": "清除搜索",
+      "categories": "类别",
+      "download": "选择时下载",
+      "downloading": "正在下载，{{percent}} %",
+      "clickToCancel": "正在下载，{{percent}} %。单击可取消。",
+      "blankHint": "从空白开始",
+      "more": "更多模板",
+      "noResult": "没有匹配的模板。"
+    },
     "openPage": {
       "recent": "最近",
       "browse": "浏览",
@@ -604,6 +618,7 @@
     "title": "导航窗格",
     "search": "搜索…",
     "hide": "隐藏导航窗格 (F11)",
+    "resize": "Resize navigation pane",
     "show": "显示导航窗格 (F11)",
     "tables": "表",
     "noMatch": "没有匹配的对象。",
@@ -918,6 +933,10 @@
       "exportTimeout": "Access 未在规定时间内响应。导出已停止。",
       "exportFailed": "导出到 Access 失败。未保留任何文件。",
       "newOverOpen": "新数据库不能替换已打开的数据库。请选择其他名称或文件夹。",
+      "templateOffline": "无法下载模板。请检查网络连接后重试。",
+      "templateNotFound": "此模板暂不适用于此版本的 BaseCraft。",
+      "templateCorrupt": "下载的模板不是预期的文件，已被丢弃。请稍后重试。",
+      "templateBusy": "正在下载另一个模板。请等待其完成。",
       "copyCorrupt": "数据库副本未通过完整性检查，已被删除。原文件未更改。",
       "copyFailed": "复制数据库失败；原文件未更改。（{{detail}}）",
       "copyFailed_ENOENT": "文件夹不存在。请创建该文件夹，或选择其他文件夹。原文件未被更改。",
@@ -2588,6 +2607,7 @@
     "HoverForeColor": "悬停前景色",
     "PressedForeColor": "按下前景色",
     "Shape": "形状",
+    "CornerRadius": "圆角半径",
     "ControlSource": "控件来源",
     "RowSourceType": "行来源类型",
     "RowSource": "行来源",
@@ -2818,8 +2838,15 @@
       "dotted": "点线"
     },
     "FontWeight": {
+      "thin": "极细",
+      "extra-light": "特细",
+      "light": "细",
       "normal": "正常",
-      "bold": "加粗"
+      "medium": "中等",
+      "semi-bold": "半粗",
+      "bold": "加粗",
+      "extra-bold": "特粗",
+      "heavy": "极粗"
     },
     "ShowDatePicker": {
       "forDates": "为日期",

@@ -4,6 +4,7 @@
 // Valeurs stockées (contrat 1.4) : longueurs en twips, couleurs ColorValue (colors.ts), expressions canoniques.
 // A4 et A5 ajoutent leurs entrées en fin de tableau, seulement si le nom n'existe pas : un nom n'a qu'un descripteur.
 import { CHART_SORTS, CHART_TYPES } from '../chart/spec';
+import { FONT_WEIGHTS } from '../fonts';
 import { CONTROL_KINDS, SECTION_KINDS, type ControlKind, type SectionKind } from './model';
 
 /** `page`: a page of a tab control (an object of its own). */
@@ -113,8 +114,10 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   }),
   p('SpecialEffect', 'format', 'enum', BORDERED.filter((k) => k !== 'line' && k !== 'checkBox'), 'flat', { options: ['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled'] }), // Access's Special Effect: drawn by the form views (forms draw it as a border, reports print it as one)
   p('BorderWidth', 'format', 'number', BORDERED, 0, { min: 0, max: 6, integer: true }), // px; 0 = hairline, drawn 1 px wide as in Access
-  p('BorderColor', 'format', 'color', BORDERED, 'theme:border'),
+  p('BorderColor', 'format', 'color', BORDERED, 'theme:border', { defaults: { line: 'theme:text' } }), // a line is black like Access's (theme text)
   p('Shape', 'format', 'enum', ['commandButton'], 'rounded', { options: ['rounded', 'rectangle'], ...FORM_ONLY }), // the corners; a printed button is a rectangle
+  // Not an Access property (Save As Access drops it, Access import never sets it): the radius of the rounded corners, in twips; 0: square corners (a command button then keeps its Shape).
+  p('CornerRadius', 'format', 'twips', ['rectangle', 'label', 'textBox', 'comboBox', 'listBox', 'subform', 'image', 'commandButton'], 0),
   // A command button under the pointer, then held down (form.css .frun-looks). Absent: Hover as the button is, Pressed as Hover.
   p('HoverColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
   p('PressedColor', 'format', 'color', ['commandButton'], undefined, FORM_ONLY),
@@ -132,7 +135,7 @@ export const PROPERTY_CATALOG: PropertyDescriptor[] = [
   p('ForeColor', 'format', 'color', TEXT, 'theme:text'),
   p('FontName', 'format', 'font', TEXT, '(Body)'), // '(Body)' / '(Headings)' : polices du thème (fonts.ts resolveThemeFont); fonts.ts: EMBEDDED_FONTS first, then any name (resolveFont: not portable)
   p('FontSize', 'format', 'number', TEXT, 10, { min: 6, max: 72, integer: true }), // pt
-  p('FontWeight', 'format', 'enum', TEXT, 'normal', { options: ['normal', 'bold'] }),
+  p('FontWeight', 'format', 'enum', TEXT, 'normal', { options: [...FONT_WEIGHTS] }), // Access's nine weights by name (fonts.ts fontWeightOf: 100..900); older bases hold 'normal' or 'bold', a number is read too
   p('FontItalic', 'format', 'bool', TEXT, false),
   p('FontUnderline', 'format', 'bool', TEXT, false),
   p('TextAlign', 'format', 'enum', ['label', 'textBox', 'comboBox'], 'general', { options: ['general', 'left', 'center', 'right'] }),

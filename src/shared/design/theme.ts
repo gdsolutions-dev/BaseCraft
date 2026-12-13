@@ -95,6 +95,28 @@ export const BUILTIN_THEMES: readonly Theme[] = [
   mk('Sable', '#fffdf8 #2b2418 #f4eee1 #6a5d45 #b5762f #4f7f9a #8a9a4f #b04a3a #7a5c8f #c9a227 #9a5a1f #7a4f6a', 'Liberation Serif', 'Liberation Sans'),
   mk('Océan', '#ffffff #0f2a3a #e9f2f6 #3f6073 #0f7fa8 #1f9e8f #3a5bb5 #e0703a #7a4fa8 #d1a82b #0b6fa0 #6a4f9a', 'Carlito', 'Liberation Sans'),
   mk('Prune', '#ffffff #2a1a2e #f4edf5 #6a4f70 #8e3b8f #d1495b #2f8f83 #e1a030 #4a5fb0 #5f8a3a #8e3b8f #5a3a7a', 'Liberation Serif', 'Inter'),
+  // The ten styles of the sample bases (names are not translated). Background 1 is the page, Background 2 the panels and cards on it.
+  mk('Studio', '#f6f7f9 #14161f #ffffff #667085 #4f46e5 #0ea5e9 #16a34a #f59e0b #e11d48 #8b5cf6 #4338ca #6d28d9', 'Geist', 'Geist',
+    '#111318 #ecedf2 #1a1d26 #9aa1b2 #818cf8 #38bdf8 #4ade80 #fbbf24 #fb7185 #a78bfa #a5b4fc #c4b5fd'),
+  // Dark by nature: its light version is the look as designed, the dark one the same.
+  mk('Nocturne', '#0c0f17 #e8ebf2 #131826 #9aa3b5 #3ddbc3 #b6e86a #5eb0ff #f5b942 #ff7a90 #b794f6 #3ddbc3 #b794f6', 'Geist', 'Geist',
+    '#0c0f17 #e8ebf2 #131826 #9aa3b5 #3ddbc3 #b6e86a #5eb0ff #f5b942 #ff7a90 #b794f6 #3ddbc3 #b794f6'),
+  mk('Brut', '#fff5dc #111111 #ffffff #4a4a4a #ff6b9d #ffd23f #4dabf7 #69db7c #ff922b #b197fc #1c4fd1 #7a3db8', 'Archivo Black', 'Space Grotesk',
+    '#1b1a17 #fff5dc #26241f #c9c2ad #ff6b9d #ffd23f #4dabf7 #69db7c #ff922b #b197fc #74c0fc #d0bfff'),
+  mk('Papier', '#faf6f0 #2a211c #f1e8de #6b5d52 #b4532a #7a8f4e #3f7f8c #c9923a #8f3b4a #6b5a8f #a04722 #7a4a6a', 'Source Serif 4', 'Source Serif 4',
+    '#1f1a16 #f1e8de #2a231d #b8a999 #e0825a #a3b878 #6fb0bd #e0b667 #c9697a #9a88c0 #ec9a76 #c49ab0'),
+  mk('Dragée', '#fbf7fd #33294a #ffffff #6d6485 #7c5cdb #ff8fb1 #4fb87a #f0b429 #ff7a8a #4aa8e0 #55399f #8a4f9f', 'Nunito', 'Nunito',
+    '#1d1730 #f1ecfb #2a2142 #b4a9d0 #a58cf0 #ffa6c1 #6fd09a #f7cb5a #ff9aa6 #6fbdee #b9a6f5 #d3a6e6'),
+  mk('Console', '#101210 #d6dbd2 #181b18 #98a295 #f5b942 #7fd18b #5ec4e0 #ff7a6b #c792ea #8bd5ca #f5b942 #c792ea', 'JetBrains Mono', 'JetBrains Mono',
+    '#101210 #d6dbd2 #181b18 #98a295 #f5b942 #7fd18b #5ec4e0 #ff7a6b #c792ea #8bd5ca #f5b942 #c792ea'),
+  mk('Grille', '#ffffff #000000 #f2f2f2 #555555 #e10600 #1a1a1a #0057b8 #f2a900 #00875a #8a2be2 #c20500 #7a1f1f', 'Liberation Sans', 'Liberation Sans',
+    '#0a0a0a #f5f5f5 #1a1a1a #a8a8a8 #ff4a3d #f0f0f0 #5aa0ff #ffc233 #3dd68c #b583ff #ff6a5e #d49494'),
+  mk('Bento', '#ecebe6 #1b1c19 #ffffff #62645c #1f4d3a #d9822b #3b7ea1 #b5543c #7b6bb0 #8a9a3a #1f6b4f #6b4f8a', 'Manrope', 'Manrope',
+    '#161714 #ecebe6 #22231f #a3a59b #4fae86 #f0a45a #62a9cf #e0806a #a99ae0 #b4c45e #6fcfa5 #bfa6e0'),
+  mk('Guichet', '#ffffff #161616 #f4f6fb #4a4f5a #1a3fa8 #0b7a75 #b45309 #2f7d32 #b3261e #6b4fa3 #1a3fa8 #6b2f8f', 'Public Sans', 'Public Sans',
+    '#121620 #f1f3f8 #1b2130 #aab1c2 #7b9bf2 #3cc0b8 #f0a24a #66c06a #f27b72 #a58ae0 #8fb0ff #c49ae6'),
+  mk('Encre', '#fdfdfb #161614 #f3f3ee #6a6a64 #161614 #6a6a64 #9a9a92 #3d5a80 #8c3b3b #5a7a5a #161614 #6a6a64', 'Instrument Serif', 'IBM Plex Sans',
+    '#151513 #f1f1ec #1f1f1c #a3a39b #f1f1ec #a3a39b #75756e #8fb0e0 #e09090 #94c294 #f1f1ec #a3a39b'),
 ];
 export const DEFAULT_THEME: Theme = BUILTIN_THEMES[0]!;
 

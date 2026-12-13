@@ -9,7 +9,7 @@ import { flattenControls, type ControlDef, type ControlKind, type DesignDoc, typ
 import { ownLabel } from '../../shared/design/layout';
 import { defaultFor, effectiveProp, PROPERTY_CATALOG } from '../../shared/design/properties';
 import { sameName } from '../../shared/field-types';
-import { cssFamily, genericOf, isThemeFontRef, resolveFont } from '../../shared/fonts';
+import { cssFamily, fontWeightOf, genericOf, isThemeFontRef, resolveFont, VARIABLE_FONTS } from '../../shared/fonts';
 import type { SourceField, SourceInfo } from '../../shared/record-source';
 import { twipsToPx } from '../designer/units';
 import type { CalcResult } from './calc';
@@ -33,7 +33,7 @@ export function labelWraps(c: ControlDef): boolean {
 /** La liste `font-family` d'une référence `(Headings)` / `(Body)` : la police embarquée du thème sous son nom « BC … » (voir
  *  DocThemeProvider), puis son nom ; null pour tout autre nom (même rendu qu'avant), et pour Inter (la police de l'application). */
 export function themedFamily(name: string, f: { family: string }, generic: string): string | null {
-  return isThemeFontRef(name) && f.family !== 'Inter' ? `"${cssFamily(f.family)}", "${f.family}", ${generic}` : null;
+  return (isThemeFontRef(name) || Object.hasOwn(VARIABLE_FONTS, f.family)) && f.family !== 'Inter' ? `"${cssFamily(f.family)}", "${f.family}", ${generic}` : null;
 }
 
 const pageOf = (c: ControlDef): number => (typeof c.props.PageIndex === 'number' ? c.props.PageIndex : 0);
@@ -114,6 +114,11 @@ const EFFECT_BORDER: Record<string, CSSProperties> = {
   raised: { borderStyle: 'outset' }, sunken: { borderStyle: 'inset' }, etched: { borderStyle: 'groove' }, chiseled: { borderStyle: 'ridge' },
   shadowed: { borderStyle: 'solid', boxShadow: '2px 2px 0 #808080' },
 };
+/** Corner Radius (twips > 0): rounded corners that win over a button's Shape; what can overflow them (a picture, a label's text) is clipped; a subform rounds its own border and background and its form inside is clipped (form.css), so the scrollbar of that form is not cut by a second clip. */
+export function cornerRadius(c: ControlDef): CSSProperties {
+  const r = applies(c, 'CornerRadius') ? Number(prop(c, 'CornerRadius')) : 0;
+  return r > 0 ? { borderRadius: twipsToPx(r), ...(['rectangle', 'image', 'label'].includes(c.kind) ? { overflow: 'hidden' } : {}) } : {};
+}
 /** Colours, border and font: the same in Form view and in the Design view's preview (form-host). */
 export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
   const st: CSSProperties = {};
@@ -126,6 +131,7 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
   }
   if (applies(c, 'SpecialEffect')) { const fx = EFFECT_BORDER[String(prop(c, 'SpecialEffect'))]; if (fx) Object.assign(st, fx, fx.borderStyle === 'solid' ? { borderWidth: 1, borderColor: '#000000' } : { borderWidth: 2, borderColor: '#808080' }); }
   if (applies(c, 'Shape') && prop(c, 'Shape') === 'rectangle') st.borderRadius = 0;
+  Object.assign(st, cornerRadius(c));
   if (applies(c, 'FontName')) {
     const name = String(prop(c, 'FontName') || 'Inter');
     const f = resolveFont(name, ctx?.theme);
@@ -133,7 +139,7 @@ export function controlLook(c: ControlDef, ctx?: ThemeCtx): CSSProperties {
     Object.assign(st, {
       fontFamily: themedFamily(name, f, generic) ?? (f.family === 'Inter' ? '"Inter Variable", "Inter", sans-serif' : `"${f.family}", ${generic}`),   // the app's Inter (L9)
       fontSize: (Number(prop(c, 'FontSize')) || 10) * 4 / 3, color: color(c, 'ForeColor', ctx),
-      fontWeight: prop(c, 'FontWeight') === 'bold' ? 700 : 400, fontStyle: prop(c, 'FontItalic') === true ? 'italic' : 'normal',
+      fontWeight: fontWeightOf(prop(c, 'FontWeight')), fontStyle: prop(c, 'FontItalic') === true ? 'italic' : 'normal',
       textDecoration: prop(c, 'FontUnderline') === true ? 'underline' : 'none',
     });
   }

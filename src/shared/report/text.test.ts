@@ -13,8 +13,8 @@ const advance = (file: string, cp: number): number | undefined => {
   return undefined;
 };
 
-/** Every embedded file, as a FontSpec: family × the four styles. */
-const faces: { file: string; font: FontSpec }[] = EMBEDDED_FONTS.flatMap(({ family }) =>
+/** Every static embedded file (the variable fonts are measured through instances, ttf.test), as a FontSpec: family × the four styles. */
+const faces: { file: string; font: FontSpec }[] = EMBEDDED_FONTS.filter(({ family }) => FONT_FILES[family]).flatMap(({ family }) =>
   (['regular', 'bold', 'italic', 'boldItalic'] as const).map((k) => ({
     file: FONT_FILES[family]![k],
     font: { ...sans, name: family, bold: k === 'bold' || k === 'boldItalic', italic: k === 'italic' || k === 'boldItalic' },
@@ -65,6 +65,18 @@ describe('measure', () => {
       expect(r.missing, file).toEqual([]);
       expect(r.width, file).toBe(measure('coopération', font).width);
     }
+  });
+});
+
+describe('weights of a variable font', () => {
+  const at = (weight: number): FontSpec => ({ name: 'Nunito', size: 10, bold: weight >= 600, italic: false, underline: false, weight });
+  it('a text at 800 or 900 is measured with those weights, so a tight box wraps where the browser does', () => {
+    const t = 'Quarterly revenue by region';
+    expect(measure(t, at(900)).width).toBeGreaterThan(measure(t, at(800)).width);
+    expect(measure(t, at(800)).width).toBeGreaterThan(measure(t, at(700)).width);
+    const w = measure(t, at(700)).width + 20;   // fits at 700, not at 800
+    expect(wrap(t, at(700), w).lines).toHaveLength(1);
+    expect(wrap(t, at(800), w).lines.length).toBeGreaterThan(1);
   });
 });
 

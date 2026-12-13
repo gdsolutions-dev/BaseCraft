@@ -52,7 +52,7 @@ export const wrapInset = (font: FontSpec): number => (face(font).px ? 68 + (loca
 function face(font: FontSpec): Face {
   const local = localMetrics(font.name, font.bold, font.italic);
   if (local) return pixelFace(local, font.size, localSynthesis(font.name, font.bold, font.italic).bold);
-  const file = fontFile(font.name, font.bold, font.italic);
+  const file = fontFile(font.name, font.bold, font.italic, font.weight);
   let f = faces.get(file);
   if (!f) faces.set(file, (f = faceOf(metricsOf(file))));
   return f;

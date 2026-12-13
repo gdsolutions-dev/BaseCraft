@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { acquireLock } from '../../src/main/db/lock';
 import { createTable } from '../../src/main/db/schema';
 import { clients } from '../../src/shared/test-fixtures';
+import { galleryFixture } from './gallery-fixture';
 import { launchApp, seedBase, seedForm, seedReportsE2E } from './helpers';
 
 const days = (n: number) => Date.now() - n * 86_400_000;
@@ -22,11 +23,11 @@ function seedRecents() {
 
 test('Home: the New tiles (blank, samples) and a short recent list that leads to the Open page', async () => {
   const r = seedRecents();
-  const { app, page } = await launchApp({ userDataDir: r.userData });
+  const { app, page } = await launchApp({ userDataDir: r.userData, env: { BASECRAFT_TEMPLATES_DIR: galleryFixture().dir } });
   try {
     await expect(page.getByTestId('home-page')).toBeVisible();
     await expect(page.getByTestId('bs-new-blank')).toBeVisible();
-    await expect(page.getByTestId('bs-template-HarborRoasters')).toBeVisible();
+    await expect(page.getByTestId('bs-template-tut1')).toBeVisible();
     await expect(page.locator('[data-testid^="bs-recent-"]')).toHaveCount(3);   // recentCount
     await page.getByTestId('bs-more-databases').click();
     await expect(page.getByTestId('open-page')).toBeVisible();
@@ -45,10 +46,10 @@ test('New: the blank tile creates a base, a sample tile saves a copy where the u
     expect(existsSync(blank)).toBe(true);
   } finally { await a.app.close(); }
   const copy = join(mkdtempSync(join(tmpdir(), 'basecraft-tpl-')), 'MaCopie.basecraft');
-  const b = await launchApp({ env: { BASECRAFT_E2E_SAVE_PATH: copy } });
+  const b = await launchApp({ env: { BASECRAFT_E2E_SAVE_PATH: copy, BASECRAFT_TEMPLATES_DIR: galleryFixture().dir } });
   try {
     await b.page.getByTestId('bs-new').click();
-    await b.page.getByTestId('bs-template-HarborRoasters').click();
+    await b.page.getByTestId('bs-template-tut1').click();
     await expect(b.page.getByTestId('nav-pane')).toBeVisible();
     expect(statSync(copy).size).toBeGreaterThan(10_000);
     expect(b.page.url()).not.toContain('samples');
@@ -64,9 +65,9 @@ test('New: a sample is never copied over a base another BaseCraft has open, nor 
   const lock = acquireLock(held, 'someone-else');
   expect(lock.status).toBe('acquired');
   const before = statSync(held).size;
-  const { app, page } = await launchApp({ env: { BASECRAFT_E2E_SAVE_PATH: held } });
+  const { app, page } = await launchApp({ env: { BASECRAFT_E2E_SAVE_PATH: held, BASECRAFT_TEMPLATES_DIR: galleryFixture().dir } });
   try {
-    const run = () => page.evaluate(async () => { const b = (window as unknown as { basecraft: { app: { templates(): Promise<{ path: string }[]> }; base: { createFromTemplate(p: string): Promise<unknown> } } }).basecraft; return b.base.createFromTemplate((await b.app.templates())[0]!.path).then(() => 'ok', (e: Error) => e.message); });
+    const run = () => page.evaluate(async () => { const b = (window as unknown as { basecraft: { app: { templates(): Promise<{ id: string }[]> }; base: { createFromTemplate(p: string): Promise<unknown> } } }).basecraft; return b.base.createFromTemplate((await b.app.templates())[0]!.id).then(() => 'ok', (e: Error) => e.message); });
     expect(await run()).toMatch(/bc:targetInUse/);
     expect(statSync(held).size).toBe(before);
   } finally { if (lock.status === 'acquired') lock.lock.release(); await app.close(); }

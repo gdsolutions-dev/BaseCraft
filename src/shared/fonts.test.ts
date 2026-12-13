@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMBEDDED_FONTS, FONT_FILES, clearLocalFaces, cssFamily, fontFaceCss, fontFile, genericOf, hasLocalFont, isFontName, isThemeFontRef, localMetrics, registerLocalFace, reportFontFamily, resolveFont, resolveThemeFont } from './fonts';
+import { EMBEDDED_FONTS, FONT_FILES, FONT_WEIGHTS, VARIABLE_FONTS, fontWeightName, fontWeightOf, isBoldWeight, isEmbeddedFont, clearLocalFaces, cssFamily, fontFaceCss, fontFile, genericOf, hasLocalFont, isFontName, isThemeFontRef, localMetrics, registerLocalFace, reportFontFamily, resolveFont, resolveThemeFont } from './fonts';
 import { BUILTIN_THEMES, DEFAULT_THEME } from './design/theme';
 import { PROPERTY_CATALOG } from './design/properties';
 
@@ -22,7 +22,7 @@ describe('theme fonts', () => {
 
 describe('embedded font files (A5)', () => {
   it('every embedded family has its four files', () => {
-    expect(Object.keys(FONT_FILES).sort()).toEqual(EMBEDDED_FONTS.map((f) => f.family).sort());
+    expect(Object.keys(FONT_FILES).sort()).toEqual(EMBEDDED_FONTS.map((f) => f.family).filter((f) => !VARIABLE_FONTS[f]).sort());
     expect(FONT_FILES['Liberation Sans']).toEqual({ regular: 'LiberationSans-Regular.ttf', bold: 'LiberationSans-Bold.ttf',
       italic: 'LiberationSans-Italic.ttf', boldItalic: 'LiberationSans-BoldItalic.ttf' });
   });
@@ -117,5 +117,49 @@ describe('isFontName', () => {
   it('accepts real family names and refuses what could break a CSS family or a stored value', () => {
     for (const ok of ['Segoe UI', 'Source Sans 3', 'MS Gothic (日本語)', "Bahnschrift SemiLight"]) expect(isFontName(ok)).toBe(true);
     for (const bad of ['', '  ', 'a"b', 'a\b', 'a;b', 'a<b', 'a{b', 'ab', 'x'.repeat(256), 3, null]) expect(isFontName(bad)).toBe(false);
+  });
+});
+
+describe('variable bundled fonts', () => {
+  const NEW = ['Geist', 'JetBrains Mono', 'Space Grotesk', 'Archivo Black', 'Source Serif 4', 'Nunito', 'Manrope', 'Public Sans', 'IBM Plex Sans', 'Instrument Serif'];
+  it('are bundled and portable', () => {
+    for (const f of NEW) { expect(isEmbeddedFont(f)).toBe(true); expect(resolveFont(f).portable).toBe(true); expect(resolveFont(f.toLowerCase()).family).toBe(f); }
+    expect(genericOf('JetBrains Mono')).toBe('monospace');
+  });
+  it('one @font-face covers every weight, and the italic file declares italic', () => {
+    expect(fontFaceCss([{ family: 'Geist', bold: true, italic: false }, { family: 'Geist', bold: false, italic: false }], 'fonts/'))
+      .toBe('@font-face{font-family:"BC Geist";src:url("fonts/Geist.ttf") format("truetype");font-weight:100 900;font-style:normal}');
+    expect(fontFaceCss([{ family: 'Source Serif 4', bold: false, italic: true }], 'f/')).toContain('url("f/SourceSerif4-Italic.ttf") format("truetype");font-weight:100 900;font-style:italic');
+    expect(fontFaceCss([{ family: 'Nunito', bold: false, italic: true }], 'f/')).toContain('url("f/Nunito.ttf")');   // no italic file: the browser slants it
+  });
+  it('are measured at the next measured weight up from the one drawn', () => {
+    expect(fontFile('Geist', false, false, 800)).toBe('Geist-800.ttf');
+    expect(fontFile('Geist', false, false, 900)).toBe('Geist-900.ttf');
+    expect(fontFile('Geist', false, false, 500)).toBe('Geist-500.ttf');
+    expect(fontFile('Geist', false, false, 100)).toBe('Geist-300.ttf');
+    expect(fontFile('Archivo Black', false, false, 800)).toBe('ArchivoBlack-Regular-700.ttf');
+    expect(fontFile('Archivo Black', false, false)).toBe('ArchivoBlack-Regular-400.ttf');
+  });
+  it('are measured with their 400 and 700 instances', () => {
+    expect(fontFile('Geist', false, false)).toBe('Geist-400.ttf');
+    expect(fontFile('Geist', true, true)).toBe('Geist-Italic-700.ttf');
+    expect(fontFile('Nunito', true, true)).toBe('Nunito-700.ttf');
+  });
+});
+
+describe('font weights', () => {
+  it('names are read whatever their case, spaces or hyphens', () => {
+    for (const n of ['Bold', 'BOLD', ' bold ']) expect(fontWeightOf(n)).toBe(700);
+    for (const n of ['semibold', 'Semi-Bold', 'semi bold', 'SEMI_BOLD']) expect(fontWeightOf(n)).toBe(600);
+    for (const n of ['extra bold', 'ExtraBold', 'extra-bold']) expect(fontWeightOf(n)).toBe(800);
+    expect(fontWeightOf('Heavy')).toBe(900);
+  });
+  it('nine names, 100 to 900', () => {
+    expect(FONT_WEIGHTS.map(fontWeightOf)).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900]);
+    expect(FONT_WEIGHTS.map((n) => fontWeightName(fontWeightOf(n)))).toEqual([...FONT_WEIGHTS]);
+  });
+  it('reads what older bases hold: normal, bold, numbers', () => {
+    expect([fontWeightOf('normal'), fontWeightOf('bold'), fontWeightOf(300), fontWeightOf('800'), fontWeightOf(undefined), fontWeightOf('x'), fontWeightOf(1000), fontWeightOf(349)]).toEqual([400, 700, 300, 800, 400, 400, 900, 300]);
+    expect([isBoldWeight('semi-bold'), isBoldWeight('medium'), isBoldWeight('bold'), isBoldWeight('normal')]).toEqual([true, false, true, false]);
   });
 });

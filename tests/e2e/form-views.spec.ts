@@ -161,11 +161,13 @@ test('Continuous Forms over 100 000 rows: virtualised rows, values and calculati
     await expect(row(4)).toHaveAttribute('data-current', 'true');
     await expect(ctl(4, 'Ville')).toBeFocused();
 
-    // a click anywhere on another row moves to it: its background, its read-only check box (not ticked by that click)
+    // a click anywhere on another row moves to it: its background, its check box (ticked by that same click, as Access does)
     await row(7).click({ position: { x: 30, y: 2 } });
     await expect(row(7)).toHaveAttribute('data-current', 'true');
     await ctl(8, 'Actif').click();
     await expect(row(8)).toHaveAttribute('data-current', 'true');
+    await expect(ctl(8, 'Actif')).toBeChecked();
+    await ctl(8, 'Actif').click();   // now on the current row: an ordinary click, unticked again
     await expect(ctl(8, 'Actif')).not.toBeChecked();
 
     // an unbound control shows the form's value on every row (Access)

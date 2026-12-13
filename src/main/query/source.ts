@@ -21,7 +21,7 @@ import { fillMulti } from './multi-read';
 import { hasRealRowid, isTableName, listTables, systemTableDesign, tableDesign } from '../db/schema';
 import { authorizedPrepare, queryError } from './authorizer';
 import { findLink } from '../links/store';
-import { compileSelect, keepsRowidOrder, orderKeys, type CompiledSelect } from './compile';
+import { compileSelect, keepsRowidOrder, orderKeys, stuckNesting, type CompiledSelect } from './compile';
 import { expandCrosstab } from './crosstab';
 import { probeNow } from './domain';   // also gives every connection its domain functions (DLookup, DCount…)
 import { scopeOf } from './scope';
@@ -141,6 +141,9 @@ export function resolve(x: QueryDb, ref: QueryRef, action = false): BoundQuery {
     const db = c.dbOf(bound.source, false); // where its tables are
     if (!inFile.every((t) => hasRealRowid(db, tableDesign(db, t))) || c.writable?.(bound.source) === false) bound.updatable = false;
   }
+  // a FROM that still nests joins to the right twice (SQLite gives its tables no rowid, however it is written): read only, as Access opens a recordset it cannot update
+  const body = bound.query.body, bsel = body.k === 'select' ? bound.selects.get(body) : undefined;
+  if (bound.updatable && body.k === 'select' && bsel && stuckNesting(bound, bsel, body.from)) bound.updatable = false;
   return bound;
 }
 

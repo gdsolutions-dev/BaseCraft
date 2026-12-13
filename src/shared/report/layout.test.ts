@@ -498,3 +498,35 @@ describe('layoutReport: columns (Page Setup > Columns)', () => {
     expect(detailsOf(r, 1)[0]!.top).toBeGreaterThanOrEqual(band('pageHeader').top + band('pageHeader').height);
   });
 });
+
+describe('force new page before the first group (no blank first page)', () => {
+  const noRH = (d: DesignDoc) => edit(d, (c) => { c.sections = c.sections.filter((s) => s.kind !== 'reportHeader'); });
+  const flat = (d: DesignDoc, kind: SectionKind) => edit(d, (c) => { sectionOf(c, kind).height = 0; sectionOf(c, kind).controls = []; });
+  const pageOnly = (r: LaidOutReport) => r.pages.filter((p) => seq(p).every((s) => s === 'pageHeader' || s === 'pageFooter'));
+  it('nothing printed in the body yet: the first group stays on page 1', async () => {
+    const r = await run(withSection(noRH(FACTURES_REPORT), 'groupHeader', { ForceNewPage: 'before' }));
+    expect(seq(r.pages[0]!).slice(0, 2)).toEqual(['pageHeader', 'groupHeader']);
+  });
+  it('a Report Header of height 0 prints nothing: the first group is on page 1, no blank page', async () => {
+    const r = await run(withSection(flat(FACTURES_REPORT, 'reportHeader'), 'groupHeader', { ForceNewPage: 'before' }));
+    expect(seq(r.pages[0]!)).toContain('groupHeader'); expect(seq(r.pages[0]!)).toContain('detail'); expect(pageOnly(r)).toEqual([]); expect(r.pages).toHaveLength(5 - 1);
+  });
+  it('a height-0 Report Header with Force New Page After opens no blank page', async () => {
+    const r = await run(withSection(flat(FACTURES_REPORT, 'reportHeader'), 'reportHeader', { ForceNewPage: 'after' }));
+    expect(pageOnly(r)).toEqual([]); expect(seq(r.pages[0]!)).toContain('groupHeader');
+  });
+  it('a height-0 group header with Keep Together and a page break before opens no blank page', async () => {
+    const r = await run(withSection(withGrouping(flat(FACTURES_REPORT, 'groupHeader'), 0, { keepTogether: 'wholeGroup' }), 'groupHeader', { ForceNewPage: 'before' }));
+    expect(pageOnly(r)).toEqual([]);
+  });
+  it('a height-0 band after real body content still forces its break', async () => {
+    const r = await run(withSection(flat(FACTURES_REPORT, 'groupHeader'), 'groupHeader', { ForceNewPage: 'before' }));
+    expect(seq(r.pages[0]!)).toEqual(['reportHeader', 'pageHeader', 'pageFooter']);   // the report header is body content: the first group starts page 2
+    expect(seq(r.pages[1]!)).toContain('detail');
+  });
+  it('an empty report with only height-0 bands closes normally', async () => {
+    const d = edit(FACTURES_REPORT, (c) => { for (const k of ['reportHeader', 'groupHeader', 'groupFooter', 'reportFooter'] as const) { sectionOf(c, k).height = 0; sectionOf(c, k).controls = []; } });
+    const r = await run(withSection(d, 'groupHeader', { ForceNewPage: 'before' }), []);
+    expect(r.pages).toHaveLength(1); expect(seq(r.pages[0]!)).toContain('pageFooter');
+  });
+});

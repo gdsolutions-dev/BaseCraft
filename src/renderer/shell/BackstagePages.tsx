@@ -1,5 +1,5 @@
 // File tab pages Access has: Home (new strip + recent), New (tiles), Open (Recent / Browse), Print. Backstage.tsx lays the menu out and picks the page.
-import { Database, Eye, FilePlus2, FolderClosed, FolderOpen, History, Pin, PinOff, Printer, Search, X, Zap } from 'lucide-react';
+import { Database, Eye, FolderClosed, FolderOpen, History, Pin, PinOff, Printer, Search, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { weekStartOf } from '../../shared/nav-view';
@@ -7,43 +7,25 @@ import { api } from '../bridge';
 import { useErrorDialog } from './Modal';
 import { folderList, groupRecent } from './open-groups';
 import type { Settings } from './Backstage';
+import { TemplateGallery } from './TemplateGallery';
 
 export const splitPath = (p: string) => {
   const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
   return { name: p.slice(i + 1), dir: p.slice(0, i) };
 };
 
-/** The tiles of File › New: a blank base, then the sample bases the app ships. A runtime window (.basecraftr) creates none. */
-function NewTiles(p: { onNew(): void; onTemplate(path: string): void }) {
+export function NewPage(p: { onNew(): void; onTemplate(id: string): void }) {
   const { t } = useTranslation();
-  const [tpl, setTpl] = useState<{ name: string; path: string }[]>([]);
-  useEffect(() => { void api.app.templates().then(setTpl, () => setTpl([])); }, []);
-  return (
-    <div className="bs-tiles" data-testid="bs-tiles">
-      <button type="button" className="bs-tile" data-testid="bs-new-blank" onClick={p.onNew}>
-        <span className="bs-tile-art"><FilePlus2 className="ic-xl" aria-hidden /></span><span className="bs-tile-name">{t('backstage.blankDatabase')}</span>
-      </button>
-      {tpl.map((x) => (
-        <button type="button" key={x.path} className="bs-tile" data-testid={`bs-template-${x.name}`} title={x.path} onClick={() => p.onTemplate(x.path)}>
-          <span className="bs-tile-art"><Database className="ic-xl" aria-hidden /></span><span className="bs-tile-name">{x.name}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <section className="bs-panel bs-wide" data-testid="new-page"><h1>{t('backstage.new')}</h1><TemplateGallery {...p} /></section>;
 }
 
-export function NewPage(p: { onNew(): void; onTemplate(path: string): void }) {
-  const { t } = useTranslation();
-  return <section className="bs-panel bs-wide" data-testid="new-page"><h1>{t('backstage.new')}</h1><NewTiles {...p} /></section>;
-}
-
-export function HomePage(p: { runtime: boolean; settings: Settings | null; onNew(): void; onTemplate(path: string): void; onOpen(path?: string, shift?: boolean): void; onView(v: 'open'): void }) {
+export function HomePage(p: { runtime: boolean; settings: Settings | null; onNew(): void; onTemplate(id: string): void; onOpen(path?: string, shift?: boolean): void; onView(v: 'open' | 'new'): void }) {
   const { t } = useTranslation();
   const showError = useErrorDialog();
   const recent = p.settings?.recentFiles ?? [];
   return (
     <section className="bs-panel bs-wide" data-testid="home-page">
-      {!p.runtime && <><h1>{t('backstage.new')}</h1><NewTiles onNew={p.onNew} onTemplate={p.onTemplate} /></>}
+      {!p.runtime && <><h1>{t('backstage.new')}</h1><TemplateGallery compact onNew={p.onNew} onTemplate={p.onTemplate} onMore={() => p.onView('new')} /></>}
       <h1 className="bs-subhead">{t('backstage.recent')}</h1>
       {recent.length && p.settings?.recentCount ? (
         <ul className="bs-recent">

@@ -571,7 +571,7 @@ test('other controls: option group (arrows), tab pages by mouse and keyboard, im
 
     // image, line, a subform with no Source Object (an empty frame, as Access), a button with no effect
     await expect(page.getByRole('img', { name: 'Logo de la société' })).toBeVisible();
-    await expect(ctl('Trait').locator('line')).toHaveAttribute('x1', '1');
+    await expect(ctl('Trait').locator('line')).toHaveAttribute('y1', '1');
     await expect(page.getByRole('group', { name: 'Liste' })).toHaveText('');
     await expect(ctl('Liste').getByTestId('form-subform-error')).toHaveCount(0);
     await ctl('OK').click();

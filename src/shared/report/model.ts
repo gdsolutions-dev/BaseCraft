@@ -10,7 +10,8 @@ import { fieldRefs, parseCanonical } from '../expr/parser';
 import { withUserFunctions } from '../expr/user-functions';
 import { MAX_TWIPS, sameName } from '../field-types';
 import { defaultFor, PROPERTY_CATALOG } from '../design/properties';
-import { embeddedFamily, resolveFont, resolveThemeFont } from '../fonts';
+import { embeddedFamily, fontWeightOf, isBoldWeight, resolveFont, resolveThemeFont } from '../fonts';
+const weightOdd = (v: unknown): boolean => { const w = fontWeightOf(v); return w !== 400 && w !== 700; };
 import { DEFAULT_THEME, type Theme } from '../design/theme';
 import type { SourceField } from '../record-source';
 import { readColor, readProp } from './props';
@@ -74,7 +75,7 @@ export type ControlSource = { kind: 'none' } | { kind: 'error' } | { kind: 'fiel
   | { kind: 'expr'; expr: Expr; aggs: AggSpec[]; usesPage: boolean; usesPages: boolean };
 export interface ControlSpec { kind: ControlKind; name: string; left: number; top: number; width: number; height: number;
   source: ControlSource; caption: string; format?: string; inputMask?: string; textFormat?: 'plain' | 'rich'; decimalPlaces?: 'auto' | number; visible: boolean; canGrow: boolean; canShrink: boolean;
-  font: FontSpec; color: string; back: string | null; border: Border | null; align: 'general' | 'left' | 'center' | 'right';
+  font: FontSpec; color: string; back: string | null; border: Border | null; /** Corner Radius (twips), when above 0 */ radius?: number; align: 'general' | 'left' | 'center' | 'right';
   /** Control Margins (twips): the text inset. */
   margin: { top: number; right: number; bottom: number; left: number };
   /** Gridlines over the cell rectangle; null when all four sides are transparent. */
@@ -248,7 +249,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
     const target = kind === 'comboBox' ? 'textBox' : kind;
     const r = (prop: string, fallback?: unknown) => readProp(p, prop, target, fallback);
     const link = kind === 'label' && typeof r('HyperlinkAddress') === 'string' && (r('HyperlinkAddress') as string).trim() !== '';   // D3: printed as a link
-    const font: FontSpec = { name: resolveThemeFont(r('FontName') as string, theme), size: r('FontSize') as number, bold: r('FontWeight') === 'bold',
+    const font: FontSpec = { name: resolveThemeFont(r('FontName') as string, theme), size: r('FontSize') as number, bold: isBoldWeight(r('FontWeight')), ...(weightOdd(r('FontWeight')) ? { weight: fontWeightOf(r('FontWeight')) } : {}),
       italic: r('FontItalic') as boolean, underline: link || (r('FontUnderline') as boolean) };
     if (!resolveFont(font.name).portable) add('fontNotPortable', undefined, font.name);
     const format = r('Format') as string, places = r('DecimalPlaces') as string, picture = r('Picture'), sizeMode = r('SizeMode', 'zoom');
@@ -273,6 +274,7 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
       // Special Effect replaces the border (Access draws one or the other): raised, sunken, etched and chiseled as 3D borders, shadowed as a line with a shadow
       border: EFFECT_BORDER[String(r('SpecialEffect'))] ?? (r('BorderStyle') === 'transparent' ? null
         : { width: Math.round(Math.max(1, r('BorderWidth') as number) * 15), color: readColor(p, 'BorderColor', target, theme), style: r('BorderStyle') as Border['style'] }),
+      ...(typeof r('CornerRadius') === 'number' && (r('CornerRadius') as number) > 0 ? { radius: Math.round(r('CornerRadius') as number) } : {}),
       align: r('TextAlign') as ControlSpec['align'],
       margin, gridlines: Object.values(lines).some(Boolean) ? { ...lines, padding: four((s) => r(`${s}Padding`) as number) } : null,
       // Picture (incorporée ou partagée, résolue ci-dessus), SizeMode et LineSlant.

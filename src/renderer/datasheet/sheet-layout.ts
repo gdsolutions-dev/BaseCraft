@@ -35,3 +35,6 @@ export const linkLook = (l: SheetLayout): SheetLayout => {
   const { orderBy: _o, orderByOnLoad: _l, filter: _f, filterTabs: _t, filterText: _x, filterOnLoad: _n, ...rest } = l;
   return rest;
 };
+
+/** Default column width (px): the standard one, or the heading's text width plus its type icon and menu arrow when wider (up to the grid's 2112 px). */
+export const headingFitPx = (standard: number, textPx: number): number => Math.max(standard, Math.min(2112, Math.ceil(textPx) + 44));

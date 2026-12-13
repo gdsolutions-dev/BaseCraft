@@ -6,6 +6,7 @@ import { readConditions, readConditions14, type AccessCondition } from './access
 import { resolveAccess } from './access-design-defaults';
 import { accessThemed, type AccessTheme } from './access-theme';
 import { captionParts } from './design/access-keys';
+import { fontWeightName } from './fonts';
 import { EVENTS, readEvent } from './design/events';
 import { writeConditions, type CondOp, type FormatCondition } from './design/format-conditions';
 import { CELL_PROPS, readLayouts, reflow, sectionRef, withLayouts, type CellProps, type Layout, type LayoutCell, type SectionRef } from './design/layout';
@@ -105,7 +106,7 @@ const BY_EDITOR: Partial<Record<PropertyEditorKind, Conv>> = {
 const SPECIAL: Record<string, Conv> = {
   BackStyle: table(['transparent', 'normal']),
   SpecialEffect: table(['flat', 'raised', 'sunken', 'etched', 'shadowed', 'chiseled']),   // Access's 0..5
-  FontWeight: (v) => (typeof v === 'number' ? (v >= 600 ? 'bold' : 'normal') : undefined),
+  FontWeight: (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 100 ? fontWeightName(v) : undefined),   // Access's 100..900; 400 and 700 are 'normal' and 'bold', as before
   TextAlign: (v) => (typeof v === 'number' ? ['general', 'left', 'center', 'right'][v] ?? 'general' : undefined),
   DefaultView: (v, x) => { const r = typeof v === 'number' ? ({ 0: 'single', 1: 'continuous', 2: 'datasheet', 5: 'split' } as Record<number, string>)[v] : undefined; if (!r) x.count('DefaultView'); return r ?? 'single'; },
   SizeMode: table(['clip', 'stretch', '', 'zoom']),

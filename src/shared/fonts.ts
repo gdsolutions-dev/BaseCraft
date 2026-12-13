@@ -11,7 +11,50 @@ export const EMBEDDED_FONTS: { family: string; generic: 'sans-serif' | 'serif' |
   { family: 'Carlito', generic: 'sans-serif' },
   { family: 'Caladea', generic: 'serif' },
   { family: 'Inter', generic: 'sans-serif' },
+  // Variable fonts (VARIABLE_FONTS): every weight from 100 to 900 of one file.
+  { family: 'Geist', generic: 'sans-serif' },
+  { family: 'JetBrains Mono', generic: 'monospace' },
+  { family: 'Space Grotesk', generic: 'sans-serif' },
+  { family: 'Archivo Black', generic: 'sans-serif' },
+  { family: 'Source Serif 4', generic: 'serif' },
+  { family: 'Nunito', generic: 'sans-serif' },
+  { family: 'Manrope', generic: 'sans-serif' },
+  { family: 'Public Sans', generic: 'sans-serif' },
+  { family: 'IBM Plex Sans', generic: 'sans-serif' },
+  { family: 'Instrument Serif', generic: 'serif' },
 ];
+
+/** The bundled families made of one file for every weight (and one for the italic when the family has it): font-face declares weights 100 to 900.
+ *  Archivo Black and Instrument Serif have one weight only: they are declared over the whole range so a browser never emboldens them. */
+export const VARIABLE_FONTS: Record<string, { file: string; italic?: string; single?: true }> = {
+  Geist: { file: 'Geist.ttf', italic: 'Geist-Italic.ttf' },
+  'JetBrains Mono': { file: 'JetBrainsMono.ttf' },
+  'Space Grotesk': { file: 'SpaceGrotesk.ttf' },
+  'Archivo Black': { file: 'ArchivoBlack-Regular.ttf', single: true },
+  'Source Serif 4': { file: 'SourceSerif4.ttf', italic: 'SourceSerif4-Italic.ttf' },
+  Nunito: { file: 'Nunito.ttf' },
+  Manrope: { file: 'Manrope.ttf' },
+  'Public Sans': { file: 'PublicSans.ttf' },
+  'IBM Plex Sans': { file: 'IBMPlexSans.ttf' },
+  'Instrument Serif': { file: 'InstrumentSerif-Regular.ttf', italic: 'InstrumentSerif-Italic.ttf', single: true },
+};
+/** Every file of VARIABLE_FONTS, as served under fonts/. */
+export const VARIABLE_FONT_FILES: string[] = Object.values(VARIABLE_FONTS).flatMap((v) => (v.italic ? [v.file, v.italic] : [v.file]));
+const variableOf = (family: string) => VARIABLE_FONTS[family];
+
+/** The nine Access font weights, by stored name (a stored number 100..900 is read too). 'normal' and 'bold' are the only names older bases hold. */
+export const FONT_WEIGHTS = ['thin', 'extra-light', 'light', 'normal', 'medium', 'semi-bold', 'bold', 'extra-bold', 'heavy'] as const;
+/** CSS weight of a stored FontWeight: a name above, or a number (rounded to the hundred, 100..900); anything else is normal. */
+export function fontWeightOf(v: unknown): number {
+  const i = typeof v === 'string' ? FONT_WEIGHTS.findIndex((w) => w.replace('-', '') === v.toLowerCase().replace(/[^a-z]/g, '')) : -1;
+  if (i >= 0) return (i + 1) * 100;
+  const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(900, Math.max(100, Math.round(n / 100) * 100)) : 400;
+}
+/** The stored value of a CSS weight (the nearest name). */
+export const fontWeightName = (weight: number): (typeof FONT_WEIGHTS)[number] => FONT_WEIGHTS[Math.min(8, Math.max(0, Math.round(weight / 100) - 1))]!;
+/** Semi-bold and above use the bold face of a font that has two (and the bold advances for a layout). */
+export const isBoldWeight = (v: unknown): boolean => fontWeightOf(v) >= 600;
 
 /** Any other font is a system font, flagged "not portable". Case ignored. */
 export const isEmbeddedFont = (name: string): boolean => EMBEDDED_FONTS.some((f) => sameName(f.family, name));
@@ -49,9 +92,9 @@ export function resolveFont(ref: string, theme: Theme = DEFAULT_THEME): { family
 
 export type FontStyleKey = 'regular' | 'bold' | 'italic' | 'boldItalic';
 
-/** Family of EMBEDDED_FONTS → its four TTF files ("Liberation Sans" → "LiberationSans-Bold.ttf"). */
+/** Static family of EMBEDDED_FONTS (not VARIABLE_FONTS) → its four TTF files ("Liberation Sans" → "LiberationSans-Bold.ttf"). */
 export const FONT_FILES: Record<string, Record<FontStyleKey, string>> = Object.fromEntries(
-  EMBEDDED_FONTS.map(({ family }): [string, Record<FontStyleKey, string>] => {
+  EMBEDDED_FONTS.filter(({ family }) => !VARIABLE_FONTS[family]).map(({ family }): [string, Record<FontStyleKey, string>] => {
     const base = family.replaceAll(' ', '');
     return [family, { regular: `${base}-Regular.ttf`, bold: `${base}-Bold.ttf`, italic: `${base}-Italic.ttf`,
       boldItalic: `${base}-BoldItalic.ttf` }];
@@ -129,9 +172,20 @@ export function reportFontFamily(name: string): string {
   return hasLocalFont(name) ? `${cssString(name.trim())},${bundled}` : bundled;
 }
 
-export function fontFile(family: string, bold: boolean, italic: boolean): string {
+/** A variable family is declared once for the whole renderer (renderer/design/bundled-fonts.ts); the other declarations leave it out. */
+export const isVariableFont = (family: string): boolean => !!variableOf(embeddedFamily(family));
+
+/** The weights a variable font is measured at (`font-metrics-variable.json`): a weight is measured at the next one up, never a lighter one than drawn
+ *  (a text that wraps a little early is better than one that overflows). A single-weight font has 400 and 700 (the same file twice). */
+const MEASURED_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
+/** The file whose metrics lay a text out: a static font's own file, a variable font's instance at `weight` (default 400, or 700 when bold). */
+export function fontFile(family: string, bold: boolean, italic: boolean, weight?: number): string {
   const key: FontStyleKey = bold ? (italic ? 'boldItalic' : 'bold') : italic ? 'italic' : 'regular';
-  return FONT_FILES[embeddedFamily(family)]![key];
+  const f = embeddedFamily(family), v = variableOf(f);
+  if (!v) return FONT_FILES[f]![key];
+  const w = weight ?? (bold ? 700 : 400);
+  const m = v.single ? (w > 400 ? 700 : 400) : MEASURED_WEIGHTS.find((x) => x >= w) ?? 900;
+  return `${(italic && v.italic ? v.italic : v.file).slice(0, -4)}-${m}.ttf`;
 }
 
 /** A CSS string: quote, backslash and control characters escaped, so a value never leaves it. */
@@ -141,6 +195,13 @@ export const cssString = (s: string): string => `"${s.replace(/["\\\u0000-\u001f
 export function fontFaceCss(faces: { family: string; bold: boolean; italic: boolean }[], baseUrl: string): string {
   const rules = new Map<string, string>();
   for (const { family, bold, italic } of faces) {
+    const v = variableOf(embeddedFamily(family));
+    if (v) {   // one rule for every weight
+      const file = italic && v.italic ? v.italic : v.file;
+      rules.set(file, `@font-face{font-family:"${cssFamily(embeddedFamily(family))}";src:url(${cssString(baseUrl + file)}) format("truetype");`
+        + `font-weight:100 900;font-style:${file === v.italic ? 'italic' : 'normal'}}`);
+      continue;
+    }
     const file = fontFile(family, bold, italic);
     rules.set(file, `@font-face{font-family:"${cssFamily(embeddedFamily(family))}";src:url(${cssString(baseUrl + file)}) format("truetype");`
       + `font-weight:${bold ? 700 : 400};font-style:${italic ? 'italic' : 'normal'}}`);

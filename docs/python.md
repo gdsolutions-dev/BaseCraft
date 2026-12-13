@@ -71,7 +71,7 @@ name = inputbox("Your name?")
 | `"retry_cancel"` | Retry, Cancel | `retry`, `cancel` |
 | `"abort_retry_ignore"` | Abort, Retry, Ignore | `abort`, `retry`, `ignore` |
 
-`icon` can be `None` (default), `"critical"`, `"warning"`, `"question"` or `"information"`.
+`icon` can be `None` (default), `"critical"`, `"warning"` (or `"exclamation"`, its VBA name), `"question"` or `"information"`.
 
 If the user closes the box without clicking a button (Escape or the close button), the answer is the same as clicking **Cancel** when there is one, otherwise **OK**, otherwise **No**; for Abort/Retry/Ignore it is `abort`.
 

@@ -8,26 +8,28 @@
 // two of its values collide (applyTextKeys tells which).
 import fs from 'node:fs';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { inTransaction, setAfterOpen, setAfterRollback, setBeforeCommit } from './tx';
+import { counterKnown, inTransaction, setAfterOpen, setAfterRollback, setBeforeCommit, setBeforeSavepoint } from './tx';
 import { isTextType } from '../../shared/convert-value';
 import { quoteIdent, sameName, type FieldDef, type TableDesign } from '../../shared/field-types';
 import { engineKey } from '../../shared/text-equality';
 import type { SortOrderId } from '../../shared/sort-orders';
 import { readSortOrder } from './sort-order';
 import { listRelations, tableDesign } from './schema';
+import { sortStampMatches, stampSortKeys, applySortKeys, dropSortRows, flushSortKeys, forgetSortNotes, hasSortTable, moveSortRows, purgeSortKeys, refreshSortRows, sortRule, sortRebuildNeeded } from './sort-keys';
 
 /**
  * What the key code remembers of a connection: its prepared statements, the rule of each table, the tables to build again, and the
  * commit counter it expects. Forgotten when another connection or process commits (PRAGMA data_version moves), when this
  * connection changes a rule, and at a rollback.
  */
-interface Ctx { foreign: boolean; dv: number | null; rules: Map<string, string[]>; dirty: Map<string, boolean>; stmts: Map<string, StatementSync>; checked: boolean; next: number | null; order: SortOrderId | null }
+export interface Ctx { /** a connection opened for writing by BaseCraft (afterOpen ran): `foreign` tells whether another program wrote */ opened: boolean; /** a read-only connection: whether the stored counter is the file's (null: not looked at yet) */ ro: boolean | null; foreign: boolean; dv: number | null; rules: Map<string, string[]>; dirty: Map<string, boolean>; stmts: Map<string, StatementSync>; checked: boolean; next: number | null; order: SortOrderId | null }
 const ctxs = new WeakMap<DatabaseSync, Ctx>();
-function ctx(db: DatabaseSync): Ctx {
+export function ctx(db: DatabaseSync): Ctx {
   let c = ctxs.get(db);
-  if (!c) { c = { foreign: false, dv: null, rules: new Map(), dirty: new Map(), stmts: new Map(), checked: false, next: null, order: null }; ctxs.set(db, c); }
+  if (!c) { c = { opened: false, ro: null, foreign: false, dv: null, rules: new Map(), dirty: new Map(), stmts: new Map(), checked: false, next: null, order: null }; ctxs.set(db, c); }
+  if (counterKnown(db)) return c; // inside our own BEGIN IMMEDIATE no other connection can commit: the counter read at its first call holds
   const dv = Number((prep(c, db, 'PRAGMA data_version').get() as { data_version: number }).data_version);
-  if (c.dv !== dv) { if (c.dv !== null) c.foreign = true; c.dv = dv; c.rules.clear(); c.dirty.clear(); c.checked = false; c.next = null; c.order = null; } // another connection committed: not BaseCraft's alone
+  if (c.dv !== dv) { if (c.dv !== null) c.foreign = true; c.dv = dv; c.rules.clear(); c.dirty.clear(); c.checked = false; c.next = null; c.order = null; c.ro = null; } // another connection committed: not BaseCraft's alone
   return c;
 }
 function prep(c: Ctx, db: DatabaseSync, sql: string): StatementSync {
@@ -35,17 +37,21 @@ function prep(c: Ctx, db: DatabaseSync, sql: string): StatementSync {
   if (!st) { st = db.prepare(sql); c.stmts.set(sql, st); }
   return st;
 }
-const forget = (db: DatabaseSync): void => { const c = ctxs.get(db); if (c) { c.rules.clear(); c.dirty.clear(); c.next = null; c.order = null; c.checked = false; } }; // checked too: a rolled back write took the dirty marks with it
+const forget = (db: DatabaseSync): void => { const c = ctxs.get(db); if (c) { c.rules.clear(); c.dirty.clear(); c.next = null; c.order = null; c.checked = false; c.ro = null; } }; // checked too: a rolled back write took the dirty marks with it
 const forgetRules = (db: DatabaseSync): void => { const c = ctxs.get(db); if (c) { c.rules.clear(); c.dirty.clear(); c.order = null; } };
 setAfterRollback(forget);
+setAfterRollback((db) => forgetSortNotes(db)); // the notes of the rows a rolled back write touched
+setBeforeSavepoint((db) => { if (db.isTransaction) flushSortKeys(db); });
 /** A statement of this connection, prepared once. */
-const q = (db: DatabaseSync, sql: string): StatementSync => prep(ctx(db), db, sql);
+export const q = (db: DatabaseSync, sql: string): StatementSync => prep(ctx(db), db, sql);
 
 const orderOf = (db: DatabaseSync): SortOrderId => { const c = ctx(db); if (!c.order) { const o = readSortOrder(db).applied; c.order = o === 'legacy' ? 'general' : o; } return c.order; };
 
 const TABLE = 'bc_keys';
+/** The commit counter's table, shared by every key table of the file (bc_keys, bc_sortkeys). */
+export const ensureState = (db: DatabaseSync): void => { db.exec(`CREATE TABLE IF NOT EXISTS bc_keys_state (id INTEGER PRIMARY KEY CHECK (id = 1), counter INTEGER NOT NULL)`); };
 const ensure = (db: DatabaseSync): void => {
-  db.exec(`CREATE TABLE IF NOT EXISTS bc_keys_state (id INTEGER PRIMARY KEY CHECK (id = 1), counter INTEGER NOT NULL)`);
+  ensureState(db);
   db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (tbl TEXT NOT NULL, fld TEXT NOT NULL, k TEXT NOT NULL, rid INTEGER NOT NULL, PRIMARY KEY (tbl, fld, k)) WITHOUT ROWID`);
   db.exec(`CREATE INDEX IF NOT EXISTS bc_keys_rid ON ${TABLE} (tbl, rid)`);
 };
@@ -117,6 +123,7 @@ export interface Collision { id: string; field: string; values: string[] }
  * it as it is and lists the first collisions. Every row's key is written in one pass. Runs inside the caller's transaction.
  */
 export function applyTextKeys(db: DatabaseSync, design: TableDesign): { ok: true; fields: string[] } | { ok: false; collisions: Collision[] } {
+  applySortKeys(db, design); // the stored sort keys (sort-keys.ts) do not depend on the collisions of the unique keys
   const order = orderOf(db);
   const specs = keySpecs(design);
   const collisions: Collision[] = [];
@@ -215,17 +222,18 @@ export function dropTextKeyRule(db: DatabaseSync, table: string): void {
 /** Whether a write to `design` can touch text keys at all: its own, or the exact text of a parent's key a child value is replaced by. A run of
  *  many rows asks once (nothing changes the rules or the relations inside its transaction) and, when not, skips every key step per row. */
 export function textKeysInPlay(db: DatabaseSync, design: TableDesign): boolean {
-  if (ruleFields(db, design.name).length) return true;
+  if (ruleFields(db, design.name).length || (sortRule(db, design.name) !== null && isDirty(db, design.name))) return true; // a dirty sort rule: the plain lane writes no key, the next write makes them again
   return listRelations(db).some((r) => r.enforce && sameName(r.childTable, design.name) && ruleFields(db, r.parentTable).length > 0);
 }
 
 /** The two tables of this file: made from the rows, so never saved, copied or repaired as data. */
-export const isTextKeyTable = (name: string): boolean => name === TABLE || name === 'bc_keys_state';
+export const isTextKeyTable = (name: string): boolean => name === TABLE || name === 'bc_keys_state' || name === 'bc_sortkeys' || name === 'bc_sortkeys_state';
 /** Whether the base holds text keys at all (a base without any pays nothing for them). */
-export const hasTextKeys = (db: DatabaseSync): boolean => hasTable(db);
+export const hasTextKeys = (db: DatabaseSync): boolean => hasTable(db) || hasSortTable(db);
 
 /** The keys of rows `rowids` of `design` again from what they hold now (rows a cascade rewrote). */
 export function refreshRowKeys(db: DatabaseSync, design: TableDesign, rowids: number[]): void {
+  refreshSortRows(db, design, rowids);
   const ruled = ruleFields(db, design.name);
   if (!ruled.length || !hasTable(db)) return;
   const order = orderOf(db);
@@ -241,6 +249,7 @@ export function refreshRowKeys(db: DatabaseSync, design: TableDesign, rowids: nu
 }
 
 export function moveTextKeys(db: DatabaseSync, from: string, to: string | null): void {
+  moveSortRows(db, from, to);
   if (!hasTable(db)) return;
   if (to === null) db.prepare(`DELETE FROM ${TABLE} WHERE tbl = ?`).run(from);
   else db.prepare(`UPDATE ${TABLE} SET tbl = ? WHERE tbl = ?`).run(to, from);
@@ -248,6 +257,7 @@ export function moveTextKeys(db: DatabaseSync, from: string, to: string | null):
 
 /** Keys of tables that no longer exist, and of rows that no longer exist (a table emptied, rows removed by another tool). */
 export function purgeTextKeys(db: DatabaseSync): void {
+  purgeSortKeys(db);
   if (!hasTable(db)) return;
   db.exec(`DELETE FROM ${TABLE} WHERE tbl NOT IN (SELECT name FROM sqlite_master WHERE type = 'table')`);
   for (const t of db.prepare(`SELECT DISTINCT tbl FROM ${TABLE}`).all() as { tbl: string }[]) {
@@ -256,7 +266,9 @@ export function purgeTextKeys(db: DatabaseSync): void {
 }
 /** Keys of rows just deleted from `table`. */
 export function dropRowKeys(db: DatabaseSync, table: string, rowids: number[]): void {
-  if (!rowids.length || !hasTable(db)) return;
+  if (!rowids.length) return;
+  dropSortRows(db, table, rowids);
+  if (!hasTable(db)) return;
   for (let i = 0; i < rowids.length; i += 500) {
     const ids = rowids.slice(i, i + 500);
     db.prepare(`DELETE FROM ${TABLE} WHERE tbl = ? AND rid IN (${ids.map(() => '?').join(', ')})`).run(table, ...ids);
@@ -278,9 +290,9 @@ export class TextKeyClash extends Error { constructor(readonly field: string) { 
 const STATE = 'bc_keys_state';
 /** Counted for the tests: a session that only BaseCraft wrote must never rebuild keys. */
 export const stats = { rebuilds: 0 };
-const hasState = (db: DatabaseSync): boolean => !!q(db, `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(STATE);
+export const hasState = (db: DatabaseSync): boolean => !!q(db, `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(STATE);
 /** The commit counter of the file as it is on disk (null: an in-memory base, or a file that cannot be read). */
-function headerCounter(db: DatabaseSync): number | null {
+export function headerCounter(db: DatabaseSync): number | null {
   try {
     const path = db.location();
     if (!path) return null;
@@ -288,14 +300,14 @@ function headerCounter(db: DatabaseSync): number | null {
     try { const b = Buffer.alloc(4); fs.readSync(fd, b, 0, 4, 24); return b.readUInt32BE(0); } finally { fs.closeSync(fd); }
   } catch { return null; }
 }
-const setProp = (db: DatabaseSync, table: string, key: string, value: unknown): void => {
+export const setProp = (db: DatabaseSync, table: string, key: string, value: unknown): void => {
   const row = db.prepare('SELECT props FROM bc_tables WHERE name = ?').get(table) as { props: string } | undefined;
   if (!row) return;
   const props = JSON.parse(row.props) as Record<string, unknown>;
   if (value === undefined) delete props[key]; else props[key] = value;
   db.prepare('UPDATE bc_tables SET props = ? WHERE name = ?').run(JSON.stringify(props), table);
 };
-const isDirty = (db: DatabaseSync, table: string): boolean => {
+export const isDirty = (db: DatabaseSync, table: string): boolean => {
   const c = ctx(db);
   let d = c.dirty.get(table);
   if (d === undefined) {
@@ -326,7 +338,7 @@ function checkForeign(db: DatabaseSync): void {
   if (c.checked) return;
   c.checked = true;
   if (!c.foreign || !hasState(db)) return;
-  for (const t of q(db, `SELECT name FROM bc_tables`).all() as { name: string }[]) if (ruleFields(db, t.name).length) { setProp(db, t.name, 'textKeysDirty', true); c.dirty.set(t.name, true); }
+  for (const t of q(db, `SELECT name FROM bc_tables`).all() as { name: string }[]) if (keyedTable(db, t.name)) { setProp(db, t.name, 'textKeysDirty', true); c.dirty.set(t.name, true); }
 }
 /** Stores the counter this commit will leave; the marks of a foreign write are in this transaction. */
 function stamp(db: DatabaseSync): void {
@@ -336,9 +348,12 @@ function stamp(db: DatabaseSync): void {
   const cur = headerCounter(db);
   if (cur === null) return;
   q(db, `INSERT INTO ${STATE} (id, counter) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET counter = excluded.counter`).run(cur + 1);
+  stampSortKeys(db, cur + 1);
   c.foreign = false;
 }
-setBeforeCommit((db) => { if (db.isTransaction) stamp(db); });
+setBeforeCommit((db) => { if (db.isTransaction) { flushSortKeys(db); stamp(db); } });
+/** A table that holds keys of this file's: unique text keys (bc_keys) or stored sort keys (bc_sortkeys). */
+const keyedTable = (db: DatabaseSync, table: string): boolean => ruleFields(db, table).length > 0 || sortRule(db, table) !== null;
 // At the opening, the stored counter against the file's: a difference is another program's write (or a session that did not end).
 let trustNext = false;
 /** The next opening is of a file BaseCraft just wrote itself (the copy Compact makes): its stored counter is not another program's doing. */
@@ -346,11 +361,12 @@ export const trustNextOpening = (): void => { trustNext = true; };
 setAfterOpen((db) => {
   try {
     const c = ctx(db);
+    c.opened = true;
     if (trustNext) { trustNext = false; return; }
     if (!hasState(db)) return;
     const s = (q(db, `SELECT counter FROM ${STATE} WHERE id = 1`).get() as { counter: number } | undefined)?.counter;
     const cur = headerCounter(db);
-    c.foreign = cur === null || s !== cur;
+    c.foreign = cur === null || s !== cur || !sortStampMatches(db, cur); // an older BaseCraft keeps the counter in step but not the sort keys
   } catch { /* not a base this applies to */ }
 });
 // At the close, what BaseCraft alone wrote is stamped (one place for every way a connection ends: session, command line, server, split).
@@ -371,8 +387,9 @@ DatabaseSync.prototype.close = function (this: DatabaseSync): void {
 export function settleTextKeys(db: DatabaseSync): void {
   if (!hasState(db)) return;
   checkForeign(db); // the marks (a commit of the opening may already have made them)
-  const dirty = (q(db, `SELECT name FROM bc_tables`).all() as { name: string }[]).filter((t) => ruleFields(db, t.name).length && isDirty(db, t.name));
-  if (dirty.length) inTransaction(db, () => { for (const t of dirty) syncTextKeys(db, tableDesign(db, t.name)); });
+  const names = (q(db, `SELECT name FROM bc_tables`).all() as { name: string }[]).map((t) => t.name);
+  const dirty = names.filter((n) => keyedTable(db, n) && (isDirty(db, n) || sortRebuildNeeded(db, n)));
+  if (dirty.length) inTransaction(db, () => { for (const n of dirty) { if (isDirty(db, n)) syncTextKeys(db, tableDesign(db, n)); else applySortKeys(db, tableDesign(db, n)); } });
 }
 
 /** After a Compact or any rewrite of the file by BaseCraft itself: the counter is ours again (nothing is rebuilt). */
@@ -389,7 +406,7 @@ export function restampTextKeys(db: DatabaseSync): void {
  * keys are dropped, the data stays as it is, and the collision is kept to be told (takeKeyNotices).
  */
 export function syncTextKeys(db: DatabaseSync, design: TableDesign): void {
-  if (!ruleFields(db, design.name).length) return;
+  if (!keyedTable(db, design.name)) return;
   checkForeign(db);
   if (!isDirty(db, design.name)) return;
   stats.rebuilds++;

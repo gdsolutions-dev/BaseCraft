@@ -16,6 +16,7 @@ import { compileFilter } from './filter';
 import { ensureTextKeys } from '../query/text-keys';
 import { multiFilter } from './multi-columns';
 import { pickName, quoteIdent, tableDesign, tableNames } from './schema';
+import { readKeyPage } from './sort-keys';
 import { rowSourceRef, sourceLookupRows } from '../query/source';
 
 import type { FieldFilter, LookupRow, PageRequest, RowPage } from '../../shared/api';
@@ -80,6 +81,14 @@ function orderBy(design: TableDesign, sorts: readonly SortSpec[], tie = 'rowid')
   return `${keys.join(', ')}, ${tie} ${sorts.at(-1)!.dir === 'desc' ? 'DESC' : 'ASC'}`;
 }
 
+/** The rowids of the page of a sort on one indexed Short Text field of an unfiltered table, read from the stored sort keys (sort-keys.ts) in a few ms; undefined: not that sort, or the keys cannot be trusted now (the table is read as it always was). */
+function keyedPage(db: DatabaseSync, design: TableDesign, sorts: readonly SortSpec[], filtered: boolean, offset: number, limit: number): number[] | undefined {
+  if (sorts.length !== 1 || filtered) return undefined;
+  const fd = design.fields.find((x) => sameName(x.name, sorts[0]!.field));
+  if (!fd || fd.props.type !== 'shortText') return undefined;
+  return readKeyPage(db, design.name, fd.name, sorts[0]!.dir === 'desc' ? 'desc' : 'asc', offset, limit, { ties: 'follow' });
+}
+
 /** Whether a sort goes through a snapshot of the sorted rowids: any sort, but one a single index (or the key) serves as it is written (a plain column, one key:
  *  the first page is then read straight from the index, in a few ms whatever the size of the table). */
 const VOLATILE = /(?<![[\w])(Date|Now|Time|Timer|Rnd)(?![\w\]])/i;
@@ -124,6 +133,8 @@ function snapshotIds(db: DatabaseSync, design: TableDesign, req: { filter?: Page
 export function readRowIds(db: DatabaseSync, design: TableDesign, req: PageRequest & { where?: string }, locale = 'en-US', sorts: readonly SortSpec[] = req.sort ? [req.sort] : [], seq?: number): number[] {
   const w = where(db, design, req.filter, locale, req.where);
   const from = `FROM ${quoteIdent(design.name)}`;
+  const keyed = keyedPage(db, design, sorts, w.sql !== '', req.offset, req.limit);
+  if (keyed) return keyed;
   if (seq !== undefined && snapshotSort(db, design, sorts, req)) return Array.from(snapshotIds(db, design, req, locale, sorts, seq, w, from).subarray(req.offset, req.offset + req.limit));
   const stmt = db.prepare(`SELECT rowid ${from}${w.sql} ORDER BY ${orderBy(design, sorts)} LIMIT ? OFFSET ?`);
   stmt.setReturnArrays(true);
@@ -166,7 +177,8 @@ export function readRows(
   const names = design.fields.map((fd) => (fd.props.type === 'attachment' ? attachmentCountSql(db, fd) : quoteIdent(fd.name))); // an Attachment cell shows its file count
   const w = where(db, design, req.filter, locale, req.where);
   const from = `FROM ${quoteIdent(design.name)}`;
-  if (seq === undefined || !snapshotSort(db, design, sorts, req)) {
+  const keyed = req.after === undefined ? keyedPage(db, design, sorts, w.sql !== '', req.offset, req.limit) : undefined;
+  if (!keyed && (seq === undefined || !snapshotSort(db, design, sorts, req))) {
     const lo = seq !== undefined && sorts.length === 0 && req.after === undefined && req.offset > 0 && w.sql === '' ? denseFirst(db, design.name, seq, req.offset) : null;
     if (lo !== null) {
       const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from} WHERE rowid >= ? ORDER BY rowid ASC LIMIT ?`);
@@ -180,12 +192,11 @@ export function readRows(
     const rows = readAll(stmt, [...w.params, ...(req.after === undefined ? [] : [req.after]), req.limit, req.offset], req.maxBytes === undefined ? undefined : new RowCap(req.maxBytes)) as unknown as SqlValue[][];
     return { rows: rows.map(([rowid, ...values]) => ({ rowid: Number(rowid), values })) };
   }
-  const ids = snapshotIds(db, design, req, locale, sorts, seq, w, from);
-  const page = ids.subarray(req.offset, req.offset + req.limit);
+  const page = keyed ?? snapshotIds(db, design, req, locale, sorts, seq!, w, from).subarray(req.offset, req.offset + req.limit);
   const byId = new Map<number, SqlValue[]>();
   const cap = req.maxBytes === undefined ? undefined : new RowCap(req.maxBytes);
   for (let i = 0; i < page.length; i += 500) { // within SQLite's bound-parameter limit
-    const chunk = Array.from(page.subarray(i, i + 500));
+    const chunk = Array.from(page.slice(i, i + 500));
     const stmt = db.prepare(`SELECT rowid, ${names.join(', ')} ${from} WHERE rowid IN (${chunk.map(() => '?').join(', ')})`);
     stmt.setReturnArrays(true);
     for (const [rowid, ...values] of readAll(stmt, chunk, cap) as unknown as SqlValue[][]) byId.set(Number(rowid), values);

@@ -929,7 +929,7 @@ export function readTableDesign(db: DatabaseSync, name: string): TableDesign {
   const row = tableMeta === undefined ? undefined : (stmt(db, 'SELECT name, props FROM bc_tables WHERE name = ?').all(tableMeta) as { name: string; props: string }[]).find((r) => r.name === tableMeta);
   if (row) {
     // dataMacros (T2) is not part of the design: tableDesign / writeTableMetadata leave it to getDataMacros / setDataMacros
-    const { description, validationRule, validationText, indexes, dataMacros: _dm, created: _c, modified: _m, textKeys: _tk, textKeysDirty: _td, ...extra } = parseObject(row.props); // the text-key rule is the data process's own (text-keys.ts)
+    const { description, validationRule, validationText, indexes, dataMacros: _dm, created: _c, modified: _m, textKeys: _tk, textKeysDirty: _td, sortKeys: _sk, ...extra } = parseObject(row.props); // the text-key rule is the data process's own (text-keys.ts)
     if (typeof description === 'string') design.description = description;
     const ixs = storedIndexes(indexes);
     if (ixs.length) design.indexes = ixs;

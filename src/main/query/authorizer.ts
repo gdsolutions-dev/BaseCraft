@@ -37,7 +37,7 @@ export function queryError(e: unknown): unknown {
  */
 export function authorizedPrepare(db: DatabaseSync, sql: string, temp?: string): StatementSync {
   const tables = new Set((db.prepare("SELECT name FROM main.sqlite_schema WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%'").all() as { name: string }[])
-    .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n) || isReadableSystemTable(n)));
+    .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n) || isReadableSystemTable(n) || n === 'bc_sortkeys')); // bc_sortkeys: the stored sort keys the compiler reads (a query cannot name it: its sources are tables of the base)
   // the other sources a mixed query reads (attach.ts): their own real, non-reserved tables, as the base's
   const outside = new Map(attachedSchemas(db).map((schema) => [schema, new Set((db.prepare(`SELECT name FROM "${schema}".sqlite_schema WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%'`).all() as { name: string }[])
     .map((r) => r.name.toLowerCase()).filter((n) => !isReservedName(n) || isReadableSystemTable(n)))]));

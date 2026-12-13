@@ -28,6 +28,7 @@ function begin(db: DatabaseSync): void {
   for (let i = 0; ; i++) {
     try {
       db.exec('BEGIN IMMEDIATE');
+      own.set(db, { seen: false });
       return;
     } catch (e) {
       if (!isBusy(e)) throw e;
@@ -54,7 +55,24 @@ export const setAfterRollback = (fn: (db: DatabaseSync) => void): void => { afte
 /** A savepoint rolled back (a script's inner transaction): what text-keys.ts remembered since is forgotten as for a full rollback. */
 export const notifyRollback = (db: DatabaseSync): void => { for (const f of afterRollback) f(db); };
 
+/** Run before every SAVEPOINT of a transaction: what was noted of the writes so far is made (text-keys.ts flushes the sort keys), so that a rollback to the savepoint never takes back keys the notes no longer hold. */
+const beforeSavepoint: ((db: DatabaseSync) => void)[] = [];
+export const setBeforeSavepoint = (fn: (db: DatabaseSync) => void): void => { beforeSavepoint.push(fn); };
+export const notifySavepoint = (db: DatabaseSync): void => { for (const f of beforeSavepoint) f(db); };
+
+/** The connections inside a BEGIN IMMEDIATE of ours (the write lock is held: no other connection can commit until the end), and whether text-keys.ts has read the file's change counter since it began. */
+const own = new WeakMap<DatabaseSync, { seen: boolean }>();
+/** True from the second call on, inside such a transaction: the file cannot have been changed by another connection since the first. */
+export function counterKnown(db: DatabaseSync): boolean {
+  const s = own.get(db);
+  if (!s || !db.isTransaction) return false;
+  if (s.seen) return true;
+  s.seen = true;
+  return false;
+}
+
 function rollback(db: DatabaseSync): void {
+  own.delete(db);
   for (const f of afterRollback) f(db);
   try { if (db.isTransaction) db.exec('ROLLBACK'); } catch { /* transaction déjà terminée, ou connexion fermée */ }
 }
@@ -63,6 +81,8 @@ export const rollbackScriptTransaction = rollback;
 /** Run before each COMMIT this process makes (text-keys.ts keeps its change stamp there). A throw rolls the write back. */
 let beforeCommit: ((db: DatabaseSync) => void) | null = null;
 export const setBeforeCommit = (fn: (db: DatabaseSync) => void): void => { beforeCommit = fn; };
+/** For a commit that does not go through `commit` below (a table rebuild's own BEGIN IMMEDIATE): the same work, so that what the transaction leaves is stamped. */
+export const runBeforeCommit = (db: DatabaseSync): void => beforeCommit?.(db);
 
 /** COMMIT; a failed one is rolled back (no transaction is left open), a busy one reported bc:busy. */
 function commit(db: DatabaseSync): void {
@@ -70,6 +90,7 @@ function commit(db: DatabaseSync): void {
     if (!db.isTransaction) throw new Error('bc:diskFull');   // SQLite undid the transaction itself (a full disk): nothing was saved, and it must be said
     beforeCommit?.(db);
     db.exec('COMMIT');
+    own.delete(db);
   } catch (e) {
     rollback(db);
     throw busyOr(e);
@@ -89,6 +110,7 @@ export function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
     commit(db);
     return r;
   }
+  notifySavepoint(db);
   db.exec('SAVEPOINT bcx_w');
   try {
     const r = fn();
@@ -114,6 +136,7 @@ export async function inTransactionAsync<T>(db: DatabaseSync, fn: () => Promise<
     commit(db);
     return r;
   }
+  notifySavepoint(db);
   db.exec('SAVEPOINT bcx_w');
   try {
     const r = await fn();

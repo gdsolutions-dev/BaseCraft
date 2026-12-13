@@ -1,4 +1,5 @@
 // Couche d'écriture unique : toute écriture de données passe ici (conversion, validation, transaction).
+import { moveSortRow, recordSortRow, sortRule, staleSortChildren } from './sort-keys';
 import { claimNewRowKeys, dropRowKeys, hasTextKeys, parentTexts, recordTextKeys, refreshRowKeys, syncTextKeys, TextKeyClash, textKeyClash, textKeysInPlay } from './text-keys';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { coerce, listItemValue, type CellInput, type FieldErrorCode, type SqlValue } from '../../shared/coerce';
@@ -38,6 +39,8 @@ function prep(db: DatabaseSync, sql: string): StatementSync {
 const bulkMacros = new WeakMap<TableDesign, DataMacros>();
 /** A bulk run's table that no text key and no After Insert macro touches: its rows are written by the one INSERT, without a savepoint (the statement is atomic itself). */
 const bulkPlain = new WeakMap<TableDesign, boolean>();
+/** a bulk run asks once whether its table has stored sort keys (the answer costs a data_version read per row) */
+const bulkSorted = new WeakMap<TableDesign, boolean>();
 
 /** Codes of a value the field cannot store (type conversion failure, Access's term). */
 const CONVERSION: ReadonlySet<FieldErrorCode> = new Set(['invalidNumber', 'outOfRange', 'invalidDate', 'tooLong']);
@@ -358,7 +361,7 @@ async function insertRowIn(db: DatabaseSync, design: TableDesign, values: Record
   let dm = opts.bulk ? bulkMacros.get(design) : undefined;
   if (!dm) {
     dm = dataMacrosOf(db, design);
-    if (opts.bulk) { bulkMacros.set(design, dm); bulkPlain.set(design, !dm.events?.afterInsert && !textKeysInPlay(db, design)); }
+    if (opts.bulk) { bulkMacros.set(design, dm); bulkPlain.set(design, !dm.events?.afterInsert && !textKeysInPlay(db, design)); bulkSorted.set(design, sortRule(db, design.name) !== null); }
   }
   const plain = opts.bulk === true && bulkPlain.get(design) === true && db.isTransaction;
   const p = await prepareWrite('insert', design, values, info, now, dm.events?.beforeChange ? { ...opts, defer: true } : opts);
@@ -391,6 +394,7 @@ async function insertRowIn(db: DatabaseSync, design: TableDesign, values: Record
       if (Number(r.changes) !== 1) throw new Error('insert changed an unexpected number of rows');
       const rowid = Number(r.lastInsertRowid);
       if (!plain) claimNewRowKeys(db, design, rowid, keyed);
+      if (!opts.bulk || bulkSorted.get(design) !== false) recordSortRow(db, design.name, rowid);
       if (appendOnlyFields(design).length) appendVersions(db, design, rowid, Object.fromEntries(cols.map((c) => [c.fd.name, c.value])), clock(now()));
       return { ok: true as const, rowid, values: opts.bulk && !dm!.events?.afterInsert ? [] : readBack(db, design, rowid), ...(nulled.length && { nulled }) };
     };
@@ -577,6 +581,8 @@ async function updateRowIn(db: DatabaseSync, design: TableDesign, rowid: number,
       const now = movedTo(db, design, rowid, cols);   // a key that is the rowid: the row now has the new key's number
       if (cols.length > 0 && hasTextKeys(db)) for (const [child, ids] of cascadeReach(db, design.name, [now], 'onUpdate', cols.map((c) => c.fd.name))) refreshRowKeys(db, tableDesign(db, child), ids); // Cascade Update rewrote the children
       recordTextKeys(db, design, now, keyed);
+      if (now !== rowid) moveSortRow(db, design.name, rowid, now); else recordSortRow(db, design.name, now, cols.map((c) => c.fd.name));
+      if (cols.length > 0) staleSortChildren(db, [design.name], 'onUpdate', renumbered.map((r) => r.table), cols.map((c) => c.fd.name));
       if (kept) { const after = readRow(db, design, now); if (after) rekey(db, design, keyText(design, rowRecord(design, kept)), keyText(design, rowRecord(design, after))); }
       for (const kid of kids) { const moved = renumbered.find((r) => sqliteSameName(r.table, kid.design.name) && r.old === kid.rowid); const after = readRow(db, kid.design, moved ? moved.to : kid.rowid); if (after) rekey(db, kid.design, kid.k, keyText(kid.design, rowRecord(kid.design, after))); }
       appendVersions(db, design, now, Object.fromEntries(cols.map((c) => [c.fd.name, c.value])), stamp);
@@ -634,11 +640,13 @@ export function deleteRows(db: DatabaseSync, table: string, rowids: number[]): D
   try {
     const count = inTransaction(db, () => {
       let n = 0;
+      if (hasTextKeys(db)) syncTextKeys(db, tableDesign(db, table)); // keys another program's write left stale are made again before this one keeps them
       const history = hasHistory(db);
       const reached = hasTextKeys(db) || history ? cascadeReach(db, table, rowids, 'onDelete', null) : new Map<string, number[]>(); // its children go with it: their keys, and their versions, too
       const versions = history ? historyOfRows(db, [[table, rowids], ...reached]) : [];   // read before the DELETE
       dropRowKeys(db, table, rowids);
       for (const [child, ids] of reached) dropRowKeys(db, child, ids);
+      staleSortChildren(db, [table, ...reached.keys()], 'onDelete', [], null, rowids);
       for (let i = 0; i < rowids.length; i += CHUNK) {
         const ids = rowids.slice(i, i + CHUNK);
         n += Number(db.prepare(`DELETE FROM ${quoteIdent(table)} WHERE rowid IN (${ids.map(() => '?').join(', ')})`).run(...ids).changes);

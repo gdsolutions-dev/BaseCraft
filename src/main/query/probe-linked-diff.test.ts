@@ -15,7 +15,7 @@ import { Session } from '../session';
 import { f, t } from '../../shared/test-fixtures';
 import type { FieldFilter } from '../../shared/api';
 import type { QueryConn } from './source';
-import { PROBE } from './compile';
+import { COUNT_PROBE, PROBE } from './compile';
 
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:\\Users\\x', windowsDriveType: () => 3 };
 const KEYED = /\.rowid IN \(SELECT rowid FROM /;
@@ -77,7 +77,7 @@ beforeAll(() => {
   }
 });
 afterAll(() => {
-  PROBE.rows = 5000;
+  PROBE.rows = 5000; COUNT_PROBE.rows = 100_000;
   for (const x of spies) x.mockRestore();
   for (const s of Object.values(sessions)) s.close();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -159,7 +159,7 @@ describe.each(['basecraft', 'sqlite'] as const)('a linked %s file: the probe on 
         const { sql, filter, sort, offset } = g.query();
         const req = { offset, limit: 50, ...(filter ? { filter } : {}), ...(sort ? { sort } : {}) };
         const go = async (rows: number): Promise<{ rows: string[]; total: number; sql: string[] } | string> => {
-          PROBE.rows = rows;
+          PROBE.rows = rows; COUNT_PROBE.rows = rows;
           seen[kind].length = 0;
           try {
             const p = await sessions[kind].pageSource({ kind: 'sql', sql }, req);
@@ -176,7 +176,7 @@ describe.each(['basecraft', 'sqlite'] as const)('a linked %s file: the probe on 
         if (on.sql.some((s) => KEYED.test(s))) tot.keyed++;
         expect(off.sql.some((s) => KEYED.test(s)), `no keyed form with the probe off ${label}`).toBe(false);
       }
-    } finally { PROBE.rows = 5000; }
+    } finally { PROBE.rows = 5000; COUNT_PROBE.rows = 100_000; }
     // a linked plain SQLite file: its fields are `external` (another tool's rows: no proof of what a column holds), so the plain form, whatever the probe answers
     if (kind === 'basecraft') expect(tot.keyed, JSON.stringify(tot)).toBeGreaterThan(n / 20); else expect(tot.keyed, JSON.stringify(tot)).toBe(0);
     expect(tot.errors, JSON.stringify(tot)).toBeLessThan(n / 6);

@@ -18,6 +18,8 @@ import { deleteHistory, historyOfRows } from '../db/history';
 import { insertRow } from '../db/write-layer';
 import { detectHeader, inferFields, SAMPLE } from './infer';
 import { fastImport } from './text-import-fast';
+import { catchUpSortKeys, dropSortRows, sortRule } from '../db/sort-keys';
+import { syncTextKeys } from '../db/text-keys';
 import { detectFormat, proposeBreaks, readRecords, sniffEncoding, splitRecords, type Rec } from './text-parse';
 
 const PREVIEW_ROWS = 50;
@@ -265,6 +267,9 @@ export async function runImport(
       };
       // The fast lane: rows that need nothing from the write layer are written many to a statement (one by one when a key refers to
       // them: their line is looked up by rowid); a statement the engine refuses is played again row by row, a refused row goes the slow way.
+      const sorted = sortRule(db, design.name) !== null; // stored sort keys: the fast lane writes none, they are made for the new rows after it
+      if (sorted) syncTextKeys(db, design);
+      const firstNew = sorted ? Number((db.prepare(`SELECT coalesce(max(rowid), 0) AS m FROM ${quoteIdent(design.name)}`).get() as { m: number | bigint }).m) : 0;
       const fast = fastImport(db, design, columns, spec, source.exact === true, info);
       const batchRows = keyed ? 1 : Math.max(1, Math.min(FAST_ROWS, Math.floor(30000 / (fast?.columns ?? 1))));
       let flat: SqlValue[] = [];
@@ -310,6 +315,7 @@ export async function runImport(
         if ((++sinceTick & 127) === 0 && Date.now() - last > 50) { await flush(); await tick(pending.done, pending.total); last = Date.now(); }
       }
       await flush();
+      if (sorted) catchUpSortKeys(db, design, firstNew);
       for (const x of laterIndexes) db.exec(x);
       // A row whose DEFERRABLE INITIALLY DEFERRED key has no parent passed its insert: logged like any noParent, then taken out
       // (older orphans of the table are not this import's business).
@@ -322,6 +328,7 @@ export async function runImport(
         const field = design.fields.find((fd) => sqliteSameName(fd.name, col))?.name ?? col;
         for (const h of historyOfRows(db, [[design.name, [v.rowid]]])) deleteHistory(db, h.design, h.rows);   // its Append Only versions go with it
         db.prepare(`DELETE FROM ${quoteIdent(design.name)} WHERE rowid = ?`).run(v.rowid);
+        dropSortRows(db, design.name, [v.rowid]);
         imported--;
         await logError(field, line, messageOf({ field, code: 'noParent', table: v.parent }, texts, design));
       }

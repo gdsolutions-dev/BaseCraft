@@ -16,7 +16,7 @@ import { dataFaultLine, dataMacrosFaults, withoutFaults } from '../../shared/mac
 import { readDataMacros } from './access-data-macros';
 import { listObjects } from '../db/objects';
 import { linkRows } from '../links/store';
-import { inTransaction, inTransactionAsync, notifyRollback } from '../db/tx';
+import { inTransaction, inTransactionAsync, notifyRollback, notifySavepoint } from '../db/tx';
 import { accessDesign, currencyChanged, hasFraction, stored, type MultiField } from '../links/access';
 import { attachmentsOf, oleBytes, pagesFor, specialColumns, valueProps, valuesOf, type AccessFile } from '../links/access-columns';
 import { ATTACHMENT_MAX_BYTES } from '../../shared/attachments';
@@ -365,6 +365,7 @@ export async function importAccess(d: { front: DatabaseSync; r: MDBReader; jet3:
           return { rowsRead, partial, shorts, damagedFields, lost, fractions, rounded, files, damaged, large, fromOle, oleKept, made, unread, added, withoutKey, leftOut, unattached, multiLines };
         };
         // One savepoint per table: a row refused by the carried structure redoes the table from the plain design.
+        notifySavepoint(d.front);
         d.front.exec('SAVEPOINT bcx_import_table');
         let counted: Awaited<ReturnType<typeof copy>>; let design = plain; let structured = !!first?.applied;
         // A record that contradicts a property of its field (an empty cell under « Required », a text under « no empty string », a repeated value under a unique index)

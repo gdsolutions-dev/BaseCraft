@@ -14,7 +14,7 @@ import { recomputeCalculated } from './calculated';
 import { purgeOrphanSets } from './attachments';
 import { carryHistory, hasHistory, keysByRowid } from './history';
 import { isLinkName } from '../links/store';
-import { busyOr, notifyRollback } from './tx';
+import { busyOr, notifyRollback, runBeforeCommit } from './tx';
 import { applyTextKeys, dropTextKeyRule, keySpecs, moveTextKeys } from './text-keys';
 export type { AlterResult, FieldMapping };
 export { isExternal, sqlTokens } from './schema';
@@ -101,6 +101,7 @@ export function withForeignKeysOff<T extends { ok: boolean }>(db: DatabaseSync, 
     const r = fn();
     if (r.ok) {
       checkForeignKeys(db, checked());
+      runBeforeCommit(db); // the keys and their stamps are of this commit, as of any other
       db.exec('COMMIT');
     } else { notifyRollback(db); db.exec('ROLLBACK'); }
     return r;
@@ -215,6 +216,7 @@ export async function alterTable(db: DatabaseSync, oldName: string, design: Tabl
       if (issues?.length) r = { ok: true, convertErrors: writeConvertErrors(db, issues, opts.convertTexts) };
       if (keyNote) r = { ...r, ok: true, textKeyCollisions: keyNote } as AlterResult;
       await opts.beforeCommit?.(db);
+      runBeforeCommit(db); // the keys and their stamps are of this commit, as of any other: an app killed after a design save does not make the next opening rebuild them
       db.exec('COMMIT');
     } else { notifyRollback(db); db.exec('ROLLBACK'); }
     return r.ok ? { ok: true, ...(r.convertErrors && { convertErrors: r.convertErrors }), ...(r.textKeyCollisions && { textKeyCollisions: r.textKeyCollisions }) } : r;

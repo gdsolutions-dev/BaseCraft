@@ -37,7 +37,7 @@ const fresh = async (name: string): Promise<Session> => {
 /** Every table of the file (the system ones too: bc_keys, the attachment files...), every row, in a stable order, bytes as hex, dates masked (bc_meta and the key change counter are the file's own). */
 const dump = (s: Session): { tables: Record<string, string[]>; integrity: unknown } => {
   const db = conn(s);
-  const names = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('bc_meta', 'bc_keys_state') ORDER BY name`).all() as { name: string }[]).map((r) => r.name);
+  const names = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('bc_meta', 'bc_keys_state', 'bc_sortkeys_state') ORDER BY name`).all() as { name: string }[]).map((r) => r.name);
   const tables: Record<string, string[]> = {};
   for (const n of names) tables[n] = (db.prepare(`SELECT * FROM "${n}"`).all() as object[]).map((r) => JSON.stringify(r, (_k, v) => (v instanceof Uint8Array ? 'x' + Buffer.from(v).toString('hex') : v)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T')).sort();
   return { tables, integrity: db.prepare('PRAGMA integrity_check').get() };

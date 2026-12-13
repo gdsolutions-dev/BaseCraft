@@ -64,7 +64,11 @@ export interface OpenedBase {
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
 
 /** `order`: the text order to use instead of the file's own (a linked file is read in the order of the database that links it). */
+/** The text order each connection's functions were registered with (a linked file's connection holds its front-end's, not its own): stored sort keys are made and read only when it is the file's. */
+const registered = new WeakMap<DatabaseSync, SortOrderId>();
+export const registeredOrder = (db: DatabaseSync): SortOrderId | undefined => registered.get(db);
 export function registerFunctions(db: DatabaseSync, order: SortOrderId = readSortOrder(db).applied): void {
+  registered.set(db, order);
   // Every function is directOnly: BaseCraft's schema never calls one (its indexes are on plain columns, its CHECKs use SQLite's operators), so a view, a trigger or a CHECK of a received file cannot (schema-code.test.ts).
   guardErrors(db);   // before any function: node:sqlite loses the errors of some (udf-errors.ts)
   // The base's sort order (sort-order.ts): bc_okey is a text's key; bc_skey (queries' ORDER BY) takes it for texts. `legacy` is bc_fold, as bc_skey already is.

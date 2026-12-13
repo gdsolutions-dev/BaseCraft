@@ -14,6 +14,7 @@ import { parseSql } from '../../shared/query/sql-parser';
 import type { RecordSourceRef, SourceField, SourceInfo, SourcePage, SourcePageRequest } from '../../shared/record-source';
 import type { FieldFilter } from '../../shared/api';
 import { aggregateRun } from '../db/aggregate';
+import { sortKeysUsable, topCut } from '../db/sort-keys';
 import { compileFilter } from '../db/filter';
 import { getObject } from '../db/objects';
 import { multiFieldsOf, multiFilterOn } from '../db/multi-columns';
@@ -187,7 +188,7 @@ export const probeOf = (db: DatabaseSync) => (select: SqlFragment, limit: number
 /** `db`: the connection the query runs on, given only by a page of a local source or of a linked BaseCraft / SQLite file with its own connection (never an in-memory copy, nor a mixed query) (the compiler's probe: no other caller has it). `answerIgnoresOrder`: the count of a page (see compile.ts). */
 export function compile(b: BoundQuery, values: Record<string, SqlValue>, info: LocaleInfo, db?: DatabaseSync, answerIgnoresOrder = false, tick: boolean | 'each' = false, reverse = false): CompiledSelect {
   try {
-    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(answerIgnoresOrder && { answerIgnoresOrder }), ...(tick && { tick }), ...(reverse && { reverse }) });
+    return compileSelect(b, values, { locale: info.locale, probe: db && probeOf(db), ...(db && { served: { usable: (t: string, f: string) => sortKeysUsable(db, t, f), cut: (t: string, f: string, d: 'asc' | 'desc', n: number) => topCut(db, t, f, d, n) } }), ...(answerIgnoresOrder && { answerIgnoresOrder }), ...(tick && { tick }), ...(reverse && { reverse }) });
   } catch (e) {
     throw invalidQueryError(e, false) ?? e; // tooComplex
   }
@@ -486,9 +487,11 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   const kept = (): boolean => { const k = snapshots.get(db); return k?.seq === seq && k.tables.has(snapshotKey(keysSel)); };
   // A sort is a full pass too, and so is the count of a sorted query where the count itself needs no sort: the count runs plain (the query without its select
   // list nor its order), or reads the keys if they are there.
+  const prefiltered = (): boolean => { try { return countStatement().sql.includes(' IN (SELECT rowid FROM '); } catch { return false; } };
   const viaKeys = <T>(f: (t: string) => T, forCount = false): T | undefined => {
     if (!keyed) return undefined;
-    if (forCount && (calculated || keys.length > 0) && !built && !kept()) return undefined;
+    // a count the compiler reads through the text pre-filter (a criterion on an indexed text: compile.ts COUNT_PROBE) costs a fraction of the pass the keys take: it runs plain
+    if (forCount && (calculated || keys.length > 0 || prefiltered()) && !built && !kept()) return undefined;
     if (!built) { built = true; table = keepTemp(db, keysSel, 1, seq, (t) => `SELECT (count(*) = count("c0") AND count(*) = count(DISTINCT "c0")) AS ok FROM temp."${t}"`, [...(c.hasRowid ? ['"bcx_rowid"'] : []), ...b.columns.map((_, k) => `"c${k}"`)], () => ctx.onPass?.('keys')); }
     if (table === undefined) { keyed = false; return undefined; }
     try { return f(table); } catch { forget(db, snapshotKey(keysSel)); keyed = false; return undefined; }   // gone with a rollback, or a read that fails (the plain path then raises its own error)
@@ -496,7 +499,9 @@ export function pageQuerySource(x: QueryDb, ref: QueryRef, req: SourcePageReques
   // The count over the query itself does not depend on the order of its rows: it is the statement compiled without the covering guard (compile.ts, uncoveredColumn), which lets
   // SQLite count on the narrowest index. Compiled here, when the count really runs (not for a cached total, not for the kept keys); every other read of the query keeps the guard.
   // Not for a kept snapshot (nothing to guard), the rows of a key table (`req.rowids`) nor a statement the option leaves as it is.
-  const countStatement = (): SqlFragment => {
+  let counting: SqlFragment | undefined;   // compiled once (the probes it runs cost milliseconds)
+  const countStatement = (): SqlFragment => counting ??= countStatement0();
+  const countStatement0 = (): SqlFragment => {
     if (compiled.temp !== undefined || req.rowids) return c;
     const free = compile(b, values, ctx.info, keepable ? db : undefined, true);   // the same probe as the page's statement
     return free.sql === compiled.sql ? c : filtered(db, b, free, filter, req.where, ctx.info.locale);

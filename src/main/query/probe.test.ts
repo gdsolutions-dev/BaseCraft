@@ -14,7 +14,7 @@ import { parseSql } from '../../shared/query/sql-parser';
 import { f, t } from '../../shared/test-fixtures';
 import { Session } from '../session';
 import { authorizedPrepare } from './authorizer';
-import { compileSelect, PROBE, type CompileOptions } from './compile';
+import { compileSelect, COUNT_PROBE, PROBE, type CompileOptions } from './compile';
 import { pageQuerySource } from './source';
 
 let dir: string;
@@ -24,7 +24,7 @@ const K = 30;
 const KEYED = /"a0"\.rowid IN \(SELECT rowid FROM "(\w+)" AS "a0" WHERE /;
 let saved = PROBE.rows;
 beforeEach(() => { saved = PROBE.rows; PROBE.rows = K; });
-afterEach(() => { PROBE.rows = saved; });
+afterEach(() => { PROBE.rows = saved; COUNT_PROBE.rows = 100_000; });
 
 /** A probe as the caller gives it: the rows of the SELECT, at most `limit`. */
 const counting: CompileOptions['probe'] = (sel, limit) => Number((db.prepare(`SELECT count(*) AS n FROM (${sel.sql} LIMIT ${limit})`).get(...sel.params) as { n: number }).n);
@@ -228,7 +228,7 @@ it('pages through pageQuerySource: the count crosses K upward and downward betwe
     const del = (n: number): void => { sdb.exec(`DELETE FROM "S" WHERE id IN (SELECT id FROM "S" WHERE k = 1 ORDER BY id LIMIT ${n})`); seq++; };
     const add = (n: number): void => { for (let i = 0; i < n; i++) sdb.exec(`INSERT INTO "S" ("k", "txt") VALUES (1, 'n${i}')`); seq++; };
     const taken: string[] = [];
-    PROBE.rows = 40;
+    PROBE.rows = 40; COUNT_PROBE.rows = 40;
     expect(all()).toHaveLength(60);
     del(25); // 35 rows: at most K
     taken.push(...page(0));

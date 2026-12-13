@@ -27,6 +27,7 @@ import { alterTable } from './db/alter';
 import { applyAutoCorrect, applyPropertyUpdates } from './db/autocorrect';
 import { planAutoCorrect, propertyTargets, type AutoCorrectPlan, type AutoCorrectWorld } from '../shared/autocorrect/plan';
 import { saveTableChanges } from '../shared/autocorrect/sql';
+import { rebuildAllSortKeys } from './db/sort-keys';
 import { applyTextKeys, moveTextKeys, purgeTextKeys, restampTextKeys, settleTextKeys, trustNextOpening, takeKeyNotices } from './db/text-keys';
 import { compactBase, resetAutoNumbers, vacuumInto, type CopyDeps } from './db/copy-file';
 import { backupCopy, BaseFileError, createBaseFile, openBaseFile, registerFunctions, SYSTEM_DDL } from './db/file-format';
@@ -58,7 +59,7 @@ import { readVbaStorage } from './import/access-vba-storage';
 import type { AccessExport, ExportDesign, ExportMacro, ExportModule, ExportQuery, FileReadFailure } from '../shared/access-export';
 import type { AccessImportInfo, AccessImportResult, AccessStructureSource } from '../shared/access-import';
 import { copyRows, deleteRowsWithMacros, insertRow, readRow, updateRow, type RowWriteResult } from './db/write-layer';
-import { beginScriptTransaction, commitScriptTransaction, inTransaction, inTransactionAsync, notifyRollback, rollbackScriptTransaction, setWriteHook } from './db/tx';
+import { beginScriptTransaction, commitScriptTransaction, inTransaction, inTransactionAsync, notifyRollback, notifySavepoint, rollbackScriptTransaction, setWriteHook } from './db/tx';
 import { MAX_SCRIPT_TRANSACTION_DEPTH, SCRIPT_TRANSACTION_LIMIT_MS, UPDATE_MANY_MS } from '../shared/api';
 import { countViolations } from './db/rules';
 import { deleteRelation, listRelations, relationsLayout, saveLinkedRelation, saveRelation, saveRelationsLayout } from './db/relations';
@@ -209,6 +210,7 @@ function settleHistory(db: DatabaseSync): void {
 
 function joinLinked(act: { db: DatabaseSync; tx: ScriptTx }, db: DatabaseSync): void {
   beginScriptTransaction(db);
+  notifySavepoint(db);
   for (let i = 1; i < act.tx.depth; i++) db.exec(`SAVEPOINT bcs_${i}`);
   act.tx.linked.add(db);
 }
@@ -1740,7 +1742,7 @@ export class Session {
           tx.timer.unref?.();
         };
         arm(SCRIPT_TRANSACTION_LIMIT_MS);
-      } else for (const d of dbs()) d.exec(`SAVEPOINT bcs_${tx.depth}`);
+      } else for (const d of dbs()) { notifySavepoint(d); d.exec(`SAVEPOINT bcs_${tx.depth}`); }
       tx.depth++;
       return { depth: tx.depth };
     }
@@ -2768,7 +2770,7 @@ export class Session {
           const db = this.openFile(this.path, 'write', this.deps.appVersion, { migrate: this.deps.migrate }).db;
           try { reconcile(db); } catch (e) { db.close(); throw e; }
           this.db = db;
-          restampTextKeys(db); inTransaction(db, () => undefined); // the file is BaseCraft's own again: its keys are good
+          restampTextKeys(db); inTransaction(db, () => rebuildAllSortKeys(db, (t) => tableDesign(db, t))); // the file is BaseCraft's own again: its keys are good (the stored sort keys follow the rowids VACUUM may have renumbered)
         },
       });
       if (!r.ok && order && this.db) restoreSortOrder(this.db, order); // corrupt: nothing was replaced

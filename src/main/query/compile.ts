@@ -22,12 +22,17 @@ import { after, headRanges, maxPrefix, PREFIX_CHARS, rangeHead } from '../../sha
 export interface CompiledSelect { sql: string; params: SqlParam[]; hasRowid: boolean /* 1st column = rowid of keyAlias */; reversed?: true /* `reverse` took effect: the statement gives the rows in the exact reverse order */ }
 export interface CompileOptions { locale: string; tick?: boolean | 'each' /* the statement of a record write: its WHERE starts with bc_tick(...), which ends it when the write's time is spent (deadline.ts); 'each': one term per source (a served call's limit only: true keeps the one term it always had) */; fastPath?: boolean /* Task 12, default true */; fusedAggregate?: boolean /* false: the aggregate of a fused tree as bc_agg_ of bc_fx (a test reference), default true */; reverse?: boolean /* the rows in the exact reverse of their order, where that is provable (see `rev` in select): CompiledSelect.reversed tells if it was done. The last page of a long result is then the first of this one */; answerIgnoresOrder?: boolean /* only the count of the rows asks it: the outer statement reads a covering index (no guard, see uncoveredColumn), default false */;
   /** `probe(select, limit)`: how many rows (at most `limit`) the one-table SELECT `select` returns, undefined if unknown (see `cond`). Only the speed of a query depends on it, never its rows or their order. */
-  probe?: (select: SqlFragment, limit: number) => number | undefined }
+  probe?: (select: SqlFragment, limit: number) => number | undefined
+  /** The stored sort keys of the file (db/sort-keys.ts): `usable` says whether the keys of a field answer a sort now; `cut` where TOP n of a sort ends (its last key, and the rows that makes). Only the speed of a query depends on them, never its rows or their order. */
+  served?: { usable: (table: string, field: string) => boolean; cut: (table: string, field: string, dir: 'asc' | 'desc', top: number) => { total: number; bound?: { n: number; sk: unknown; gk: unknown } } | undefined } }
 /** Deliberate ceiling of the probe (cond): a one-table query (sorted or not) whose native criterion matches at most `rows` rows is read through its index. SQLite builds the whole
  *  list of rowids before the first row: measured at 1,000,000 rows (first page, count) 0.6 ms and 0.5 ms at 400 rows, 2.3 ms and 14 ms at 5,000, 4 ms and 45 ms at 10,000, 7 ms and 67-111 ms
  *  at 20,000 (and 61 / 102 ms at 101,664, 1.6 s / 2 s at 516,112); the plus form's first page costs 25 ms at 400 rows and 0.6 ms at 5,000, its count 100 ms, 44 ms. Above 5,000 the
  *  keyed form's first page costs more than a few ms and the plus form's first page is already fast. The probe itself costs about 0.5 ms when it answers « more than ». An object, so that a test can lower it. */
 export const PROBE = { rows: 5000 };
+/** A count reads every row of its criterion, so the keyed form (the pre-filter's rows, then bc_cmp on them) beats the scan of the whole table when the pre-filter reads a small part of it: the count takes it up to this many rows, and only if the table holds more than `ratio` times as many
+ *  (a text equality on 500,000 rows: the pre-filter's 3 letters read 15,000 rows, the keyed count 80 ms, the scan 1.3 s; the first page, which stops at its limit, keeps the plain form). An object, so that a test can lower it. */
+export const COUNT_PROBE = { rows: 100_000, ratio: 8 };
 
 type F = SqlFragment;
 const INT_SIZES = new Set(['byte', 'integer', 'longInteger']);
@@ -758,6 +763,15 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
           if (terms.length && !over && small(bareOf(long), cap)) b = bareOf(long);
         }
       }
+      if (!b && opts.answerIgnoresOrder) {
+        // the count of the statement (answerIgnoresOrder: no row of it is shown): a small part of a big table is read through the pre-filter
+        const rows = (w: F, limit: number): number | undefined => { try { const n = opts.probe!(w, limit); return n !== undefined && Number.isInteger(n) && n >= 0 ? n : undefined; } catch { return undefined; } };
+        const m = rows(cat('SELECT 1 FROM ', key.from, ' WHERE ', where(bare)), COUNT_PROBE.rows + 1);
+        if (m !== undefined && m <= COUNT_PROBE.rows) { // the table's size, to the ratio (a search of the rowids: the probe refuses a scan)
+          const total = rows(cat('SELECT 1 FROM ', key.from, ' WHERE ', key.alias, '.rowid >= -9223372036854775807'), COUNT_PROBE.ratio * Math.max(m, 1) + 1);
+          if (total !== undefined && total > COUNT_PROBE.ratio * Math.max(m, 1)) b = bare;
+        }
+      }
       if (b) lead = [...native.filter((y) => !y.z).map((y) => y.n), cat(`${key.alias}.rowid IN (SELECT rowid FROM ${key.from} WHERE `, where(b), ')')];
     }
     return cat(...[...lead, ...each].flatMap((x, i) => (i ? [' AND ', x] : [x])));
@@ -1315,12 +1329,43 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       const parts = r?.kind === 'column' && r.depth === 0 && !r.multi && sel.sources.find((y) => y.alias === r.alias)?.kind === 'table' ? keyParts(r.type, column(stack, r, o.e as Expr & { k: 'id' }).sql, x) : undefined;
       return { x, dir: o.dir, parts };
     });
+    // THE STORED SORT KEYS: a sort on the one indexed Short Text field of a table read alone, no condition, is read from bc_sortkeys in the order of its index (n, sk, gk, rid: the keys bc_skey and bc_gkey give, a Null first), the rows by their rowid:
+    // the same rows in the same order as the sort of every row (ties in the table's own order, rowid ascending, whichever the direction), without it. TOP n keeps the rows that tie the last: the last key is looked up here.
+    // Not for a count (answerIgnoresOrder), a sub-select, a source of another file, a calculated or multivalued column, a percent.
+    let served: { table: string; field: string; dir: 'asc' | 'desc'; /** WHERE field = this text, and no other condition: the rows whose stored equality key is the key of this text, in rowid order */ eq?: string; cut?: { total: number; bound?: { n: number; sk: unknown; gk: unknown } } } | undefined;
+    const sole = sel.sources[0];
+    const so = order.length === 1 && q.orderBy[0]!.e.k === 'id' ? qb.refs.get(q.orderBy[0]!.e) : undefined;
+    if (opts.served && !opts.answerIgnoresOrder && so?.kind === 'column' && so.depth === 0 && !so.multi && so.type === 'shortText' && so.src === sole && qb === b && outer.length === 0 && !mode.pin && !mode.rows && !mode.locate && mode.key === undefined && !mode.encoded
+      && sel.sources.length === 1 && !sel.joins?.length && !sel.perRecord?.length && lvl.extra.length === 0 && !asks && q.from.length === 1 && q.from[0].k !== 'join' && sole.kind === 'table' && !keyed.has(sole) && !outside(sole) && !opts.tick
+      && !q.where && !q.distinct && !q.distinctRow && !sel.grouped && !q.groupBy.length && !q.having && !q.top?.percent && (q.top === undefined || (Number.isInteger(q.top.n) && q.top.n >= 1 && q.top.n <= 10000)) && sole.design && opts.served.usable(sole.design.name, so.field)) {
+      const dir = order[0]!.dir;
+      const cut = q.top ? opts.served.cut(sole.design.name, so.field, dir, q.top.n) : undefined;
+      if (q.top === undefined || cut !== undefined) served = { table: sole.design.name, field: so.field, dir, cut };
+    }
+    // THE STORED EQUALITY KEY: `WHERE field = 'text'` (or a text parameter) alone on the one indexed Short Text field of a table read alone: the rows whose stored key bc_gkey is the text's, from the index of bc_sortkeys (n, gk, rid), in rowid order, as the
+    // table's own scan finds them. bc_gkey is the one rule of text equality (text-equality.ts: bc_cmp goes through it), so the rows are the rows bc_cmp keeps. A count reads them too (no order to keep).
+    const w0 = q.where;
+    if (opts.served && !served && w0?.k === 'bin' && w0.op === '=' && order.length === 0 && q.top === undefined && qb === b && outer.length === 0 && !mode.pin && !mode.rows && !mode.locate && mode.key === undefined && !mode.encoded
+      && sel.sources.length === 1 && !sel.joins?.length && !sel.perRecord?.length && lvl.extra.length === 0 && !asks && q.from.length === 1 && q.from[0].k !== 'join' && sole.kind === 'table' && !keyed.has(sole) && !outside(sole) && !opts.tick
+      && !q.distinct && !q.distinctRow && !sel.grouped && !q.groupBy.length && !q.having && sole.design) {
+      const colOf = (e: Expr) => { const r = e.k === 'id' ? qb.refs.get(e) : undefined; return r?.kind === 'column' && r.depth === 0 && !r.multi && r.type === 'shortText' && r.src === sole && r.props.external !== true ? r : undefined; };
+      const textOf = (e: Expr): string | undefined => {
+        if (e.k === 'str') return e.v;
+        const pr = e.k === 'id' || e.k === 'member' ? qb.refs.get(e) : undefined;
+        if (pr?.kind !== 'param') return undefined;
+        const p = param(pr.name);
+        return (p.type === null || p.type === 'shortText' || p.type === 'longText') && typeof p.params[0] === 'string' ? p.params[0] : undefined;
+      };
+      const c = colOf(w0.l), text = c ? textOf(w0.r) : colOf(w0.r) ? textOf(w0.l) : undefined, ref = c ?? colOf(w0.r);
+      if (ref && text !== undefined && opts.served.usable(sole.design.name, ref.field)) served = { table: sole.design.name, field: ref.field, dir: 'asc', eq: text };
+    }
     const dedup = q.distinct && sel.grouped; // DISTINCT after the groups: on the output columns
     const ranked = q.top !== undefined && (order.length > 0 || q.top.percent);
-    const wrapped = dedup || ranked;
+    const wrapped = (dedup || ranked) && !served;
     // a wrapped SELECT orders by hidden key columns, the only ones its outer level sees
     const hidden = wrapped ? order.flatMap((o, k) => [cat(o.parts?.sk ?? cat('bc_skey(', o.x, ')'), ` AS "bcx_s${k}"`), cat(o.parts?.gk ?? cat('bc_gkey(', o.x, ')'), ` AS "bcx_o${k}"`)]) : [];
-    const core = cat(
+    const core = served ? cat('SELECT ', list(cols), ' FROM "bc_sortkeys" AS "bcx_k" CROSS JOIN ', fromItem(q.from[0]!), ` ON "${lvl.alias.get(sole)}".rowid = "bcx_k".rid WHERE "bcx_k".tbl = `, { sql: '?', params: [served.table] }, ' AND "bcx_k".fld = ', { sql: '?', params: [served.field] }, served.eq !== undefined ? cat(' AND "bcx_k".n = 1 AND "bcx_k".gk = bc_gkey(', { sql: '?', params: [served.eq] }, ')') : '',
+        served.cut?.bound ? cat(` AND ("bcx_k".n, "bcx_k".sk, "bcx_k".gk) ${served.dir === 'asc' ? '<=' : '>='} (`, { sql: '?, ?, ?', params: [served.cut.bound.n, served.cut.bound.sk as SqlParam, served.cut.bound.gk as SqlParam] }, ')') : '') : cat(
       'SELECT ', list([...cols, ...hidden]),
       q.from.length ? cat(' FROM ', list(q.from.map((x) => fromItem(norm(x, i))))) : '',
       whereSql(),
@@ -1328,6 +1373,13 @@ function compiler(b: BoundQuery, values: Record<string, SqlValue>, opts: Compile
       q.having ? cat(' HAVING ', cond(px(q.having), stack, grouped, 0, false)) : '',
     );
     const limit = (sql: string): F => ({ sql, params: [q.top!.n] });
+    if (served?.eq !== undefined) return core;
+    if (served) {
+      const keyOrder = (d: 'asc' | 'desc', rid: 'ASC' | 'DESC'): string => `"bcx_k".n ${dirOf(d)}, "bcx_k".sk ${dirOf(d)}, "bcx_k".gk ${dirOf(d)}, "bcx_k".rid ${rid}`;
+      // the last page: the exact mirror of the order (direction and ties flipped), where the query is a plain read of the table
+      if (opts.reverse && q.top === undefined && mode.rowid && qb === b) { reversed = true; return cat(core, ' ORDER BY ', keyOrder(served.dir === 'asc' ? 'desc' : 'asc', 'DESC')); }
+      return cat(core, ' ORDER BY ', keyOrder(served.dir, 'ASC'));
+    }
     if (!wrapped) {
       /**
        * `reverse` (the last page of a long result: source.ts reads it from this end): the same ORDER BY with every direction flipped (bc_skey ASC NULLS FIRST is DESC NULLS LAST; the tie-break bc_gkey flipped) and the

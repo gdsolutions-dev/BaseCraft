@@ -428,9 +428,11 @@ describe('convertAccessDesign, forms', () => {
     const names = flat(r.doc).map((c) => c.name);
     expect(new Set(names).size).toBe(4);
     for (const n of names) expect([...n].length).toBeLessThanOrEqual(64);
-    const t0 = Date.now();
+    // Linear, not a machine speed: 4x the lines must cost about 4x (quadratic: 16x). Best of 3 for each size, limit 10x.
+    const best = (n: number) => Math.min(...[0, 1, 2].map(() => { const t0 = performance.now(); convertAccessDesign(wrap('Begin Line\nEnd\n'.repeat(n)), 'form'); return performance.now() - t0; }));
+    const ratio = best(12000) / best(3000);
+    expect(ratio).toBeLessThan(10);
     const big = convertAccessDesign(wrap('Begin Line\nEnd\n'.repeat(3000)), 'form');
-    expect(Date.now() - t0).toBeLessThan(2000);
     expect(validateDesignDoc(big.doc)).toEqual([]);
     expect(new Set(flat(big.doc).map((c) => c.name.toLowerCase())).size).toBe(3000);
   });

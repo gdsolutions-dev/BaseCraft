@@ -722,8 +722,10 @@ it('Integer sums: whatever 64-bit integers the column holds (its CHECK removed b
     [7, [2147483647, -2147483648, 7, 7.5, null]], [8, [9223372036854775807n, -9223372036854775808n]], [9, [null, null]],
   ];
   const ins = db.prepare('INSERT INTO "HI" ("g", "q") VALUES (?, ?)');
+  db.exec('BEGIN'); // one commit: a commit a row costs a disk sync each, minutes on a slow CI disk
   for (const [g, vs] of sets) for (const v of vs) ins.run(g, v as SqlValue);
   for (let k = 0; k < 3000; k++) ins.run(10, 4294967295 + (k % 7)); // many large rows of one group
+  db.exec('COMMIT');
   const sqls = ['SELECT g, Sum(q) AS a, Avg(q) AS b FROM HI GROUP BY g', 'SELECT Sum(q) AS a, Avg(q) AS b FROM HI', 'SELECT Sum(q) AS a FROM HI WHERE g IN (1, 8)', 'SELECT g, Sum(q) AS a FROM HI GROUP BY g HAVING Avg(q) > 0'];
   expect(compiled(sqls[0], true).sql).toMatch(SPLIT);
   for (const sql of sqls) expect(crows(sql, true), sql).toEqual(crows(sql, false));

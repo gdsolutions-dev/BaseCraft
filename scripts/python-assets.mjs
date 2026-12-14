@@ -36,7 +36,21 @@ export function trimLock(lock, names) {
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 
-export async function preparePythonAssets({ out, cache, lock, fetchImpl = fetch }) {
+// A CI runner sometimes cannot reach the CDN for a moment (ENOTFOUND, ENETUNREACH, a 5xx): three tries, `wait` then
+// twice `wait` apart. A 4xx is an answer, not an outage: no retry.
+async function download(fetchImpl, url, wait) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetchImpl(url);
+      if (res.status < 500 || attempt === 3) return res;
+    } catch (e) {
+      if (attempt === 3) throw e;
+    }
+    await new Promise((r) => setTimeout(r, wait * attempt));
+  }
+}
+
+export async function preparePythonAssets({ out, cache, lock, fetchImpl = fetch, retryWait = 3000 }) {
   const pyodideDir = join(process.cwd(), 'node_modules/pyodide');
   lock ??= JSON.parse(readFileSync(join(pyodideDir, 'pyodide-lock.json'), 'utf8'));
   const names = [...new Set(closure(lock, ROOT_PACKAGES))];
@@ -51,7 +65,7 @@ export async function preparePythonAssets({ out, cache, lock, fetchImpl = fetch 
     const cached = join(cache, file);
     let data = existsSync(cached) ? readFileSync(cached) : null;
     if (!data || sha256(data) !== want) {
-      const res = await fetchImpl(CDN + file);
+      const res = await download(fetchImpl, CDN + file, retryWait);
       if (!res.ok) throw new Error(`download of ${file} failed: HTTP ${res.status}`);
       data = Buffer.from(await res.arrayBuffer());
       if (sha256(data) !== want) throw new Error(`sha256 mismatch for ${file}`);

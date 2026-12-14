@@ -11,10 +11,16 @@ import { colLeft, formGrid, launchApp, seedBase, seedForm } from './helpers';
 const FR = { BASECRAFT_REGION: 'fr-FR' };
 const rows = (page: Page) => page.evaluate(() => (window as unknown as { basecraft: BasecraftApi }).basecraft.rows.page('Commandes', { offset: 0, limit: 100 })
   .then((p) => p.rows.map((r) => r.values)));
-const pick = (page: Page, day: string) => page.getByTestId('date-editor-date').evaluate((el, v) => {
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-  set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
-}, day);
+/** The keys pressed before are played first (the typing gate holds them in order while the grid settles); a key played later
+ *  than a direct pick would act after it (an Esc then closed the editor without the picked day). */
+const idle = (page: Page) => page.waitForFunction(() => !(window as unknown as { __bcBusy(): boolean }).__bcBusy());
+const pick = async (page: Page, day: string) => {
+  await idle(page);
+  await page.getByTestId('date-editor-date').evaluate((el, v) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, day);
+};
 const seed = (name: string, extra?: (db: Parameters<Parameters<typeof seedBase>[1] & object>[0]) => void) => seedBase(name, (db) => {
   createTable(db, t('Commandes', [f('N°', 'autoNumber'), f('Le', 'dateTime'), f('Note', 'shortText')]));
   db.exec(`INSERT INTO "Commandes"("Le","Note") VALUES ('2026-03-04 14:30:00','a'), ('2026-04-01 00:00:00','b')`);
@@ -112,7 +118,9 @@ test('keyboard: Alt+Down opens the calendar, Esc keeps the value, Tab after a pi
     await click(1, 0);
     await page.keyboard.press('F2');
     await expect(entry).toBeFocused();
+    await idle(page);   // a held Alt+Down is played back by the gate: no user gesture, so the calendar cannot open and the Esc below would close the editor
     // The keys reach the page late under load (seen: after the pick below, where the Escape cancelled the picked day): wait until the page has seen them.
+    // (The root was the typing gate holding them, which idle() above and in pick() waits out; this stays as a guard for a calendar that does not open.)
     await page.evaluate(() => { const seen = ((window as unknown as { __keys: string[] }).__keys = [] as string[]); document.addEventListener('keydown', (e) => seen.push(e.key), true); });
     const seen = (key: string) => expect.poll(() => page.evaluate((k) => (window as unknown as { __keys: string[] }).__keys.includes(k), key));
     await page.keyboard.press('Alt+ArrowDown');   // opens the native calendar (not drivable): the entry keeps its text

@@ -1,7 +1,7 @@
 // Converter of the text Access's SaveAsText writes for a form or a report into a BaseCraft design document, batch E4. Pure module.
 import { convertAccessMacro, parseAccessMacro } from './access-macro';
 import { AccessTextError, blockBytes, parseAccessText, type AccessBlock } from './access-text';
-import { accessPage } from './access-page';
+import { accessPage, ACCESS_NEW_REPORT_PAGE } from './access-page';
 import { readConditions, readConditions14, type AccessCondition } from './access-conditions';
 import { resolveAccess } from './access-design-defaults';
 import { accessThemed, type AccessTheme } from './access-theme';
@@ -616,7 +616,7 @@ export function convertAccessDesign(text: string, kind: 'form' | 'report', opts?
   if (kind === 'report') {
     if (levels.length) props.grouping = levels;
     const pg = accessPage(blockBytes(t.root.props.get('PrtMip')), blockBytes(t.root.props.get('PrtDevMode')));
-    if (!pg) c.notes.push({ code: 'pageDefault' });
+    if (!pg) { c.notes.push({ code: 'pageDefault' }); props.pageSetup = { ...ACCESS_NEW_REPORT_PAGE, margins: { ...ACCESS_NEW_REPORT_PAGE.margins } }; }
     else {
       props.pageSetup = pg.page;
       const d = DEFAULT_COLUMNS;

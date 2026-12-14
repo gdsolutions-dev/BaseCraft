@@ -30,6 +30,22 @@ describe('python assets', () => {
   it('wrong bytes: sha256 mismatch', async () => {
     await expect(preparePythonAssets({ out: tmp(), cache: tmp(), lock: real(), fetchImpl: async () => new Response(bytes('bad')) })).rejects.toThrow('sha256 mismatch for numpy.whl');
   });
+  it('a network error or a 5xx is tried again, three tries at most; a 4xx is not', async () => {
+    const answers: Record<string, (() => Response)[]> = {};
+    const fetchImpl = async (u: string) => {
+      const name = u.split('/').pop()!.replace('.whl', '');
+      const queue = (answers[name] ??= [() => { throw new TypeError('fetch failed'); }, () => new Response('', { status: 503 })]);
+      return (queue.shift() ?? (() => new Response(bytes(name))))();
+    };
+    const r = await preparePythonAssets({ out: tmp(), cache: tmp(), lock: real(), fetchImpl, retryWait: 0 });
+    expect(r.files).toBeGreaterThan(7);
+    const down = async () => { throw new TypeError('fetch failed'); };
+    await expect(preparePythonAssets({ out: tmp(), cache: tmp(), lock: real(), fetchImpl: down, retryWait: 0 })).rejects.toThrow('fetch failed');
+    let calls = 0;
+    const missing = async () => { calls++; return new Response('', { status: 404 }); };
+    await expect(preparePythonAssets({ out: tmp(), cache: tmp(), lock: real(), fetchImpl: missing, retryWait: 0 })).rejects.toThrow('HTTP 404');
+    expect(calls).toBe(1);
+  });
   it('second run uses the cache', async () => {
     const cache = tmp(), out = tmp();
     let calls = 0;

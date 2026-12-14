@@ -15,6 +15,10 @@ function paperBySize(width: number, length: number): PaperId | undefined {
 }
 const ACROSS_THEN_DOWN = 1953;
 
+/** The page setup Access gives a new report (measured 2026-12-13, Access 16, A4 printer: portrait, 360-twip margins all round): used for a report
+ *  whose PrtMip was not read, so that its printable width is Access's and a report as wide as Access allows does not gain a strip. */
+export const ACCESS_NEW_REPORT_PAGE: PageSetup = Object.freeze({ orientation: 'portrait', paper: 'a4', margins: Object.freeze({ top: 360, right: 360, bottom: 360, left: 360 }) });
+
 /** `mip`: the bytes of PrtMip; `devMode`: the bytes of PrtDevMode (ANSI DEVMODE). null when `mip` is absent or shorter than 48 bytes.
  *  Reads numbers only: never the device name. */
 export function accessPage(mip: Uint8Array | null, devMode: Uint8Array | null): { page: PageSetup; columns: ColumnSetup } | null {

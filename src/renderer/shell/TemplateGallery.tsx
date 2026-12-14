@@ -68,7 +68,7 @@ export function TemplateGallery(p: { compact?: boolean; onNew(): void; onTemplat
   );
   if (p.compact) {
     return (
-      <div className="bs-tiles bs-gallery" data-testid="bs-tiles">
+      <div className="bs-tiles" data-testid="bs-tiles">
         {blank}{all.slice(0, HOME_COUNT).map(tile)}
         {all.length > HOME_COUNT && <button type="button" className="bs-tile bs-gtile" data-testid="bs-more-templates" onClick={p.onMore}><span className="bs-tile-art"><Layers className="ic-xl" aria-hidden /></span><span className="bs-tile-name">{t('backstage.gallery.more')}</span></button>}
       </div>

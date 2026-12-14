@@ -101,6 +101,6 @@ test("a label wraps its caption inside its width when tall enough; a one-line la
     expect(await lines('lblShort')).toBe(1)
     // a one-line-high label whose caption is too wide stays on one line (clipped), never moving its last word out of sight
     expect(await lines('lblTight')).toBe(1)
-    expect(await ctl(page, 'lblTight').evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
+    expect(await ctl(page, 'lblTight').evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('pre') // no wrapping; a CR LF still breaks the line
   } finally { await app.close() }
 })

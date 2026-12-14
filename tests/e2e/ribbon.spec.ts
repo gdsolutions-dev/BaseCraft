@@ -165,7 +165,7 @@ test('C10: the Relationships window takes the ribbon and gives it back; the Tabl
     await page.getByTestId('object-properties-description').fill('Fichier clients');
     await page.getByTestId('object-properties-ok').click();
     await expect(page.getByTestId('object-properties')).toHaveCount(0);
-    await expect(page.getByTestId('nav-item-Clients')).toHaveAttribute('title', 'Fichier clients');
+    await expect(page.getByTestId('nav-item-Clients')).toHaveAttribute('title', 'Clients\nFichier clients'); // the pane's tooltip names the object in full, then its description
     await cmd.click();
     await expect(page.getByTestId('object-properties-description')).toHaveValue('Fichier clients');
     await page.keyboard.press('Escape');

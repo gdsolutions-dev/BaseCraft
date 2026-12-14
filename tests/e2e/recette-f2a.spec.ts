@@ -73,7 +73,7 @@ test('Themes gallery: all matching objects, this object only, default; one undo 
     await expect(page.getByTestId('theme-gallery')).toBeVisible();
     await expect(page.getByTestId('theme-item-0')).toHaveAttribute('data-theme-name', 'Sable');
     await expect(page.getByTestId('theme-item-0')).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('[data-testid^="theme-item-"]')).toHaveCount(6);
+    await expect(page.locator('[data-testid^="theme-item-"]')).toHaveCount(16);
     await page.keyboard.press('Escape');
 
     // (1) left click = all matching objects: default changes, the open Fiche and Etat lose their override by one edit each

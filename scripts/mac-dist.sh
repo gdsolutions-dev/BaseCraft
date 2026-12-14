@@ -35,10 +35,27 @@ if [ -n "${APPLE_ID:-}" ]; then
   xcrun stapler validate "$app"   # the notarization ticket, stapled by electron-builder
   # electron-builder notarizes the application only: the signed disk image is sent too, so that Gatekeeper accepts it as
   # well when it is opened, then given its ticket (its blockmap is left stale: no auto-update reads it).
-  xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
-  xcrun stapler staple "$dmg"
-  spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-  echo "macOS installers: signed and notarized"
+  # notarytool exits 0 whatever the verdict, so the verdict is read from its output. A refused (Invalid) image used to fail
+  # the job at the staple (« Record not found »: there is no ticket), and no installer was kept; now the reason is printed
+  # (notarytool log) and the installers are kept: the image stays signed and holds the stapled, notarized application,
+  # which is what Gatekeeper checks after the copy to Applications.
+  result=$(xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait 2>&1) || true
+  echo "$result"
+  id=$(awk '/^ *id:/ {print $2; exit}' <<< "$result")
+  if grep -q 'status: Accepted' <<< "$result"; then
+    stapled=
+    for try in 1 2 3 4 5 6; do   # Apple's ticket record can lag behind the verdict
+      if xcrun stapler staple "$dmg"; then stapled=1; break; fi
+      sleep 20
+    done
+    [ -n "$stapled" ]
+    spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+    echo "macOS installers: signed and notarized"
+  else
+    xcrun notarytool log "$id" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+    echo "::warning::The disk image was not accepted by the notary service (see the log above); installers kept, the application inside is notarized"
+    echo "macOS installers: signed, application notarized, disk image not notarized"
+  fi
 else
   echo "macOS installers: signed, not notarized (no APPLE_ID)"
 fi

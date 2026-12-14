@@ -16,8 +16,8 @@ type Win = { basecraft: BasecraftApi };
 type Row = (string | number | null)[];
 // DatasheetView: row selector width, header and row heights.
 const MARKER = 44, HEADER = 34, ROW = 30;
-// QSaisieCommandes' columns: Commandes.N° (AutoNumber 80), Client (Number 110), Clients.N° (AutoNumber 80), Nom (Short Text 170)…
-const X = { client: 80 + 30, nom: 270 + 30 };
+// QSaisieCommandes' columns: Commandes.N° (AutoNumber, widened to fit its heading: 136), Client (Number 110), Clients.N° (AutoNumber, heading fit 103), Nom (Short Text 170)… A click lands 30 px inside its column.
+const X = { client: 136 + 30, nom: 136 + 110 + 103 + 30 };
 const COL = { client: 1, nom: 3 };
 
 const doc = (page: Page) => page.locator('section[role=tabpanel]:not([hidden])');

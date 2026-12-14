@@ -16,7 +16,8 @@
 .fz-check.is-on { background: var(--bc-text); box-shadow: inset 0 0 0 3px var(--bc-surface); }   /* mode Page : case cochée */
 .fz-group { margin: 0; padding: 0 6px; min-inline-size: 0; }
 .fz-group legend { padding: 0 4px; font-size: 12px; }
-.fz-label, .fz-button { white-space: pre-line; }
+.fz-label { white-space: pre; }   /* pre: a line break breaks the line, nothing else wraps (a label wraps only with .fz-wrap) */
+.fz-button { white-space: pre-line; }
 .fz-button { justify-content: center; border-radius: var(--bc-radius); font-weight: 500; }
 .fz-subform { display: grid; place-items: center; border-style: dashed !important; color: var(--bc-text-muted); }
 .fz-image { display: grid; place-items: center; color: var(--bc-text-muted); }
@@ -70,7 +71,7 @@ textarea.frun-text { --bc-iy: 2px; padding: 2px 4px; resize: none; }
 .frun-text:focus-visible, .frun-radio:focus-visible, .frun-check:focus-visible, .frun-button:focus-visible { outline: 2px solid var(--bc-accent); }
 .frun-text[aria-invalid="true"] { outline: 2px solid var(--bc-danger); }
 /* the caption wraps inside the width (Access); "safe" keeps the first line visible when the label is too short for all of them */
-.frun-label { --bc-ix: 2px; display: flex; align-items: safe center; padding: 0 2px; white-space: pre-line; overflow: hidden; }   /* pre-line: a caption's line break (CR LF typed with Ctrl+Enter) breaks the line, as Access */
+.frun-label { --bc-ix: 2px; display: flex; align-items: safe center; padding: 0 2px; white-space: pre; overflow: hidden; }   /* pre: a caption's line break (CR LF typed with Ctrl+Enter) breaks the line, as Access; a one-line label never wraps (only .frun-wrap does) */
 .frun-label.frun-wrap, .fz-text.fz-wrap { white-space: pre-line; overflow-wrap: break-word; }
 .frun-check { margin: 0; accent-color: var(--bc-accent); }
 .frun-group { overflow: visible; }

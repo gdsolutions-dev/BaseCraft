@@ -524,7 +524,7 @@ describe('convertAccessDesign, reports', () => {
     expect(sources(7)).toEqual([`=${serialize(parseCanonical('"Page " & [Page] & " sur " & [Pages]'))}`]);
     expect(sources(4)).toEqual(['N°', 'Montant', 'Le', 'Quantité', 'Remise', 'Poids', 'Taux', 'Lot']);
     expect(r.notes).toContainEqual({ code: 'pageDefault' });   // the committed fixture has no Prt blocks
-    expect(r.doc.props.pageSetup).toBeUndefined();
+    expect(r.doc.props.pageSetup).toEqual({ orientation: 'portrait', paper: 'a4', margins: { top: 360, right: 360, bottom: 360, left: 360 } });   // no PrtMip: the page setup Access gives a new report
     expect(r.doc.props.columns).toBeUndefined();
   });
   it('the document reads as a report: readReport finds the groups and no structural issue', () => {

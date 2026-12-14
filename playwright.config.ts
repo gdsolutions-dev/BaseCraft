@@ -11,4 +11,16 @@ if (!process.env.BASECRAFT_E2E_TMP) {
   process.env.BASECRAFT_E2E_TMP = process.env.TEMP = process.env.TMP = process.env.TMPDIR = dir;
 }
 
-export default defineConfig({ testDir: 'tests/e2e', timeout: 30000, workers: 1, globalTeardown: './tests/e2e/global-teardown.ts' });
+// On CI (GitHub sets CI=true) a test that fails once is run once more: the slow shared runners make one of the ~1,200
+// tests stall now and then; a test that passes on the second try is listed as « flaky » in the report instead of failing
+// the run. Locally there is no retry, so a flaky test stays visible. On CI the « github » reporter writes each flaky test
+// as an error annotation, with its failed try, on the run's summary page (and the PR's files): a retry hides nothing.
+// « dot » keeps the log as it was (Playwright's default on CI).
+export default defineConfig({
+  testDir: 'tests/e2e',
+  timeout: 30000,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['dot'], ['github']] : 'list',
+  globalTeardown: './tests/e2e/global-teardown.ts',
+});

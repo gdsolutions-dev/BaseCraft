@@ -13,8 +13,9 @@ const FR = { BASECRAFT_REGION: 'fr-FR' };
 type Win = { basecraft: BasecraftApi };
 // DatasheetView: row selector width, header and row heights.
 const MARKER = 44, HEADER = 34, ROW = 30;
-// QSaisie's columns, each the default width (O2 R12)
-const X = { client: colLeft(1) - 44 + 30, cliN: colLeft(2) - 44 + 30, nom: colLeft(3) - 44 + 30, montant: colLeft(4) - 44 + 30 };
+// QSaisie's columns, the default width (O2 R12) but the two « Table.N° » ones, widened to fit their heading (measured, a click lands 30 px inside its column, so a few px of font difference are harmless)
+const W = [136, 1417 / 15, 103];
+const X = { client: colLeft(1, W) - 44 + 30, cliN: colLeft(2, W) - 44 + 30, nom: colLeft(3, W) - 44 + 30, montant: colLeft(4, W) - 44 + 30 };
 const COL = { cmdN: 0, client: 1, cliN: 2, nom: 3, montant: 4 };
 const QSAISIE = 'SELECT Commandes.[N°], Commandes.Client, Clients.[N°], Clients.Nom, Commandes.Montant FROM Clients INNER JOIN Commandes ON Clients.[N°] = Commandes.Client;';
 const QVIRGULE = 'SELECT Clients.Nom, Commandes.Montant, Commandes.Le FROM Clients, Commandes WHERE Clients.[N°] = Commandes.Client;';

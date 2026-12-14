@@ -17,7 +17,8 @@ const headers = (page: Page) => page.getByTestId('datasheet').locator('th[role=c
 /** Selects the cell of column `col` (0 = N°) in the first row. */
 async function pick(page: Page, col: number) {
   const b = (await page.getByTestId('datasheet').getByTestId('data-grid-canvas').boundingBox())!;
-  const x = colLeft(col) + 30;
+  // the column of « Date de naissance » (index 2, once renamed) is widened to fit its heading (about 150 px); a click lands 30 px inside its column
+  const x = colLeft(col, [1417 / 15, 1417 / 15, 150]) + 30;
   await page.mouse.click(b.x + x, b.y + HEADER + ROW / 2);
 }
 

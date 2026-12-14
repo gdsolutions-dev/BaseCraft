@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { readCatalog, staleReason, writeCatalog } from './catalog.mjs';
+import { CATALOG, readCatalog, safe, staleReason, writeCatalog } from './catalog.mjs';
 
 const now = { commit: 'a'.repeat(40), sqlite: '3.50.0', node: 'v24', today: '2026-12-12', cli: 'x' };
 test('a matching build is reusable', () => assert.equal(staleReason({ ...now }, now), null));
@@ -33,4 +33,10 @@ test('a broken or half-written catalog reads as null, a good one round-trips ato
   assert.equal(fs.existsSync(`${f}.tmp`), false);
   fs.writeFileSync(f, '[]');
   assert.deepEqual(readCatalog(f), { build: null, entries: [] });
+});
+test('bundled and downloadable file names are ASCII (the dmg\'s HFS+ would decompose accents under the app\'s signature)', () => {
+  assert.equal(safe('Requêtes Sélection : États œuvre'), 'Requetes Selection - Etats uvre');
+  assert.match(safe('Données externes et partage'), /^[\x20-\x7e]+$/);
+  const cat = fs.existsSync(CATALOG) ? readCatalog() : null;   // a built catalog, when there is one
+  for (const e of cat?.entries ?? []) for (const f of Object.values(e.files)) assert.match(f.path, /^[\x20-\x7e]+$/, f.path);
 });

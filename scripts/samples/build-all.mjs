@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { build, CATEGORIES, isCategory, iso, normalizeFile, ROOT, today } from './lib.mjs';
 import { catalogFiles, check } from './check.mjs';
-import { buildInfo, CATALOG, DIRS, whyStale, writeCatalog } from './catalog.mjs';
+import { buildInfo, CATALOG, DIRS, safe, whyStale, writeCatalog } from './catalog.mjs';
 
 const args = process.argv.slice(2);
 const fail = (m) => { console.error(m); process.exit(1); };
@@ -32,8 +32,6 @@ if (args.includes('--reuse-only')) {
 if (!only && !args.includes('--force') && !whyStale()) { console.log(`Templates are up to date (build of ${buildInfo().commit.slice(0, 8)}, SQLite ${buildInfo().sqlite}); nothing rebuilt in ${Date.now() - t0} ms. --force rebuilds.`); process.exit(0); }
 if (args.includes('--build-cli')) execFileSync('npm', ['run', 'build:cli'], { cwd: ROOT, stdio: 'inherit', shell: true });
 const LANGS = ['en', 'fr'];
-// A colon reads as " - " ("School: students" → "School - students"); other characters Windows refuses are dropped, spaces collapsed
-const safe = (s) => s.replace(/\s*:\s*/g, ' - ').replace(/[<>"/\\|?*]/g, '').replace(/\s+/g, ' ').trim();
 const dirs = DIRS, catalogPath = CATALOG;
 const entry = (rel, abs) => { const b = fs.readFileSync(abs); return { path: rel.split(path.sep).join('/'), size: b.length, sha256: createHash('sha256').update(b).digest('hex') }; };
 

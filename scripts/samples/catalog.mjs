@@ -60,3 +60,7 @@ export function whyStale(opts = {}) {
   return null;
 }
 export const upToDate = (opts) => whyStale(opts) === null;
+
+// A colon reads as " - " ("School: students" → "School - students"); other characters Windows refuses are dropped, spaces collapsed
+export const safe = (s) => s.normalize('NFD').replace(/\p{M}|[^\x20-\x7e]/gu, '').replace(/\s*:\s*/g, ' - ').replace(/[<>"/\\|?*]/g, '').replace(/\s+/g, ' ').trim();
+// ASCII names only: the dmg's HFS+ stores them decomposed (NFD) but the app's CodeResources seals them composed (NFC), so Apple's notary finds the main executable's signature invalid

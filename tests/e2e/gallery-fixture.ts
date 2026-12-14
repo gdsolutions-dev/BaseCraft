@@ -14,12 +14,12 @@ const info = (p: string) => { const b = readFileSync(p); return { size: b.length
 export function galleryFixture(): { dir: string; sha: string; size: number } {
   const dir = mkdtempSync(join(tmpdir(), 'basecraft-gallery-'));
   for (const l of ['en', 'fr']) mkdirSync(join(dir, l));
-  for (const f of ['en/Advanced queries.basecraft', 'fr/Requêtes avancées.basecraft', 'en/Pantry.basecraft']) copyFileSync(SRC, join(dir, f));
+  for (const f of ['en/Advanced queries.basecraft', 'fr/Requetes avancees.basecraft', 'en/Pantry.basecraft']) copyFileSync(SRC, join(dir, f));
   const file = (rel: string) => ({ path: rel, ...info(SRC) });
   const e = (id: string, series: string, delivery: string, order: number, category: [string, string], title: [string, string], desc: [string, string], tags: [string[], string[]], files: object, icon = 'Table2') =>
     ({ id, series, delivery, order, icon, category: { en: category[0], fr: category[1] }, title: { en: title[0], fr: title[1] }, description: { en: desc[0], fr: desc[1] }, tags: { en: tags[0], fr: tags[1] }, files });
   const cat = [
-    e('tut1', 'tutorial', 'bundled', 1, ['Tutorials', 'Tutoriels'], ['Advanced queries', 'Requêtes avancées'], ['Crosstab and union queries', 'Requêtes croisées et union'], [['sql'], ['sql', 'débutant']], { en: file('en/Advanced queries.basecraft'), fr: file('fr/Requêtes avancées.basecraft') }),
+    e('tut1', 'tutorial', 'bundled', 1, ['Tutorials', 'Tutoriels'], ['Advanced queries', 'Requêtes avancées'], ['Crosstab and union queries', 'Requêtes croisées et union'], [['sql'], ['sql', 'débutant']], { en: file('en/Advanced queries.basecraft'), fr: file('fr/Requetes avancees.basecraft') }),
     e('tpl1', 'template', 'bundled', 1, ['Home', 'Maison'], ['Pantry', 'Garde-manger'], ['What is in the cupboards', 'Le contenu des placards'], [['food'], ['cuisine']], { en: file('en/Pantry.basecraft') }, 'Home'),
     e('dl1', 'template', 'download', 2, ['Finance', 'Finances'], ['Household budget', 'Budget du foyer'], ['Budget against actual', 'Budget et réel'], [['money'], ['argent']], { en: file('en/Household budget.basecraft'), fr: file('fr/Budget du foyer.basecraft') }, 'Wallet'),
   ];

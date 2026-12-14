@@ -8,7 +8,7 @@ import { objectPosition, pictureCss, readAlignment } from '../../../shared/desig
 import { useResource } from '../../design/resources';
 import { Caption } from '../Caption';
 import { prop } from '../run-model';
-import { tipOf, type CtlProps } from './run-ctx';
+import { clickEvents, tipOf, type CtlProps } from './run-ctx';
 
 const FIT: Record<string, CSSProperties['objectFit']> = { clip: 'none', stretch: 'fill', zoom: 'contain' };
 
@@ -28,9 +28,9 @@ export function tiledStyle(c: CtlProps['c'], src: string): CSSProperties | null 
 }
 const position = (c: CtlProps['c']): string => objectPosition(readAlignment(prop(c, 'PictureAlignment')));
 
-export function ImageCtl({ c, style }: CtlProps) {
-  const modal = useModal(), link = linkOf(c);
-  const go = link ? { role: 'link' as const, tabIndex: 0, onClick: () => { void followLink(modal, link); }, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void followLink(modal, link); } } } : {};
+export function ImageCtl({ c, x, style }: CtlProps) {
+  const modal = useModal(), link = linkOf(c), ev = clickEvents(c, x);   // its On Click first, then its hyperlink
+  const go = link ? { role: 'link' as const, tabIndex: 0, onClick: (e: { detail: number }) => { ev.onClick(e); void followLink(modal, link); }, onDoubleClick: ev.onDoubleClick, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void followLink(modal, link); } } } : ev;
   const pic = useImageSource(c);
   const tip = prop(c, 'ControlTipText');
   const alt = typeof tip === 'string' && tip ? tip : c.name;

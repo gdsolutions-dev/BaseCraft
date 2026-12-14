@@ -66,6 +66,9 @@ const base = () => seedBase('form-actions', (db) => {
     button('cmdAller', 100, act('GoToControl', { ControlName: 'Montant' }), msg('=[TempVars]![Log] & ";" & [Montant]')),
     box('commandButton', 'cmdDouble', 500, { Caption: 'Double', OnClick: log('Click'), OnDblClick: log('DblClick') }, 5000),
     button('cmdLog', 900, msg('=[TempVars]![Log]'), act('RemoveTempVar', { Name: 'Log' })),
+    // a label and an image take no focus but have On Click and On Dbl Click (Access): a sidebar of labels is a menu
+    box('label', 'lblClic', 1300, { Caption: 'Clic', OnClick: log('LabelClick'), OnDblClick: log('LabelDbl') }, 5000),
+    box('image', 'imgClic', 1700, { OnClick: log('ImageClick') }, 5000),
   ]));
   seedForm(db, 'FAvant', form('Commandes', [box('textBox', 'Montant', 100, { ControlSource: 'Montant' })], { BeforeUpdate: embedded(act('SaveRecord')) }));
   seedForm(db, 'FInsert', form('Clients', [box('textBox', 'Nom', 100, { ControlSource: 'Nom', TabIndex: 0 }), box('textBox', 'Ville', 600, { ControlSource: 'Ville', TabIndex: 1 })],
@@ -254,6 +257,10 @@ test('control events nest inside a macro (R6); a save asked during Before Update
     await ctl('cmdDouble').dblclick();
     await ctl('cmdLog').click();
     await msgbox(page, '|Enter|GotFocus|Exit|LostFocus|Click|DblClick');
+    await ctl('lblClic').dblclick();
+    await ctl('imgClic').click();
+    await ctl('cmdLog').click();
+    await msgbox(page, '|LabelClick|LabelDbl|ImageClick');
 
     // GoToControl from a control whose Before Update cancels: the action fails, the focus stays
     await ctl('Client').click();

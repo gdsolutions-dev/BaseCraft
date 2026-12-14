@@ -225,6 +225,15 @@ export const tipOf = (c: ControlDef): { title?: string } => {
   return typeof tip === 'string' && tip ? { title: tip } : {};
 };
 
+/** On Click and On Dbl Click of a control that takes no focus (a label, an image): a double click's second click is its On Dbl Click
+ *  (Access); a printed row raises nothing. */
+export function clickEvents(c: ControlDef, x: RunCtx): { onClick(e: { detail: number }): void; onDoubleClick(): void } {
+  return {
+    onClick: (e) => { if (!x.print && e.detail <= 1) void x.raise('OnClick', c.name); },
+    onDoubleClick: () => { if (!x.print) void x.raise('OnDblClick', c.name); },
+  };
+}
+
 /** The control's style inside a container (option group, tab control): positions relative to it. */
 export function placed(c: ControlDef, origin: { left: number; top: number } | null, tc?: ThemeCtx): CSSProperties {
   const st = controlStyle(c, tc);

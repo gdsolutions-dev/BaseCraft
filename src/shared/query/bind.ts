@@ -26,6 +26,8 @@ export interface QueryCatalog {
   multi?(table: string): MultiField[];
   /** The data source a table comes from (C1 R10, a link's source id); default LOCAL_SOURCE. */
   sourceOf?(table: string): string;
+  /** A saved crosstab already bound with its headings (the domain functions read one, as Access does: src/main/query/domain.ts); absent: a saved crosstab is no source (R12). */
+  crosstab?(name: string): BoundQuery | undefined;
 }
 export type ResolvedRef =
   | { kind: 'column'; alias: string; field: string; type: FieldType; props: FieldProps; depth: number /* 0 = same level, n = enclosing query */;
@@ -374,7 +376,12 @@ function savedQuery(name: string, ctx: Ctx): BoundQuery {
   if (sql === null) return fail('unknownSource', name);
   if (ctx.chain.length >= MAX_SAVED_DEPTH) fail('tooDeep', name);
   const q = parseSql(sql);
-  if (q.body.k === 'crosstab') fail('crosstabAsSource', name); // R12
+  if (q.body.k === 'crosstab') {   // R12, but a domain function reads one (the catalog gives it bound, headings known)
+    const b = ctx.catalog.crosstab?.(name);
+    if (!b) return fail('crosstabAsSource', name);
+    ctx.saved.push([name, b, ctx.chain.length]);
+    return b;
+  }
   if (isSelectBody(q)) {
     const b = bindIn(q, ctx.catalog, [...ctx.chain, name], ctx.saved);
     ctx.saved.push([name, b, ctx.chain.length]);
@@ -963,7 +970,7 @@ export function toSourceInfo(b: BoundQuery): SourceInfo {
       ({ name, type, props, ...(origin && { origin }), ...(multi && { multi: { values: multi.field.values, keyAt: multi.keys } }) })),
     updatable: b.updatable, ...(b.updatable && { keyTable: b.keyTable }), parameters: b.params,
     ...(b.crosstab && { crosstab: { headings: b.crosstab.headings } }),
-    ...(b.updatable && b.writePlan && { tables: b.writePlan.map((w) => ({ table: w.table, role: w.role, readOnly: w.readOnly, lookupBy: lookupBy(b, w) })) }),
+    ...(b.updatable && b.writePlan && { tables: b.writePlan.map((w) => ({ table: w.table, role: w.role, readOnly: w.readOnly, ...(w.joined && { joined: w.joined, via: b.writePlan!.findIndex((x) => x.alias === w.parent!.via) }), lookupBy: lookupBy(b, w) })) }),
   };
 }
 

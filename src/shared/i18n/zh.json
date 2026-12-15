@@ -2999,6 +2999,7 @@
       "invalidExpression": "表达式“{{detail}}”无效。",
       "groupingInvalid": "按“{{detail}}”分组无效。",
       "widthExceedsPage": "报表宽于页面的可打印区域。",
+      "emptyOverflow": "节的宽度大于页面宽度，并且额外空间中没有任何项目，因此部分页面可能是空白的。",
       "glyphMissing": "字体中缺少字符“{{detail}}”。",
       "fontNotPortable": "字体“{{detail}}”不随 BaseCraft 提供：在已安装它的计算机上按原样使用，在其他计算机上由相近的内置字体代替。",
       "unsupportedControl": "此类控件不会被打印。",

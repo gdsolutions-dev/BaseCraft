@@ -10,6 +10,7 @@ import type { RiskProbe } from '../db/location-risk';
 import { createTable } from '../db/schema';
 import { Session } from '../session';
 import { f, t } from '../../shared/test-fixtures';
+import { writableColumn } from '../../shared/record-source';
 
 const probe: RiskProbe = { platform: 'win32', env: {}, homedir: 'C:/x', windowsDriveType: () => 3 };
 const int = { numberSize: 'longInteger' as const };
@@ -145,5 +146,58 @@ describe('a link of two fields (DAO, reviewer 2026-12-09)', () => {
     const ref = p.rowids.find((x) => typeof x === 'string')!;
     expect(await save(J2, ref, { ck1: 1 })).toMatchObject({ ok: true });
     expect(rowsOf('SELECT k1, k2 FROM C2 ORDER BY id')).toBe('1/1 ; 1/2');
+  });
+});
+
+describe('the join field of the "one" table, on a row without its key record (DAO, 2026-12-14)', () => {
+  // A LEFT JOIN B: A 3 has no B. Access saves A.ID there (the row keeps showing no B until it is read again), a matched row refuses it (no cascade)
+  const JA = 'SELECT A.ID, A.x, B.ID AS bid, B.AID, B.y FROM A LEFT JOIN B ON A.ID = B.AID ORDER BY A.ID, B.ID';
+  it('the info says which join fields a key-less row may change', async () => {
+    const info = await session.describeSource({ kind: 'sql', sql: JA });
+    expect(info.tables![1]).toMatchObject({ table: 'A', readOnly: ['ID'], joined: ['ID'], via: 0 });
+    expect(writableColumn(info, 'ID')).toBe(false);
+    expect(writableColumn(info, 'ID', { at: 1 })).toBe(true);
+    expect(writableColumn(info, 'x', { at: 1 })).toBe(true);
+    expect(writableColumn(info, 'AID', { at: 1 })).toBe(true);   // the key table's own field
+  });
+  it('is written; a value that matches B rows shows them when the query is read again', async () => {
+    const p = await page(JA);
+    expect(p.rowids).toEqual([1, 2, '~1:2', '~1:3']);
+    // A 3 -> 9: the orphan B row 3 (AID 9) is its child now; the saved row still shows no B, as DAO
+    expect(await save(JA, '~1:3', { ID: 9 })).toMatchObject({ ok: true, values: { ID: 9, x: 3, bid: null } });
+    expect(rowsOf('SELECT ID, x FROM A ORDER BY ID')).toBe('1/1 ; 2/2 ; 9/3');
+    expect((await page(JA)).rows.map((r) => r.slice(0, 3).join('/'))).toEqual(['1/1/1', '1/1/2', '2/2/', '9/3/3']);
+    // a value no B has: saved, no error
+    expect(await save(JA, '~1:2', { ID: 7 })).toMatchObject({ ok: true });
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 7 ; 9');
+  });
+  it('a duplicate key is refused, nothing written; a matched row stays read-only', async () => {
+    expect(await save(JA, '~1:3', { ID: 1 })).toMatchObject({ ok: false, errors: [{ field: 'ID', code: 'duplicate' }] });
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 2 ; 3');
+    expect(await save(JA, 1, { ID: 5 })).toMatchObject({ ok: false, errors: [{ field: 'ID', code: 'readOnly' }] });
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 2 ; 3');
+  });
+  it('guard of the server re-check: a child made since the page makes the field read-only again', async () => {
+    db.exec('INSERT INTO B (AID, y) VALUES (3, 1)');
+    expect(await save(JA, '~1:3', { ID: 8 })).toMatchObject({ ok: false, errors: [{ field: 'ID', code: 'readOnly' }] });
+  });
+  it('the join field and a field of the key table in one save: the record is made linked to the NEW key, no orphan (DAO)', async () => {
+    const r = await save(JA, '~1:2', { ID: 20, y: 7 });
+    expect(r).toMatchObject({ ok: true, values: { ID: 20, AID: 20, y: 7 } });
+    expect((r as unknown as { values: { bid: unknown } }).values.bid).not.toBeNull();
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 3 ; 20');
+    expect(rowsOf('SELECT AID, y FROM B WHERE y = 7')).toBe('20/7');
+    expect(rowsOf('SELECT COUNT(*) FROM B WHERE AID NOT IN (SELECT ID FROM A)')).toBe('1');   // only the orphan the fixture already has (AID 9)
+  });
+  it('the join field and an inconsistent link of the key table: refused, nothing written', async () => {
+    const before = rowsOf('SELECT AID, y FROM B ORDER BY ID');
+    expect(await save(JA, '~1:2', { ID: 20, y: 7, AID: 2 })).toMatchObject({ ok: false });
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 2 ; 3');
+    expect(rowsOf('SELECT AID, y FROM B ORDER BY ID')).toBe(before);
+  });
+  it('the join field and the same link typed on the key table: accepted, the record is made linked to it (DAO measured 2026-12-14)', async () => {
+    expect(await save(JA, '~1:2', { ID: 30, AID: 30 })).toMatchObject({ ok: true, values: { ID: 30, AID: 30 } });
+    expect(rowsOf('SELECT ID FROM A ORDER BY ID')).toBe('1 ; 3 ; 30');
+    expect(rowsOf('SELECT AID FROM B WHERE AID = 30')).toBe('30');
   });
 });

@@ -3,7 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { saveObject } from '../../src/main/db/objects';
-import { seedSales } from '../../src/main/query/test-db';
+import { createTable } from '../../src/main/db/schema';
+import { seedSales, seedSalesRelation } from '../../src/main/query/test-db';
+import { f, t } from '../../src/shared/test-fixtures';
 import type { BasecraftApi } from '../../src/shared/api';
 import type { DesignDoc } from '../../src/shared/design/model';
 import { launchApp, seedBase, seedForm, seedSalesE2E, colLeft } from './helpers';
@@ -432,5 +434,99 @@ test('datasheet: pasting two names over two rows of one client saves both, the l
     } finally {
       await app.close();
     }
+  }
+});
+
+test('datasheet: the link of an order without a client, in a left join that keeps every order, is typed and saved; its client shows (Access, measured 2026-12-14)', async () => {
+  const sql = 'SELECT Commandes.[N°], Commandes.Client, Clients.Nom, Commandes.Montant FROM Commandes LEFT JOIN Clients ON Clients.[N°] = Commandes.Client;';
+  const base = seedBase('saisie-lien-gauche', (db) => {
+    seedSales(db);
+    seedSalesRelation(db);
+    db.exec("INSERT INTO Commandes (Client, Montant, Le) VALUES (NULL, 5, '2026-10-02 00:00:00')");
+    saveObject(db, 'query', 'QGaucheLien', { formatVersion: '1.0', sql }, null);
+  });
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-query-QGaucheLien').dblclick();
+    await expect(doc(page).getByTestId('nav-record-count')).toHaveText('6');
+    await expect(cell(page, 1, 5)).toHaveText('');
+    await expect(cell(page, 2, 5)).toHaveText('');
+    await clickCell(page, 30 + 1 * 100, 5, 1);   // the Client cell of the last row (default column width)
+    await page.keyboard.press('2');
+    await expect(cellEditor(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cellEditor(page)).toHaveCount(0);
+    await expect(page.getByTestId('modal')).toHaveCount(0);
+    await expect(cell(page, 2, 5)).toHaveText('Martin');   // AutoLookup: the client the link names shows before the row is left
+    await clickCell(page, 30 + 3 * 100, 0, 3);              // another row: the record is saved
+    await settled(page);
+    await expect(page.getByTestId('modal')).toHaveCount(0);
+    expect((await rowsOf(page, 'Commandes'))[5]!.slice(0, 3)).toEqual([6, 2, 5]);
+    await expect(cell(page, 2, 5)).toHaveText('Martin');
+  } finally {
+    await app.close();
+  }
+});
+
+test('datasheet: the key of a department without employees, in a left join, is typed and saved (Access, measured 2026-12-14); a department with employees keeps it read-only', async () => {
+  const sql = 'SELECT Depts.Code, Depts.Nom, Staff.Nom AS Employe FROM Depts LEFT JOIN Staff ON Depts.Code = Staff.Dept;';
+  const base = seedBase('saisie-cle-gauche', (db) => {
+    const int = { numberSize: 'longInteger' as const };
+    createTable(db, t('Depts', [f('Code', 'number', { ...int, primaryKey: true }), f('Nom', 'shortText')]));
+    createTable(db, t('Staff', [f('ID', 'autoNumber'), f('Nom', 'shortText'), f('Dept', 'number', int)]));
+    db.exec("INSERT INTO Depts VALUES (1, 'Sales'), (3, 'Ops'); INSERT INTO Staff (Nom, Dept) VALUES ('Ada', 1)");
+    saveObject(db, 'query', 'QDepts', { formatVersion: '1.0', sql }, null);
+  });
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-query-QDepts').dblclick();
+    await expect(doc(page).getByTestId('nav-record-count')).toHaveText('2');
+    await expect(cell(page, 0, 1)).toHaveText('3');
+    await expect(cell(page, 2, 1)).toHaveText('');
+    await clickCell(page, 30, 0, 0);   // Sales has an employee: its key opens no editor
+    await page.keyboard.press('5');
+    await expect(cellEditor(page)).toHaveCount(0);
+    await clickCell(page, 30, 1, 0);   // Ops has none: its key may change
+    await page.keyboard.press('3');
+    await expect(cellEditor(page)).toBeFocused();
+    await page.keyboard.type('0');
+    await page.keyboard.press('Tab');
+    await expect(cellEditor(page)).toHaveCount(0);
+    await clickCell(page, 30, 0, 0);   // the row is left: saved
+    await settled(page);
+    await expect(page.getByTestId('modal')).toHaveCount(0);
+    expect((await rowsOf(page, 'Depts')).map((r) => r[0])).toEqual([1, 30]);
+    await expect(cell(page, 0, 1)).toHaveText('30');
+  } finally {
+    await app.close();
+  }
+});
+
+test('datasheet: Delete over the key of two records clears the join field of the one without its key record only, as typing changes it', async () => {
+  const sql = 'SELECT Depts.Code, Depts.Nom, Staff.Nom AS Employe FROM Depts LEFT JOIN Staff ON Depts.Code = Staff.Dept;';
+  const base = seedBase('saisie-cle-gauche-delete', (db) => {
+    const int = { numberSize: 'longInteger' as const };
+    createTable(db, t('Depts', [f('ID', 'autoNumber'), f('Code', 'number', { ...int, indexed: 'yesNoDuplicates' }), f('Nom', 'shortText')]));
+    createTable(db, t('Staff', [f('ID', 'autoNumber'), f('Nom', 'shortText'), f('Dept', 'number', int)]));
+    db.exec("INSERT INTO Depts (Code, Nom) VALUES (1, 'Sales'), (3, 'Ops'); INSERT INTO Staff (Nom, Dept) VALUES ('Ada', 1)");
+    saveObject(db, 'query', 'QDepts', { formatVersion: '1.0', sql }, null);
+  });
+  const { app, page } = await launchApp({ enterMovesDown: true, args: [base], env: FR });
+  try {
+    await page.getByTestId('nav-item-query-QDepts').dblclick();
+    await expect(doc(page).getByTestId('nav-record-count')).toHaveText('2');
+    const b = await grid(page);   // the keys of both records, dragged over: Sales has an employee, its key stays; Ops has none, its key is cleared
+    await page.mouse.move(b.x + MARKER + 30, b.y + HEADER + ROW / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + MARKER + 30, b.y + HEADER + ROW + ROW / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press('Delete');
+    const note = page.getByTestId('modal');   // the paste report: the record of Sales could not be written, the one of Ops was
+    await expect(note).toContainText(fr.datasheet.paste.errorsTitle);
+    await note.getByRole('button').first().click();
+    await settled(page);
+    expect((await rowsOf(page, 'Depts')).map((r) => r[1])).toEqual([1, null]);
+  } finally {
+    await app.close();
   }
 });

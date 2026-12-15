@@ -2992,6 +2992,7 @@
       "invalidExpression": "The expression \"{{detail}}\" is not valid.",
       "groupingInvalid": "Grouping on \"{{detail}}\" is not valid.",
       "widthExceedsPage": "The report is wider than the page's printable area.",
+      "emptyOverflow": "The section width is greater than the page width, and there are no items in the additional space, so some pages may be blank.",
       "glyphMissing": "The character \"{{detail}}\" is missing from the font.",
       "fontNotPortable": "The font \"{{detail}}\" is not bundled with BaseCraft: it is used as is where it is installed, and a close bundled font stands in for it on any other computer.",
       "unsupportedControl": "This kind of control is not printed.",

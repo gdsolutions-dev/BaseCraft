@@ -32,7 +32,7 @@ it('one-to-many: Commandes is the key table, Clients is looked up by Client', ()
   const q = b(V);
   expect(q).toMatchObject({ updatable: true, keyTable: 'Commandes' });
   expect(toSourceInfo(q).tables).toEqual([{ table: 'Commandes', role: 'key', readOnly: [], lookupBy: [] },
-    { table: 'Clients', role: 'one', readOnly: ['N°'], lookupBy: ['Client'] }]);
+    { table: 'Clients', role: 'one', readOnly: ['N°'], joined: ['N°'], via: 0, lookupBy: ['Client'] }]);
   expect(['Commandes.N°', 'Client', 'Clients.N°', 'Nom', 'Montant'].map((n) => writableColumn(toSourceInfo(q), n))).toEqual([true, true, false, true, true]);
 });
 it('a column a server computes (a connector-specific prop: pgGenerated) is read-only in the key table and a looked-up one (C4 M2)', () => {
@@ -52,7 +52,7 @@ it('right join: the same plan as inner and left (final review M4)', () => {
   const q = b('SELECT Commandes.Client, Clients.Nom, Commandes.Montant FROM Commandes RIGHT JOIN Clients ON Clients.[N°] = Commandes.Client');
   expect(q).toMatchObject({ updatable: true, keyTable: 'Commandes' });
   expect(toSourceInfo(q).tables).toEqual([{ table: 'Commandes', role: 'key', readOnly: [], lookupBy: [] },
-    { table: 'Clients', role: 'one', readOnly: ['N°'], lookupBy: ['Client'] }]);
+    { table: 'Clients', role: 'one', readOnly: ['N°'], joined: ['N°'], via: 0, lookupBy: ['Client'] }]);
   expect(b('SELECT Clients.Nom, Commandes.Montant FROM Clients RIGHT JOIN Commandes ON Clients.[N°] = Commandes.Client').keyTable).toBe('Commandes');
 });
 it('one-to-one: left is the key', () => expect(b('SELECT * FROM Clients INNER JOIN Fiches ON Clients.[N°] = Fiches.[N°]').keyTable).toBe('Clients'));
@@ -61,7 +61,7 @@ it('through a saved join query', () => {
   expect(q).toMatchObject({ updatable: true, keyTable: 'Commandes' });
   expect(q.writeLevel).toBe(q.sources[0].inner);
   expect(toSourceInfo(q).tables).toEqual([{ table: 'Commandes', role: 'key', readOnly: [], lookupBy: [] },
-    { table: 'Clients', role: 'one', readOnly: ['N°'], lookupBy: [] }]);
+    { table: 'Clients', role: 'one', readOnly: ['N°'], joined: ['N°'], via: 0, lookupBy: [] }]);
   expect(['Client2', 'Montant'].map((n) => writableColumn(toSourceInfo(q), n))).toEqual([true, true]);
 });
 it.each([

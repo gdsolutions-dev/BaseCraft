@@ -13,6 +13,7 @@ import type { FindOptions } from '../form/form-instances';
 import { editText, toCell, type LookupList } from './datasheet-cells';
 import { pasteInput } from './paste-plan';
 import type { Shape } from './DatasheetView';
+import { cellWritable, columnMayWrite } from './cell-writable';
 import { matchText, replaceText } from './find-commands';
 import { cellSelection, flushCellEditor, NO_SELECTION } from './grid-shared';
 import { activeFilter, type FilterState } from './filter-model';
@@ -122,10 +123,10 @@ export function useFindReplace(env: FindEnv) {
 
   /** Replace (Find's Replace tab, O2): the text, number, currency, date and hyperlink fields the user may edit (a number or a date is replaced in
    *  its edit text, which the save converts: an invalid result is refused with the field's message, as a typed one). */
-  const replaceable = (col: number): boolean => {
+  const replaceable = (col: number, rowid?: RowRef | null): boolean => {
     const s = live.current.shape, field = s?.design.fields[col];
     return !!s && !!field && !s.multi?.some((m) => m.col === col) && ['shortText', 'longText', 'number', 'currency', 'dateTime', 'hyperlink'].includes(field.props.type) && (!field.props.lookup || live.current.lookups.has(field.name))
-      && !serverComputed(field.props) && (!s.src || s.src.editable[col]);
+      && !serverComputed(field.props) && (!s.src || (rowid === undefined ? columnMayWrite(s.src, col) : cellWritable(s.src, col, rowid)));
   };
   /** The matched text of a cell replaced as an edit of it (saved with its row, like a typed one); false when nothing changes. */
   const replaceIn = (col: number, row: number, o: FindOptions, replaceWith: string, all: boolean): boolean => {
@@ -143,7 +144,7 @@ export function useFindReplace(env: FindEnv) {
   const replaceOne = async (o: FindOptions, replaceWith: string): Promise<boolean> => {
     flushCellEditor();
     const s = live.current.shape, cur = live.current.selection.current?.cell;
-    if (s && cur && !live.current.ro && cur[1] < rows.current.count && replaceable(cur[0])) {
+    if (s && cur && !live.current.ro && cur[1] < rows.current.count && replaceable(cur[0], s.cache.get(cur[1])?.rowid)) {
       const cell = cellAt.current(cur);
       if (cell.kind === GridCellKind.Text && matchText(cell.data, o.what, o.match, o.matchCase, s.locale) && replaceIn(cur[0], cur[1], o, replaceWith, false) && (live.current.sort || activeFilter(live.current.filter) || live.current.source)) {
         // a sorted or filtered sheet: the record saved moves, the one now at its place is searched too, not skipped
@@ -179,6 +180,7 @@ export function useFindReplace(env: FindEnv) {
       if (!r || Number.isNaN(r.rowid)) continue;
       const changes: Record<string, CellInput> = Object.create(null) as Record<string, CellInput>;
       for (const col of cols) {
+        if (s.src && !cellWritable(s.src, col, r.rowid)) continue;   // a join field is writable on the rows without a key record only
         const field = s.design.fields[col]!, list = live.current.lookups.get(field.name)?.list, v = r.values[col] ?? null;
         const text = list ? (v === null ? '' : list.text.get(v) ?? '') : editText(field, v, s.locale);   // the edit text (a Lookup field: its list's text)
         if (!matchText(text, o.what, o.match, o.matchCase, s.locale)) continue;
@@ -240,7 +242,7 @@ export function useFindReplace(env: FindEnv) {
         await s.cache.ensure(row, Math.min(n - 1, row + 799), gone);
         if (gone()) return;
       }
-      for (const col of orderRef.current.filter((c) => replaceable(c) && gridOf(c) >= (row === from.row ? from.grid : 0))) {
+      for (const col of orderRef.current.filter((c) => replaceable(c, s.cache.get(row)?.rowid) && gridOf(c) >= (row === from.row ? from.grid : 0))) {
         const cell = cellAt.current([col, row]);
         if (cell.kind !== GridCellKind.Text) continue;
         let text = cell.data, at = 0;

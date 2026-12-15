@@ -3029,6 +3029,7 @@
       "invalidExpression": "L'espressione \"{{detail}}\" non è valida.",
       "groupingInvalid": "Il raggruppamento su \"{{detail}}\" non è valido.",
       "widthExceedsPage": "Il report è più largo dell'area stampabile della pagina.",
+      "emptyOverflow": "La larghezza della sezione è maggiore della larghezza della pagina e nello spazio aggiuntivo non ci sono elementi: alcune pagine potrebbero quindi risultare vuote.",
       "glyphMissing": "Il carattere \"{{detail}}\" non è presente nel tipo di carattere.",
       "fontNotPortable": "Il tipo di carattere \"{{detail}}\" non è fornito con BaseCraft: viene usato così com'è dove è installato e, su qualsiasi altro computer, un tipo di carattere fornito simile lo sostituisce.",
       "unsupportedControl": "Questo tipo di controllo non viene stampato.",

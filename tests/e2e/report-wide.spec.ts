@@ -35,7 +35,8 @@ test('a report wider than the page: twice the pages in Print Preview and in the 
     expect(pdfPages(pdfPath)).toBe(3);
 
     await open('Large');
-    await expect(doc.getByTestId('preview-page-of')).toHaveText('Page 1 sur 6');
+    await expect(doc.getByTestId('preview-page-of')).toHaveText('Page 1 sur 6');   // the navigator counts the sheets, as Access's (measured: last page 4 for 2 pages x 2 strips)
+    await expect(doc.getByTestId('report-issues')).toContainText('aucun élément dans l’espace supplémentaire');   // nothing in the extra width
     await page.getByTestId('cmd-exportPdf').click();
     await page.getByTestId('modal-btn-ok').click();
     expect(pdfPages(pdfPath)).toBe(6);

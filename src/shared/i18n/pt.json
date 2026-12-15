@@ -3029,6 +3029,7 @@
       "invalidExpression": "A expressão \"{{detail}}\" não é válida.",
       "groupingInvalid": "O agrupamento em \"{{detail}}\" não é válido.",
       "widthExceedsPage": "O relatório é mais largo que a área imprimível da página.",
+      "emptyOverflow": "A largura da seção é maior que a largura da página e não há itens no espaço adicional, portanto algumas páginas podem ficar em branco.",
       "glyphMissing": "O caractere \"{{detail}}\" não existe na fonte.",
       "fontNotPortable": "A fonte \"{{detail}}\" não é fornecida com o BaseCraft: ela é usada como está onde estiver instalada, e em qualquer outro computador uma fonte incluída semelhante a substitui.",
       "unsupportedControl": "Este tipo de controle não é impresso.",

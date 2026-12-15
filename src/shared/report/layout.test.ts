@@ -454,6 +454,28 @@ describe('layoutReport: columns (Page Setup > Columns)', () => {
     expect(Math.max(...left.map((b) => b.top + b.height))).toBeGreaterThan(14000);   // the left column is full first
   });
 
+  // measured in Access (hidden, PDF + preview): a multi-column report is never cut into strips; a column that starts at or past the
+  // printable edge is not printed (its records are consumed), a column that starts inside it is printed and clipped by the sheet
+  it('Columns wider than the page: a column starting past the printable edge is dropped, its records consumed', async () => {
+    const spec = { ...readReport(FACTURES_REPORT, FACTURES_FIELDS), width: 5600 };
+    const wide = await layoutReport({ ...spec, columns: { count: 3, spacing: 0, across: true, width: 5600 } }, { fields: FACTURES_FIELDS, rows: FACTURES_ROWS }, frEnv());
+    const ok = await layoutReport({ ...spec, columns: { count: 3, spacing: 0, across: true, width: 5300 } }, { fields: FACTURES_FIELDS, rows: FACTURES_ROWS }, frEnv());
+    const lefts = (r: LaidOutReport) => new Set(r.pages.flatMap((p) => p.bands.filter((b) => b.section === 'detail').map((b) => b.left)));
+    expect([...lefts(wide)].sort((a, b) => a - b)).toEqual([BODY_LEFT, BODY_LEFT + 5600]);   // 3rd column at +11200 >= 10772: not printed
+    expect(lefts(ok).size).toBe(3);                                                            // 3rd column at +10600: printed
+    const rows = (r: LaidOutReport) => r.pages.reduce((n, p) => n + p.bands.filter((b) => b.section === 'detail' && b.left === BODY_LEFT).length, 0);
+    expect(rows(wide)).toBe(rows(ok));                                                         // same rows: the dropped records are consumed
+    expect(wide.pages.every((p) => p.strip === undefined)).toBe(true);
+  });
+
+  it('Columns wider than the page: a column wider than the printable width keeps its width, no strips', async () => {
+    const spec = { ...readReport(FACTURES_REPORT, FACTURES_FIELDS), width: 14000 };
+    const r = await layoutReport({ ...spec, columns: { count: 2, spacing: 0, across: true, width: 14000 } }, { fields: FACTURES_FIELDS, rows: FACTURES_ROWS }, frEnv());
+    const d = r.pages.flatMap((p) => p.bands.filter((b) => b.section === 'detail'));
+    expect(d.every((b) => b.left === BODY_LEFT && b.width === 14000)).toBe(true);
+    expect(r.pages.every((p) => p.strip === undefined)).toBe(true);
+  });
+
   it('Across, then Down: a row of records fills the columns from the left, then the next row', async () => {
     const r = await colsRun({ count: 2, spacing: GAP, across: true });
     const [a, b, c] = detailsOf(r, 1);

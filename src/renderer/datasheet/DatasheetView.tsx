@@ -17,6 +17,7 @@ import { criteriaTypeOf } from '../../shared/expr/criteria-text';
 import { toDisplay, type DisplayContext } from '../../shared/expr/localize';
 import { LOOKUP_TYPES, lookupOf, MASK_TYPES, sameName, serverComputed, type FieldDef, type TableDesign } from '../../shared/field-types';
 import { localeInfo, parseDecimal } from '../../shared/locale-format';
+import { cellWritable, type SourceShape } from './cell-writable';
 import { keylessRow, lookupFor, writableColumn, type RecordSourceRef, type SourceField, type SourceInfo } from '../../shared/record-source';
 import { api } from '../bridge';
 import type { DocViewProps } from '../shell/DocumentTabs';
@@ -99,8 +100,6 @@ import './datasheet.css';
 
 installEditorCommitFix();
 
-/** A query's datasheet: its columns (`editable`: writableColumn, B4 R2). */
-type SourceShape = { info: SourceInfo; editable: boolean[] };
 export type Shape = { design: TableDesign; locale: string; year4: boolean; cache: PageCache; defaults: SqlValue[] /* shown on the new record's row */; src?: SourceShape;
   /** the multivalued columns drawn after the real fields (not stored: datasheet-multi.ts), and the table's own design without them */ multi?: SheetMulti[]; store?: MultiStore; real?: TableDesign;
   /** C1 R7: a linked table its file does not let us write (WITHOUT ROWID, or held by another session). */ fixed?: true };
@@ -905,7 +904,8 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const firstEditable = () => {
     const s = live.current.shape;
     const shown = orderRef.current; // a hidden field is never the one to go to
-    return shown.find((k) => { const x = s?.design.fields[k]; return !!x && x.props.type !== 'autoNumber' && !serverComputed(x.props) && (!s?.src || s.src.editable[k]); }) ?? shown[0] ?? 0;
+    const rowid = s?.cache.get(live.current.selection.current?.cell[1] ?? -1)?.rowid;   // the row the cursor is on: a join field of a key-less row is writable there
+    return shown.find((k) => { const x = s?.design.fields[k]; return !!x && x.props.type !== 'autoNumber' && !serverComputed(x.props) && (!s?.src || cellWritable(s.src, k, rowid)); }) ?? shown[0] ?? 0;
   };
 
   /** An edit of one cell of the record being edited (typed, replaced, pasted): `input` as the write layer reads it. */
@@ -920,7 +920,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const rowid = row === count ? null : s.cache.get(row)?.rowid;
     const field = s.design.fields[col];
     // a query's computed column, a join field, a row without its key record (R5), a column its server computes (C4 M2)
-    if (rowid === undefined || Number.isNaN(rowid) || (s.src && !s.src.editable[col]) || serverComputed(field.props)) return;
+    if (rowid === undefined || Number.isNaN(rowid) || (s.src && !cellWritable(s.src, col, rowid)) || serverComputed(field.props)) return;
     const mc = s.multi?.find((m) => m.col === col);
     if (mc) {   // the values ticked, as an encoded list; a pasted or typed text is refused (it would be a guess), an unchanged list is no edit
       const want = decodeHeld(input);
@@ -967,7 +967,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const s = live.current.shape, cur = live.current.selection.current?.cell;
     if (!s || !cur || live.current.ro || busyRef.current) return;
     const col = fieldOf(cur[0]), row = cur[1], field = s.design.fields[col];
-    if (!field || row > rows.current.count || (row === rows.current.count && !rows.current.adding) || (s.src && !s.src.editable[col]) || field.props.type === 'autoNumber' || field.props.type === 'attachment' || serverComputed(field.props) || s.multi?.some((m) => m.col === col)) return;
+    if (!field || row > rows.current.count || (row === rows.current.count && !rows.current.adding) || (s.src && !cellWritable(s.src, col, s.cache.get(row)?.rowid)) || field.props.type === 'autoNumber' || field.props.type === 'attachment' || serverComputed(field.props) || s.multi?.some((m) => m.col === col)) return;
     let input: CellInput | undefined, shown: string | undefined;
     if (a === 'valueAbove') {
       const prev = row > 0 ? s.cache.get(row - 1)?.values[col] : undefined;
@@ -1862,7 +1862,7 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
     const saved = isNew ? undefined : shape.cache.get(row);
     if (!isNew && !saved) return LOADING;
     // Read-only: during a save, other rows while one is pending, rows from before a sort/delete until their page lands.
-    const locked = ro || busyRef.current || (p !== null && p.rowIndex !== row) || (!isNew && !shape.cache.fresh(row)) || (!!shape.src && !shape.src.editable[col])
+    const locked = ro || busyRef.current || (p !== null && p.rowIndex !== row) || (!isNew && !shape.cache.fresh(row)) || (!!shape.src && !cellWritable(shape.src, col, saved?.rowid))
       || (!isNew && Number.isNaN(saved!.rowid)) // a row without its key record (R5)
       || serverComputed(field.props); // a column its server computes (C4 M2)
     const mc = shape.multi?.find((m) => m.col === col);

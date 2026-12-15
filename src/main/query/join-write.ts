@@ -45,16 +45,18 @@ export function locateRow(db: DatabaseSync, level: BoundQuery, keyRowid: number,
  * output column in the request; `mapped(i, errors)`, a write layer error under the output column of its field (the request's
  * first, else the query's, else the field), `table` set for a "one" table.
  */
-export function planRequest(b: BoundQuery, req: { rowid: unknown; values: Record<string, CellInput>; expected?: Record<string, SqlValue> }) {
+export function planRequest(b: BoundQuery, req: { rowid: unknown; values: Record<string, CellInput>; expected?: Record<string, SqlValue> }, keyless?: { at: number }) {
   const plan = b.writePlan!, src = toSourceInfo(b);
   const names = Object.keys(req.values);
   // a multivalued column is no field of the table: its values are written through their own table (the datasheet does, by the key its row carries), never by this save
-  const refused = names.filter((n) => !writableColumn(src, n) || b.columns.some((c) => c.multi && sameName(c.name, n)));
+  const refused = names.filter((n) => !writableColumn(src, n, keyless) || b.columns.some((c) => c.multi && sameName(c.name, n)));
   // the request's columns in output order, with the plan table and field each writes
   const cols = b.columns.flatMap((c) => {
     const n = names.find((x) => sameName(x, c.name));
     return n === undefined || !c.origin || c.multi ? [] : [{ name: n, at: plan.findIndex((w) => sameOrigin(c.origin, w.table)), field: c.origin.field }]; // no origin: refused
   }).filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i);
+  // the join fields typed on a row without its key record: free only while the child side has no record (checked on the row itself, saveSourceRow)
+  const joinedTyped = cols.filter((c) => plan[c.at]?.joined?.some((x) => sameName(x, c.field))).map((c) => ({ name: c.name, at: c.at, via: plan.findIndex((w) => w.alias === plan[c.at]!.parent!.via) }));
   const valuesOf = (i: number): Record<string, CellInput> =>
     Object.fromEntries(cols.filter((c) => c.at === i).map((c) => [c.field, req.values[c.name]])); // fromEntries: a field named __proto__ stays a key
   const mapped = (i: number, errors: FieldError[]): FieldError[] => errors.map((e) => {
@@ -67,7 +69,7 @@ export function planRequest(b: BoundQuery, req: { rowid: unknown; values: Record
     return k === undefined || c.multi || plan.findIndex((w) => sameOrigin(c.origin, w.table)) !== i ? [] : [[c.origin!.field, req.expected![k]]];
   }));
   const first = (i: number): string => cols.find((c) => c.at === i)!.name;
-  return { refused, valuesOf, mapped, expectedOf, first };
+  return { refused, valuesOf, mapped, expectedOf, first, joinedTyped };
 }
 
 /**
@@ -84,7 +86,7 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
   const plan = b.writePlan, level = b.writeLevel;
   const kl = req.keyless;   // a row of an outer join with no record of the key table (see keylessRow): its records are those it has, the key record is made when a field of it is typed
   if (kl && (kl.at < 1 || kl.at >= plan.length)) return { ok: false, errors: [{ field: b.columns[0]?.name ?? '', code: 'readOnly' }] };
-  const { refused, valuesOf, mapped, expectedOf, first } = planRequest(b, kl ? { ...req, rowid: 0 } : req);
+  const { refused, valuesOf, mapped, expectedOf, first, joinedTyped } = planRequest(b, kl ? { ...req, rowid: 0 } : req, kl);
   if (refused.length) return { ok: false, errors: refused.map((field) => ({ field, code: 'readOnly' as const })) };
   // over several sources (batch 20): each table is written on the connection of its own source (`db` reads, and is the key table's: a table of this base)
   const wdb = (i: number): DatabaseSync => {
@@ -118,10 +120,13 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
 
   /** The records of a key-less row, plan order, null for those it has none of: the row's own first (null key) record is the one its reference names. */
   let fixed: (number | null | 'ambiguous')[] | undefined;
+  let moved: string | undefined;
+  let appeared = false;   // another user made a record of the key table for the row since the page
   const locateKeyless = (): 'gone' | (number | null | 'ambiguous')[] => {
     const c = compileLocator(level, { locale: info.locale }, kl!.at);
     const all = run(db, c.sql, [...c.params, kl!.rowid]);
     // another user made a key record for it since the page: the record it names is still there, a field typed makes one more record (Access, DAO measured 2026-12-09: both stay; a unique link: the duplicate error)
+    appeared = all.length > 0 && !all.some((r) => r[0] === null);
     const rows = all.filter((r) => r[0] === null).length ? all.filter((r) => r[0] === null) : all.slice(0, 1).map((r) => [null, ...r.slice(1)]);
     if (!rows.length) return 'gone';   // the record it was told by is gone
     return rows.length > 1 ? plan.map(() => 'ambiguous' as const) : rows[0]!.map((x) => (x === null ? null : Number(x)));
@@ -147,6 +152,8 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
     const done = await within(dbs, async () => {
       let rowid = req.rowid;
       if (kl) { const got = locateKeyless(); if (got === 'gone') throw new Conflict('deleted'); fixed = got; }
+      // a join field of the "one" table the row has (Access saves it, DAO measured 2026-12-14: no record of the child side is left behind): refused when the child side has a record here
+      if (kl) for (const j of joinedTyped) if (appeared || fixed![j.via] !== null) throw new Refused([{ field: j.name, code: 'readOnly' }]);
       // the key row first, written or not: gone or re-linked, a "one" table must not be written through it (R8)
       const keyExpected = expectedOf(0);
       if (rowid !== null && keyExpected && Object.keys(keyExpected).length) {
@@ -183,10 +190,25 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
         for (let j = 1; j < plan.length; j++) {
           const w = plan[j]!, via = plan.findIndex((x) => x.alias === w.parent!.via);
           const typed = typedAt.has(w.alias) ? w.parent!.pairs.find((p) => b.columns.some((c) => sameOrigin(c.origin, plan[via]!.table, p.child) && Object.keys(req.values).some((n) => sameName(n, c.name)))) : undefined;
+          if (kl && joinedTyped.some((x) => x.at === j)) continue;   // its key is written in this save (DAO measured 2026-12-14: {ID: 30, AID: 30} is accepted): the link is checked against the new key where the record is made
           if (hit[j] && w.parent!.required && found[j] === null) throw new Refused(mapped(via, [{ field: (typed ?? w.parent!.pairs[0]!).child, code: 'noParent', table: w.table }]));
         }
       }
       const keyValues = valuesOf(0);
+      const written = new Set<number>();
+      /** Writes the values of "one" table `i` on the record the row has of it (a chain's link may have just changed: located again for each). */
+      const writeOne = async (i: number): Promise<void> => {
+        written.add(i);
+        const values = valuesOf(i);
+        if (!Object.keys(values).length) return;
+        const at = crossing ? parents ?? plan.map(() => 'ambiguous' as const) : rowid === null ? fixed! : locateRow(db, level, rowid, info);
+        if (at === 'ambiguous' || at[i] === 'ambiguous') throw new Refused([{ field: first(i), code: 'readOnly', table: plan[i].table }]);
+        if (at[i] === null) throw new Refused([{ field: first(i), code: 'noParent', table: plan[i].table }]);
+        const w = await update(i, designOf(level, plan[i]), at[i] as number, values);
+        if (kl && i === kl.at && w.rowid !== at[i]) { moved = `~${i}:${w.rowid}`; fixed![i] = w.rowid; }   // its key was the rowid: the row's reference follows
+      };
+      // a join field typed with the key record made in the same save (DAO measured 2026-12-14: the record is made linked to the NEW key, whatever the order typed): the key goes first
+      if (kl) for (const i of new Set(joinedTyped.map((j) => j.at))) await writeOne(i);
       if (kl) {
         // the key record this row has none of is made when a field of it is typed, linked to the records the row has (a typed link wins; the parents it lacks: noParent)
         if (Object.keys(keyValues).length) {
@@ -218,15 +240,8 @@ export async function saveSourceRow(db: DatabaseSync, b: BoundQuery, req: Omit<S
           rowid = r.rowid;
         } else rowid = (await update(0, kd, rowid, keyValues)).rowid;   // a key that is the rowid: the row's new number
       }
-      for (let i = 1; i < plan.length; i++) {
-        const values = valuesOf(i);
-        if (!Object.keys(values).length) continue;
-        const at = crossing ? parents ?? plan.map(() => 'ambiguous' as const) : rowid === null ? fixed! : locateRow(db, level, rowid, info); // again for each table: a chain's link may have just changed
-        if (at === 'ambiguous' || at[i] === 'ambiguous') throw new Refused([{ field: first(i), code: 'readOnly', table: plan[i].table }]);
-        if (at[i] === null) throw new Refused([{ field: first(i), code: 'noParent', table: plan[i].table }]);
-        await update(i, designOf(level, plan[i]), at[i] as number, values);
-      }
-      return { ok: true as const, rowid: rowid ?? kl!.ref, table: designOf(level, plan[0]).name, values: crossing ? {} : rowid === null ? readValues(null, fixed) : readValues(rowid), ...(cascaded.length && { renumbered: cascaded }) };
+      for (let i = 1; i < plan.length; i++) if (!written.has(i)) await writeOne(i);
+      return { ok: true as const, rowid: rowid ?? moved ?? kl!.ref, table: designOf(level, plan[0]).name, values: crossing ? {} : rowid === null ? readValues(null, fixed) : readValues(rowid), ...(cascaded.length && { renumbered: cascaded }) };
     });
     if (crossing) several!.attach();
     return crossing ? { ...done, values: readValues(done.rowid as number) } : done;

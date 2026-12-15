@@ -2993,6 +2993,7 @@
       "invalidExpression": "L’expression « {{detail}} » n’est pas valide.",
       "groupingInvalid": "Le regroupement sur « {{detail}} » n’est pas valide.",
       "widthExceedsPage": "L’état est plus large que la zone imprimable de la page.",
+      "emptyOverflow": "La largeur de la section est supérieure à la largeur de la page et il n’y a aucun élément dans l’espace supplémentaire : certaines pages peuvent donc être vides.",
       "glyphMissing": "Le caractère « {{detail}} » n’existe pas dans la police.",
       "fontNotPortable": "La police « {{detail}} » n’est pas fournie avec BaseCraft : elle est utilisée telle quelle là où elle est installée, et une police fournie proche la remplace sur tout autre ordinateur.",
       "unsupportedControl": "Ce type de contrôle n’est pas imprimé.",

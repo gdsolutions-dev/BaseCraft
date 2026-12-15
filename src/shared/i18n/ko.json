@@ -2999,6 +2999,7 @@
       "invalidExpression": "식 \"{{detail}}\"이(가) 올바르지 않습니다.",
       "groupingInvalid": "\"{{detail}}\"에 대한 그룹화가 올바르지 않습니다.",
       "widthExceedsPage": "보고서가 페이지의 인쇄 가능 영역보다 넓습니다.",
+      "emptyOverflow": "구역의 너비가 페이지 너비보다 크고 추가 공간에 항목이 없으므로 일부 페이지가 비어 있을 수 있습니다.",
       "glyphMissing": "문자 \"{{detail}}\"이(가) 글꼴에 없습니다.",
       "fontNotPortable": "글꼴 \"{{detail}}\"은(는) BaseCraft에 포함되어 있지 않습니다. 설치된 컴퓨터에서는 그대로 사용되고, 다른 컴퓨터에서는 비슷한 내장 글꼴로 대체됩니다.",
       "unsupportedControl": "이 종류의 컨트롤은 인쇄되지 않습니다.",

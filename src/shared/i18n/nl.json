@@ -3017,6 +3017,7 @@
       "invalidExpression": "De expressie \"{{detail}}\" is ongeldig.",
       "groupingInvalid": "Groeperen op \"{{detail}}\" is ongeldig.",
       "widthExceedsPage": "Het rapport is breder dan het afdrukbare gedeelte van de pagina.",
+      "emptyOverflow": "De breedte van het gedeelte is groter dan de paginabreedte en er staan geen items in de extra ruimte, waardoor sommige pagina’s leeg kunnen zijn.",
       "glyphMissing": "Het teken \"{{detail}}\" ontbreekt in het lettertype.",
       "fontNotPortable": "Het lettertype \"{{detail}}\" wordt niet met BaseCraft meegeleverd: waar het is geïnstalleerd wordt het gebruikt, op een andere computer neemt een vergelijkbaar meegeleverd lettertype het over.",
       "unsupportedControl": "Dit soort besturingselement wordt niet afgedrukt.",

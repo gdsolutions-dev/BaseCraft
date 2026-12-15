@@ -15,7 +15,7 @@ export interface SourceField { name: string; type: FieldType; props: FieldProps;
    *  `multiKeys`, the parent's key is, one index per key field of `values.keys`. */
   multi?: { values: MultiValues; keyAt: number[] } }
 /** A table written through an updatable source (B4 R1, R2). */
-export interface SourceTable { table: string; role: 'key' | 'one'; readOnly: string[]; lookupBy: string[] /* output columns whose change looks this table up, chains included (R4) */ }
+export interface SourceTable { table: string; role: 'key' | 'one'; readOnly: string[]; /** 'one': its join fields (in readOnly), free on a row whose child side (plan table `via`) has no record */ joined?: string[]; via?: number; lookupBy: string[] /* output columns whose change looks this table up, chains included (R4) */ }
 export interface SourceInfo { fields: SourceField[]; updatable: boolean; keyTable?: string;
   parameters: { name: string; type: FieldType | null; props?: FieldProps }[];
   tables?: SourceTable[] /* updatable query or sql sources; [0] = keyTable */
@@ -57,13 +57,16 @@ export function keylessRow(r: RowRef | null | undefined): { at: number; rowid: n
 }
 
 /** An output column the user may write (R2): its origin is in one of `tables` and not a read-only join field; without
- *  `tables`, A3's rule (its origin is in `keyTable`). Computed or unknown columns never. */
-export function writableColumn(info: SourceInfo, name: string): boolean {
+ *  `tables`, A3's rule (its origin is in `keyTable`). Computed or unknown columns never. `keyless`: the row has no record of the plan tables before
+ *  `at` (a row of an outer join, see keylessRow): a join field of a table whose child side is among them may change, as Access saves it (DAO, 2026-12-14). */
+export function writableColumn(info: SourceInfo, name: string, keyless?: { at: number }): boolean {
   const origin = info.fields.find((f) => sameName(f.name, name))?.origin;
   if (!info.updatable || !origin) return false;
   if (!info.tables) return info.keyTable !== undefined && sameName(origin.table, info.keyTable);
   const t = info.tables.find((x) => sameName(x.table, origin.table));
-  return !!t && !t.readOnly.some((x) => sameName(x, origin.field));
+  if (!t) return false;
+  if (!t.readOnly.some((x) => sameName(x, origin.field))) return true;
+  return !!keyless && t.via !== undefined && t.via < keyless.at && !!t.joined?.some((x) => sameName(x, origin.field));
 }
 
 /** AutoLookup after `column` changed (R4): the 'one' tables it links (`lookupBy`, chains included), every link column of

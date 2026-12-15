@@ -3053,6 +3053,7 @@
       "invalidExpression": "Wyrażenie „{{detail}}” jest nieprawidłowe.",
       "groupingInvalid": "Grupowanie według „{{detail}}” jest nieprawidłowe.",
       "widthExceedsPage": "Raport jest szerszy niż obszar drukowania strony.",
+      "emptyOverflow": "Szerokość sekcji jest większa niż szerokość strony, a w dodatkowym miejscu nie ma żadnych elementów, więc niektóre strony mogą być puste.",
       "glyphMissing": "Znaku „{{detail}}” brakuje w czcionce.",
       "fontNotPortable": "Czcionka „{{detail}}” nie jest dołączona do BaseCraft: tam, gdzie jest zainstalowana, jest używana bez zmian, a na każdym innym komputerze zastępuje ją podobna dołączona czcionka.",
       "unsupportedControl": "Ten rodzaj formantu nie jest drukowany.",

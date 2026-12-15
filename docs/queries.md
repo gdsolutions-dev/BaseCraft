@@ -105,7 +105,7 @@ SET Customers.Total = Customers.Total + Orders.Amount
 
 Ada, with two orders, ends at 150 (120 + 30); Bruno at 80; Chloe at 200; Dev, with none, stays at 0. The count announced is the number of join rows (4), as in Access. A `DELETE` over a join names the table whose records go: `DELETE Customers.* FROM Customers LEFT JOIN Orders ON ... WHERE Orders.OrderID IS NULL` deletes Dev only. `DELETE Customers.Name, Customers.City FROM ...` is refused, as in Access: write `Customers.*`.
 
-**Editing the result.** A select query over joined tables can be edited in its datasheet when Access would allow it. A totals query, `DISTINCT`, `UNION` and a crosstab cannot: their rows are computed, and *This source is not updatable* says so.
+**Editing the result.** A select query over joined tables can be edited in its datasheet when Access would allow it. A totals query, `DISTINCT`, `UNION` and a crosstab cannot: their rows are computed, and *This source is not updatable* says so. In a query with an outer join (`Departments LEFT JOIN Staff ON ...`), the key of a row that has no record on the other side (a department without staff) can be changed, as in Access; once it has staff the key stays read-only. The datasheet does this for typing, Delete, paste and Replace alike. A form over such a query still keeps the key of a row without its other-side record read-only (only the datasheet allows it), and typing the key together with a field of the other side in one save makes that record linked to the new key, as Access does.
 
 ## The order of the rows without a sort
 

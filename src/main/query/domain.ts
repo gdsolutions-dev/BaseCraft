@@ -18,6 +18,8 @@ import { MacroRunaway } from '../../shared/macro/data-macro';
 import { domainHook } from '../db/domain-hook';
 import { scopeOf } from './scope';
 import { paramValues, queryConn, type QueryDb } from './source';
+import { expandCrosstab } from './crosstab';
+import { parseSql } from '../../shared/query/sql-parser';
 import { authorizedPrepare, queryError } from './authorizer';
 import { compileSelect } from './compile';
 import { historyAnswer } from './history-answer';
@@ -30,7 +32,7 @@ let depth = 0;
 
 interface Plan { bound: BoundQuery; sql: string; params: SqlValue[]; db: DatabaseSync; stmt: StatementSync | null; plain: boolean; type: BoundQuery['columns'][number]; offset: number }
 /** Per connection: the plans and the answers kept while nothing is written (a datasheet column of 10,000 DLookup asks the same few questions). */
-interface Kept { bytes: number; stamp: string; answers: Map<string, Value>; plans: Map<string, Plan>; statements: Map<string, StatementSync>; changes: StatementSync; versions: StatementSync; catalog: QueryCatalog | null; stampDb: DatabaseSync; probedAt: number; versionStamp?: string }
+interface Kept { bytes: number; stamp: string; answers: Map<string, Value>; plans: Map<string, Plan>; crosstabs: Map<string, BoundQuery>; statements: Map<string, StatementSync>; changes: StatementSync; versions: StatementSync; catalog: QueryCatalog | null; stampDb: DatabaseSync; probedAt: number; versionStamp?: string }
 const kept = new WeakMap<DatabaseSync, Kept>();
 const MAX_KEPT = 50000;   // answers (a column of 10,000 rows with 10,000 different keys stays kept)
 const MAX_KEPT_CHARS = 16_000_000;   // the text of the keys and values kept, whatever their number: a browser's call may carry long texts and many parameters
@@ -45,14 +47,14 @@ export function probeNow(db: DatabaseSync): void { probeAt.set(db, 0); }
 function keptOf(db: DatabaseSync, fresh: boolean): Kept {
   let k = kept.get(db);
   if (!k) {
-    k = { bytes: 0, stampDb: db, stamp: '', probedAt: 0, catalog: null, answers: new Map(), plans: new Map(), statements: new Map(), changes: db.prepare('SELECT total_changes() AS c'), versions: db.prepare("SELECT (SELECT data_version FROM pragma_data_version) AS d, (SELECT schema_version FROM pragma_schema_version) AS s") };
+    k = { bytes: 0, stampDb: db, stamp: '', probedAt: 0, catalog: null, answers: new Map(), plans: new Map(), crosstabs: new Map(), statements: new Map(), changes: db.prepare('SELECT total_changes() AS c'), versions: db.prepare("SELECT (SELECT data_version FROM pragma_data_version) AS d, (SELECT schema_version FROM pragma_schema_version) AS s") };
     kept.set(db, k);
   }
   const now = Date.now();
   let stamp = `${(k.changes.get() as { c: number }).c}`;
   if (fresh || probeAt.get(db) === 0 || now - k.probedAt >= PROBE_MS || k.probedAt === 0) { const v = k.versions.get() as { d: number; s: number }; k.probedAt = now; probeAt.set(db, now); k.versionStamp = `${v.d}/${v.s}`; }
   stamp += `/${k.versionStamp}`;
-  if (stamp !== k.stamp) { k.stamp = stamp; k.answers.clear(); k.plans.clear(); k.statements.clear(); k.catalog = null; }
+  if (stamp !== k.stamp) { k.stamp = stamp; k.answers.clear(); k.plans.clear(); k.crosstabs.clear(); k.statements.clear(); k.catalog = null; }
   return k;
 }
 
@@ -93,13 +95,13 @@ export function domainAnswer(x: QueryDb, req: DomainRequest, params: Record<stri
     if (req.fn === 'ColumnHistory') { const h = historyAnswer(c, req); if (!open) keep(k, key, h.value); return { value: h.value, keep: !open }; }
     let plan = k.plans.get(key);
     if (plan === undefined) {
-      plan = makePlan(c, req, params);   // an error is not kept: the table may be made a moment later
+      plan = makePlan(c, k, req, params);   // an error is not kept: the table may be made a moment later
       if (plan.bound.source !== LOCAL_SOURCE) { if (k.plans.size >= MAX_PLANS) k.plans.clear(); k.plans.set(key, plan); }   // a local answer is kept, which makes its plan useless
     }
     let rows: SqlValue[][];
     try { rows = run(k, plan); } catch (e) {   // a table dropped or changed since the plan was made: made again once
-      k.answers.clear(); k.plans.clear(); k.statements.clear();
-      plan = makePlan(c, req, params);
+      k.answers.clear(); k.plans.clear(); k.crosstabs.clear(); k.statements.clear();
+      plan = makePlan(c, k, req, params);
       rows = run(k, plan);
     }
     const value = typed(req.fn, plan.type, plan.plain, rows.length ? fromStored({ name: '', props: plan.type.props ?? defaultProps(plan.type.type) }, rows[0]![plan.offset] ?? null) : null);
@@ -201,12 +203,43 @@ function textAgainstNumber(e: Expr | undefined, b: BoundQuery): void {
   walk(e);
 }
 
-function makePlan(c: ReturnType<typeof queryConn>, req: DomainRequest, params: Record<string, unknown>): Plan {
+/** The catalog, with the domain made known as a crosstab when it is one: Access answers DCount, DSum, DLookup… over a crosstab's rows and columns (measured 2026-12-14),
+ *  its headings from the data (or IN) as when it opens. A pivoted column the data has none of is no field (#Error), as in Access. */
+function crosstabCatalog(c: ReturnType<typeof queryConn>, k: Kept, req: DomainRequest, params: Record<string, unknown>): QueryCatalog {
+  const name = domainName(req.domain), sql = c.catalog.query(name);
+  if (sql === null) return c.catalog;
+  let parsed;
+  try { parsed = parseSql(sql); } catch { return c.catalog; }   // not parsable: the binding below says so
+  if (parsed.body.k !== 'crosstab') return c.catalog;   // a PARAMETERS clause before TRANSFORM is still a crosstab
+  // the expansion (pivot scan, bind) is kept with the answers: a DLookup per row asks it once per parameter values
+  const ckey = `${name.toLowerCase()}\u0001${req.locale ?? ''}\u0001${JSON.stringify(params)}`;
+  let expanded = k.crosstabs.get(ckey);
+  if (expanded === undefined) {
+    const info = infoOf(req.locale ?? 'en-US');
+    try {
+      const b = bindQuery(parsed, c.catalog, name);
+      expanded = expandCrosstab(c, b, b.params.length ? paramValues(b, params as never, info) : {}, info);
+    } catch (e) {
+      if (e instanceof QueryBindError) bad(e.code);
+      throw e;
+    }
+    // nothing read inside a write transaction is kept (a ROLLBACK does not move total_changes back), as the answers
+    if (!(c.front as unknown as { isTransaction?: boolean }).isTransaction) {
+      if (k.crosstabs.size >= MAX_PLANS) k.crosstabs.clear();
+      k.crosstabs.set(ckey, expanded);
+    }
+  }
+  const ex = expanded;
+  return { ...c.catalog, crosstab: (n) => (sameName(n, name) ? ex : undefined) };
+}
+
+function makePlan(c: ReturnType<typeof queryConn>, k: Kept, req: DomainRequest, params: Record<string, unknown>): Plan {
   let body = domainSelect(req, libraryHas);
   let bound: BoundQuery;
+  const catalog = crosstabCatalog(c, k, req, params);
   const bind = (): void => {
     try {
-      bound = bindQuery({ params: [], body }, c.catalog);
+      bound = bindQuery({ params: [], body }, catalog);
     } catch (e) {
       if (e instanceof QueryBindError) bad(e.code);   // an unknown table, a field that is not there: #Error, as Access's
       throw e;

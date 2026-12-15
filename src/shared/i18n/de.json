@@ -3017,6 +3017,7 @@
       "invalidExpression": "Der Ausdruck „{{detail}}“ ist ungültig.",
       "groupingInvalid": "Die Gruppierung nach „{{detail}}“ ist ungültig.",
       "widthExceedsPage": "Der Bericht ist breiter als der bedruckbare Bereich der Seite.",
+      "emptyOverflow": "Die Breite des Bereichs ist größer als die Seitenbreite, und im zusätzlichen Platz befinden sich keine Elemente. Einige Seiten können daher leer bleiben.",
       "glyphMissing": "Das Zeichen „{{detail}}“ fehlt in der Schriftart.",
       "fontNotPortable": "Die Schriftart „{{detail}}“ gehört nicht zu BaseCraft: Wo sie installiert ist, wird sie verwendet, auf jedem anderen Computer ersetzt sie eine ähnliche mitgelieferte Schriftart.",
       "unsupportedControl": "Diese Art von Steuerelement wird nicht gedruckt.",

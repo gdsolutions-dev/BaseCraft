@@ -263,3 +263,76 @@ it('a totals query without GROUP BY, with no rows, or with unnamed columns as a 
   expect(call('DCount', '*', 'QEmpty')).toEqual(n(1));
   expect(call('DSum', 'Tot', 'QEmpty')).toBeNull();
 });
+
+// a crosstab as a domain (Access measured 2026-12-14: DCount, DSum, DLookup... answer over the crosstab's rows and columns)
+const xt = () => {
+  createTable(db, t('T', [f('ID', 'autoNumber'), f('Client', 'number', { numberSize: 'longInteger' }), f('Mois', 'shortText'), f('Montant', 'number', { numberSize: 'longInteger' })]));
+  db.exec("INSERT INTO T (Client, Mois, Montant) VALUES (1,'Jan',10),(1,'Feb',20),(2,'Jan',5),(3,'Feb',7),(3,'Feb',3)");
+  session.saveObject('query', 'QX', { formatVersion: '1.0', sql: 'TRANSFORM Sum(Montant) AS S SELECT Client, Sum(Montant) AS Total FROM T GROUP BY Client PIVOT Mois' }, null);
+  session.saveObject('query', 'QXF', { formatVersion: '1.0', sql: "TRANSFORM Sum(Montant) AS S SELECT Client FROM T GROUP BY Client PIVOT Mois In ('Jan','Feb','Mar')" }, null);
+  session.saveObject('query', 'QXC', { formatVersion: '1.0', sql: 'TRANSFORM Count(Montant) SELECT Client FROM T WHERE Montant > 5 GROUP BY Client PIVOT Mois' }, null);
+};
+it('a crosstab as a domain: counts, sums and lookups over its rows, with or without a criterion on a pivoted column', () => {
+  xt();
+  expect(call('DCount', '*', 'QX')).toEqual(n(3));
+  expect(call('DCount', '[Jan]', 'QX')).toEqual(n(2));
+  expect(call('DCount', '*', 'QX', '[Jan]>5')).toEqual(n(1));
+  expect(call('DCount', '*', 'QX', '[Jan] Is Null')).toEqual(n(1));
+  expect(call('DCount', '*', 'QX', '[Feb]>=10')).toEqual(n(2));
+  expect(call('DCount', '*', 'QX', 'Total>20')).toEqual(n(1));
+  expect(call('DCount', '*', 'QX', '[Jan]>5 And [Feb]>5')).toEqual(n(1));
+  expect(call('DSum', '[Jan]', 'QX')).toEqual(n(15));
+  expect(call('DSum', '[Feb]', 'QX', '[Jan]>5')).toEqual(n(20));
+  expect(call('DSum', 'Total', 'QX')).toEqual(n(45));
+  expect(call('DLookup', '[Feb]', 'QX', 'Client=1')).toEqual(n(20));
+  expect(call('DLookup', '[Jan]', 'QX', 'Client=3')).toBeNull();
+  expect(call('DLookup', '[Jan]', 'QX', '[Feb]=20')).toEqual(n(10));
+  expect(call('DMax', '[Feb]', 'QX')).toEqual(n(20));
+  expect(call('DMin', '[Jan]', 'QX')).toEqual(n(5));
+  expect(call('DAvg', '[Feb]', 'QX')).toEqual(n(15));
+  expect(call('DFirst', '[Jan]', 'QX')).toEqual(n(10));
+});
+it('a crosstab with fixed headings or a WHERE as a domain; a pivoted column the data has none of is an error unless the headings are fixed', () => {
+  xt();
+  expect(call('DCount', '*', 'QXF')).toEqual(n(3));
+  expect(call('DCount', '*', 'QXF', '[Mar] Is Null')).toEqual(n(3));
+  expect(call('DSum', '[Mar]', 'QXF')).toBeNull();
+  expect(call('DLookup', '[Mar]', 'QXF', 'Client=1')).toBeNull();
+  expect(call('DCount', '*', 'QXC')).toEqual(n(2));
+  expect(call('DSum', '[Jan]', 'QXC')).toEqual(n(1));
+  expect(() => call('DCount', '*', 'QX', '[Mar]>0')).toThrow();
+});
+it('a crosstab with a PARAMETERS clause is a domain too; its expansion is kept for the next key, dropped when the file changes', () => {
+  xt();
+  session.saveObject('query', 'QXP', { formatVersion: '1.0', sql: 'PARAMETERS [m] Long; TRANSFORM Sum(Montant) AS S SELECT Client FROM T WHERE Montant >= [m] GROUP BY Client PIVOT Mois' }, null);
+  const ask = (m: number, crit: string | null = null) => { try { return domainValue(db, { fn: 'DCount', expr: '*', domain: 'QXP', criteria: crit, locale: 'fr-FR', params: { m: m } }, { m: m }); } catch (e) { throw new Error(String((e as { detail?: string }).detail)); } };
+  expect(ask(0)).toEqual(n(3));
+  expect(ask(6)).toEqual(n(2));
+  expect(ask(6, 'Client=1')).toEqual(n(1));   // another key, the same parameter values
+  expect(ask(6, 'Client=3')).toEqual(n(1));
+  db.exec("INSERT INTO T (Client, Mois, Montant) VALUES (9,'Mar',50)");
+  expect(ask(6)).toEqual(n(3));
+});
+it('a crosstab expansion made inside a write transaction is not kept: a ROLLBACK brings the old headings back', () => {
+  xt();
+  db.exec('BEGIN');
+  db.exec("INSERT INTO T (Client, Mois, Montant) VALUES (9,'Mar',50)");
+  expect(call('DCount', '*', 'QX', '[Mar] Is Null')).toEqual(n(3));   // a heading added in the transaction
+  db.exec('ROLLBACK');
+  expect(() => call('DCount', '*', 'QX', '[Mar] Is Null')).toThrow();   // the data has no Mar again
+  db.exec('BEGIN');
+  db.exec("DELETE FROM T WHERE Mois = 'Feb'");
+  expect(() => call('DCount', '*', 'QX', '[Feb]>0')).toThrow();   // a heading gone in the transaction
+  db.exec('ROLLBACK');
+  expect(call('DCount', '*', 'QX', '[Feb]>=10')).toEqual(n(2));
+});
+it('a saved query redefined (saved under its own name) is read again by the next domain call, a plain SELECT or a crosstab', () => {
+  xt();
+  session.saveObject('query', 'QV', { formatVersion: '1.0', sql: 'SELECT [N°] FROM Clients' }, null);
+  expect(call('DCount', '*', 'QV')).toEqual(n(4));
+  expect(session.saveObject('query', 'QV', { formatVersion: '1.0', sql: "SELECT [N°] FROM Clients WHERE Ville = 'Lyon'" }, 'QV')).toEqual({ ok: true });
+  expect(call('DCount', '*', 'QV')).not.toEqual(n(4));
+  expect(call('DCount', '*', 'QX')).toEqual(n(3));
+  session.saveObject('query', 'QX', { formatVersion: '1.0', sql: 'TRANSFORM Sum(Montant) AS S SELECT Client FROM T WHERE Client = 1 GROUP BY Client PIVOT Mois' }, 'QX');
+  expect(call('DCount', '*', 'QX')).toEqual(n(1));
+});

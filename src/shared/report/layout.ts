@@ -337,7 +337,8 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
   const { order, keys } = await sortAndGroup(spec, data, env);
   const { jobs, scopesAt } = bandSequence(spec, order, keys, infoOf(env.locale));
   const g = pageGeometry(spec.page);
-  // wider than the page: the whole width is laid out, then output as strips (wide.ts); not in Layout view nor with Columns
+  // wider than the page: the whole width is laid out, then output as strips (wide.ts); not in Layout view nor with Columns (Access
+  // never strips those: a column past the printable edge is dropped, one that starts inside it is clipped by the sheet)
   const width = flow || spec.columns.count > 1 ? Math.min(spec.width, g.printableWidth) : spec.width;
   // the Page Header and Page Footer never grow: their design height is reserved on every page
   const reserved = (s?: SectionSpec) => (s?.visible ? s.height : 0);
@@ -346,7 +347,7 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
   // columns (Page Setup > Columns): flow is one page, one column; a column band is `colW` wide, `colX(c)` from the left
   const cols = flow ? 1 : spec.columns.count, across = cols > 1 && spec.columns.across, gap = spec.columns.spacing;
   const rowGap = cols > 1 ? spec.columns.rowSpacing ?? 0 : 0;   // Row Spacing: under each Detail (Down) or each row (Across)
-  const colW = cols > 1 && spec.columns.width ? Math.min(spec.columns.width, width) : columnWidth(width, cols, gap), colX = (c: number) => g.bodyLeft + c * (colW + gap);
+  const colW = cols > 1 && spec.columns.width ? Math.min(spec.columns.width, spec.width) : columnWidth(width, cols, gap), colX = (c: number) => g.bodyLeft + c * (colW + gap);
   /** The bands across the whole width: the report's and the page's header and footer, and the groups in Across, then Down. */
   const fullWidth = (s: SectionSpec) => s.kind === 'reportHeader' || s.kind === 'reportFooter' || s.kind === 'pageHeader' || s.kind === 'pageFooter'
     || (across && (s.kind === 'groupHeader' || s.kind === 'groupFooter'));
@@ -410,7 +411,8 @@ export async function layoutReport(spec: ReportSpec, data: ReportData, env: Layo
     };
     /** A body band part at the cursor; a repeated header leaves the page empty. */
     const put = async (f: FormattedBand, job: Job, from: number, to: number, flag?: 'repeated' | 'continued') => {
-      pg.bands.push(await band(f, job, pg.y, from, to, flag));
+      // a column that starts at or past the printable edge is not printed (Access): its record is consumed, nothing is placed
+      if (fullWidth(job.s) || colX(pg.col) - g.bodyLeft < g.printableWidth) pg.bands.push(await band(f, job, pg.y, from, to, flag));
       pg.y += to - from;
       if (flag !== 'repeated' && to > from) pg.body = true;   // a band of height 0 prints nothing: a page break after it opens no blank page (Access)
       if (job.s.kind === 'detail') { pg.first ??= job.row; pg.last = job.row; }

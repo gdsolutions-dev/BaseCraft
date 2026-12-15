@@ -68,7 +68,7 @@ export interface PageSetup { orientation: 'portrait' | 'landscape'; paper: Paper
   /** Print Data Only (Access's PrtMip data): the pages without their decoration and labels; absent = false. */ dataOnly?: true }   // doc.props.pageSetup
 export type ReportIssue = { code: 'unknownField' | 'invalidExpression' | 'groupingInvalid' | 'widthExceedsPage' | 'glyphMissing'
   | 'fontNotPortable' | 'unsupportedControl' | 'aggregateNotAllowed' | 'sizeClamped' | 'groupingMalformed' | 'sectionIgnored' | 'pictureMissing'
-  | 'subreportMissing' | 'subreportRecursive' | 'subreportBadLink'; control?: string; detail?: string };
+  | 'subreportMissing' | 'subreportRecursive' | 'subreportBadLink' | 'emptyOverflow'; control?: string; detail?: string };
 /** `error`: a source refused when read (invalid expression, aggregate where none is allowed); the engine shows #Erreur.
  *  `none`: unbound, shows nothing. */
 export type ControlSource = { kind: 'none' } | { kind: 'error' } | { kind: 'field'; name: string }
@@ -365,6 +365,12 @@ export function readReport(doc: DesignDoc, fields: SourceField[], opts: { allCel
   else if (readPictureType(props.PictureType) !== 'embedded' && typeof props.Picture === 'string' && props.Picture) add('pictureMissing', undefined, props.Picture);
   if (Number.isSafeInteger(props.Width)) twips(props.Width, undefined, 'Width');   // reported when clamped
   spec.width = reportWidth(doc);
-  if (spec.width > pageGeometry(page).printableWidth) add('widthExceedsPage');
+  const printable = pageGeometry(page).printableWidth;
+  if (spec.width > printable) {
+    add('widthExceedsPage');
+    // Access warns in Print Preview when nothing sits in the extra width: the strips would be blank pages
+    const sections = [spec.reportHeader, spec.pageHeader, ...spec.groupHeaders, spec.detail, ...spec.groupFooters, spec.pageFooter, spec.reportFooter];
+    if (!sections.some((s) => s?.controls.some((c) => c.visible && c.left + c.width > printable))) add('emptyOverflow');
+  }
   return spec;
 }

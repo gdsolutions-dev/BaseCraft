@@ -2999,6 +2999,7 @@
       "invalidExpression": "式「{{detail}}」が正しくありません。",
       "groupingInvalid": "「{{detail}}」によるグループ化が正しくありません。",
       "widthExceedsPage": "レポートの幅が、ページの印刷可能領域を超えています。",
+      "emptyOverflow": "セクションの幅がページの幅より大きく、追加の領域にはアイテムがないため、空白のページが出力される場合があります。",
       "glyphMissing": "文字「{{detail}}」がフォントにありません。",
       "fontNotPortable": "フォント「{{detail}}」は BaseCraft に含まれていません。インストールされているコンピューターではそのまま使用され、他のコンピューターでは近い付属フォントで代替されます。",
       "unsupportedControl": "この種類のコントロールは印刷されません。",

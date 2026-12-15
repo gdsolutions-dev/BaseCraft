@@ -14,6 +14,7 @@ import { openEntry } from './glide-keyboard';
 import { clipboardRows, copyHtml, copyText, type CopyCell } from './clipboard-text';
 import { editText } from './datasheet-cells';
 import type { Shape } from './DatasheetView';
+import { cellWritable, columnMayWrite } from './cell-writable';
 import { MAX_LOADED_ROWS } from './page-cache';
 import { PasteErrors, type PasteError } from './PasteErrors';
 import { changedByPaste, pasteInput, planPaste, type PasteOp } from './paste-plan';
@@ -74,9 +75,10 @@ export function useClipboard(env: ClipEnv) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const cancel = useRef(false);
 
-  const writable = (col: number): boolean => {
+  /** Whether a column takes a pasted or cleared value: on the record `rowid` (a join field of a row without its key record is writable there), `undefined`: on some record. */
+  const writable = (col: number, rowid?: RowRef | null): boolean => {
     const s = env.live.current.shape, f = s?.design.fields[col];
-    return !!s && !!f && f.props.type !== 'autoNumber' && f.props.type !== 'attachment' && !serverComputed(f.props) && !s.multi?.some((m) => m.col === col) && (!s.src || s.src.editable[col]);
+    return !!s && !!f && f.props.type !== 'autoNumber' && f.props.type !== 'attachment' && !serverComputed(f.props) && !s.multi?.some((m) => m.col === col) && (!s.src || (rowid === undefined ? columnMayWrite(s.src, col) : cellWritable(s.src, col, rowid)));
   };
   const target = (f: FieldDef) => ({ type: f.props.type, ...(env.live.current.lookups.get(f.name) ? { lookup: env.live.current.lookups.get(f.name)!.list.text } : {}) });
 
@@ -189,7 +191,7 @@ export function useClipboard(env: ClipEnv) {
       const row = first.row ?? count;
       if (row < count || env.rows.current.adding) {
         if (env.buffer.pending && env.buffer.pending.rowIndex !== row && !(await env.commitRow())) return;
-        for (const [f, text] of first.values) if (writable(f)) env.editCell(row, f, pasteInput(target(s.design.fields[f]!), text));
+        for (const [f, text] of first.values) if (writable(f, row < count ? s.cache.get(row)?.rowid : null)) env.editCell(row, f, pasteInput(target(s.design.fields[f]!), text));
         const ignored = ignoredColumns(s, [first]);
         if (ignored.length) await env.modal.custom<true>((close) => <PasteErrors pasted={1} errors={ignored} close={close} />, { titleKey: 'datasheet.paste.errorsTitle' });
         return;
@@ -254,9 +256,9 @@ export function useClipboard(env: ClipEnv) {
         type Out = { skip: string } | { r: RowWriteResult; changes: Record<string, CellInput>; old: { rowid: RowRef; values: SqlValue[] } | null | undefined };
         const work = async (op: PasteOp): Promise<Out> => {
           const changes: Record<string, CellInput> = Object.create(null) as Record<string, CellInput>;
-          for (const [f, text] of op.values) if (writable(f)) changes[s.design.fields[f]!.name] = pasteInput(target(s.design.fields[f]!), text);
-          if (!Object.keys(changes).length) return { skip: t('datasheet.paste.nothing') };
           const old = op.row === null ? null : have.get(op.row);
+          for (const [f, text] of op.values) if (writable(f, old ? old.rowid : null)) changes[s.design.fields[f]!.name] = pasteInput(target(s.design.fields[f]!), text);
+          if (!Object.keys(changes).length) return { skip: t('datasheet.paste.nothing') };
           if (op.row !== null && (!old || Number.isNaN(old.rowid))) return { skip: t('datasheet.paste.noRecord') };
           for (let again = 0; ; again++) {
             try {
@@ -325,7 +327,7 @@ export function useClipboard(env: ClipEnv) {
     const s = env.live.current.shape;
     if (!s || env.live.current.ro || env.busy.ref.current) return;
     const last = Math.min(row + rows, env.rows.current.count);
-    const ops: PasteOp[] = Array.from({ length: Math.max(0, last - row) }, (_, i) => ({ row: row + i, values: cols.filter(writable).map((c): [number, string] => [c, '']) }));
+    const ops: PasteOp[] = Array.from({ length: Math.max(0, last - row) }, (_, i) => ({ row: row + i, values: cols.filter((c) => writable(c, s.cache.get(row + i)?.rowid)).map((c): [number, string] => [c, '']) }));
     if (ops.length) await write(s, ops, cols[0] ?? 0, false);
   };
 
@@ -435,7 +437,7 @@ export function useClipboard(env: ClipEnv) {
     if (!r || l.ro || r.height !== 1) return;
     for (let i = 0; i < r.width; i++) {
       const col = env.fieldOf(r.x + i), f = l.shape?.design.fields[col];
-      if (f && writable(col)) env.editCell(r.y, col, f.props.type === 'yesNo' ? false : '');
+      if (f && writable(col, env.live.current.shape?.cache.get(r.y)?.rowid)) env.editCell(r.y, col, f.props.type === 'yesNo' ? false : '');
     }
   };
 

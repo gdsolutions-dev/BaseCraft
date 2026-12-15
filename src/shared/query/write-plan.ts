@@ -9,6 +9,8 @@ export interface WriteTable {
   table: string; alias: string;            // alias in the join level
   role: 'key' | 'one';
   readOnly: string[];                      // 'one': its join fields (R2); both: the columns its server computes (C4 M2)
+  /** 'one': its join fields, which a row without any record of the child side (an outer join keeps it, key-less) may change: Access saves them (DAO, 2026-12-14) */
+  joined?: string[];
   /** `required`: the join keeps no child without a parent (an inner join, or the parent's side preserved): a link typed on a record must find its parent (DAO, 2026-12-09) */
   parent?: { via: string /* child alias */; pairs: { child: string; field: string }[]; required?: boolean };   // 'one': the ON equalities, child field -> own field
 }
@@ -69,6 +71,6 @@ export function writePlan(sources: BoundSource[], from: FromItem[], refs: Map<Ex
     if (!p) return { table: s.name, alias: s.alias, role: 'key', readOnly: computed };
     const joined = p.fields.filter((x, j) => p.fields.findIndex((y) => sameName(x, y)) === j);
     const readOnly = [...joined, ...computed.filter((x) => !joined.some((y) => sameName(x, y)))];
-    return { table: s.name, alias: s.alias, role: 'one', readOnly, parent: { via: p.via, pairs: p.pairs, required: p.required } };
+    return { table: s.name, alias: s.alias, role: 'one', readOnly, joined, parent: { via: p.via, pairs: p.pairs, required: p.required } };
   });
 }

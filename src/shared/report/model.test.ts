@@ -187,9 +187,16 @@ describe('readReport', () => {
     for (const bad of [{ ...page, orientation: 'tall' }, { ...page, margins: { ...page.margins, left: 5671 } }, { ...page, margins: { ...page.margins, top: 1.5 } }, { orientation: 'portrait' }])
       expect(readReport(doc({ props: { pageSetup: bad } }), fields).page).toEqual(DEFAULT_PAGE_SETUP);
   });
+  it('a width beyond the page with nothing in the extra space: the blank-pages warning (Access); a control out there silences it', () => {
+    const codes = (d: DesignDoc) => readReport(d, fields).issues.map((i) => i.code);
+    const wide = (controls: ReturnType<typeof tb>[]) => doc({ props: { Width: 15000 }, sections: [sec('detail', undefined, controls)] });
+    expect(codes(wide([tb('A', '[Client]', { left: 500 })]))).toEqual(['widthExceedsPage', 'emptyOverflow']);
+    expect(codes(wide([tb('A', '[Client]', { left: 11000 })]))).toEqual(['widthExceedsPage']);   // reaches past 10772
+    expect(codes(doc({ props: { Width: 8000 } }))).toEqual([]);
+  });
   it('width beyond the printable width is reported', () => {
     expect(readReport(doc({ props: { Width: 10772 } }), fields).issues).toEqual([]);
-    expect(readReport(doc({ props: { Width: 10773 } }), fields).issues).toEqual([{ code: 'widthExceedsPage' }]);
+    expect(readReport(doc({ props: { Width: 10773 } }), fields).issues).toEqual([{ code: 'widthExceedsPage' }, { code: 'emptyOverflow' }]);
     expect(readReport(doc({ props: { Width: 10773, pageSetup: { orientation: 'landscape', margins: DEFAULT_PAGE_SETUP.margins } } }), fields).issues).toEqual([]);
     expect(readReport(doc({ props: { Width: 'wide' }, sections: [sec('detail', undefined, [tb('A', '[Client]', { left: 500 })])] }), fields).width).toBe(1500);
   });

@@ -36,7 +36,9 @@ function gen(r: () => number, depth = 0): string {
 }
 
 /** What the compiled SQL may hold: its own columns (quoted), bound parameters, bc_* functions, operators, numbers, the words of an expression. */
-const WORDS = new Set(['and', 'or', 'not', 'is', 'null', 'in', 'like', 'between', 'case', 'when', 'then', 'else', 'end', 'escape', 'collate', 'nocase', 'binary', 'as', 'integer', 'real', 'text', 'glob', 'cast', 'abs', 'coalesce', 'ifnull', 'nullif', 'iif', 'length', 'lower', 'upper', 'substr', 'round', 'typeof', 'min', 'max']);
+const WORDS = new Set(['and', 'or', 'not', 'is', 'null', 'in', 'like', 'between', 'case', 'when', 'then', 'else', 'end', 'escape', 'collate', 'nocase', 'binary', 'as', 'integer', 'real', 'text', 'glob', 'cast', 'abs', 'coalesce', 'ifnull', 'nullif', 'iif', 'length', 'lower', 'upper', 'substr', 'round', 'typeof', 'min', 'max',
+  // the guards of the native form of an expression (src/shared/expr/native-sql.ts), SQLite built-ins the authorizer allows (src/main/query/authorizer.ts)
+  'rtrim', 'octet_length', 'blob', 'instr', 'datetime', 'julianday']);
 function offences(sql: string): string[] {
   const bad: string[] = [];
   const bare = sql.replace(/'(?:[^']|'')*'/g, "''").replace(/"((?:[^"]|"")*)"/g, (_m, id: string) => { if (!OWN.has(id.toLowerCase())) bad.push(`column ${id}`); return '"c"'; });

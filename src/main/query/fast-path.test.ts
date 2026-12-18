@@ -1,6 +1,6 @@
 // Task 12: the native path for integer equalities gives the rows of the bc_* path, on random data (Null, negatives, integers
 // around 2^53, an adopted table holding text and decimals in an INTEGER column), with a fixed seed.
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,9 @@ let db: DatabaseSync;
 const catalog: QueryCatalog = { table: (name) => (isTableName(db, name) ? tableDesign(db, name) : null), query: () => null };
 const compiled = (sql: string, fastPath = true, values: Record<string, SqlValue> = { p: 7 }) =>
   compileSelect(bindQuery(parseSql(sql), catalog), values, { locale: 'fr-FR', fastPath });
+/** The statement's shape, with no native form of an expression (native-sql.ts): what these tests read is the native integer path, not that one. */
+const shape = (sql: string, fastPath = true, values: Record<string, SqlValue> = { p: 7 }) =>
+  compileSelect(bindQuery(parseSql(sql), catalog), values, { locale: 'fr-FR', fastPath, nativeExpr: false });
 /** Rows as strings, in the order SQLite returns them, integers read exactly (bigint). */
 const ordered = (sql: string, fastPath: boolean, values?: Record<string, SqlValue>): string[] => {
   const c = compiled(sql, fastPath, values);
@@ -222,7 +225,7 @@ const CASES: [string, 'native' | 'bc', Record<string, SqlValue>?][] = [
   ['SELECT * FROM X WHERE extInt = 7 Or extInt = 9', 'bc'],
 ];
 it.each(CASES)('same rows with and without fast path: %s (%s)', (sql, path, values) => {
-  expect(NATIVE.test(compiled(sql, true, values).sql)).toBe(path === 'native');
+  expect(NATIVE.test(shape(sql, true, values).sql)).toBe(path === 'native');
   const native = sameRows(sql, values);
   if (path === 'native') expect(native.length).toBeGreaterThan(0);
 });
@@ -233,19 +236,19 @@ it('a scalar subquery that can fail the statement keeps the whole condition in b
 });
 
 it('native SQL is emitted only under the invariant', () => {
-  expect(compiled('SELECT * FROM A INNER JOIN B ON A.id = B.aid').sql).toMatch(/ON "a0"\."id" = "a1"\."aid"/);
-  expect(compiled('SELECT * FROM A WHERE txt = "x"').sql).not.toMatch(/"txt" = /);
-  expect(compiled('SELECT * FROM X INNER JOIN B ON X.extInt = B.aid').sql).toMatch(/ON bc_(truth|cmp)\(/);
-  expect(compiled('SELECT * FROM A WHERE id = 7 Or id = 9').sql).toMatch(/\(\+"a0"\."id" = \? OR \+"a0"\."id" = \?\)/);
-  expect(compiled('SELECT * FROM A WHERE id = 7 Or id = 9', false).sql).not.toMatch(/"id" = \?/);
+  expect(shape('SELECT * FROM A INNER JOIN B ON A.id = B.aid').sql).toMatch(/ON "a0"\."id" = "a1"\."aid"/);
+  expect(shape('SELECT * FROM A WHERE txt = "x"').sql).not.toMatch(/"txt" = /);
+  expect(shape('SELECT * FROM X INNER JOIN B ON X.extInt = B.aid').sql).toMatch(/ON bc_(truth|cmp)\(/);
+  expect(shape('SELECT * FROM A WHERE id = 7 Or id = 9').sql).toMatch(/\(\+"a0"\."id" = \? OR \+"a0"\."id" = \?\)/);
+  expect(shape('SELECT * FROM A WHERE id = 7 Or id = 9', false).sql).not.toMatch(/"id" = \?/);
   // beyond the brief
-  expect(compiled('SELECT * FROM A WHERE n > 7 AND txt Like "a*"').sql).toMatch(/WHERE \+"a0"\."n" > \? AND bc_(truth|fxt)\(/); // unsorted: no index, the table's order
-  expect(compiled('SELECT * FROM A WHERE n > 7 AND txt Like "a*" ORDER BY id').sql).toMatch(/WHERE \+"a0"\."n" > \? AND bc_(truth|fxt)\(/); // sorted: ties follow the read order, so no index
-  expect(compiled('SELECT Count(*) AS c FROM A WHERE n > 7 AND txt Like "a*"').sql).toMatch(/WHERE "a0"\."n" > \? AND bc_(truth|fxt)\(/); // an exact total: the index serves
-  expect(compiled('SELECT * FROM A WHERE id = [p]', true, { p: '7' }).sql).not.toMatch(/"id" = \?/);
-  expect(compiled('SELECT * FROM A INNER JOIN C ON A.id = C.id').sql).not.toMatch(/"id" = "a1"/);
-  expect(compiled('SELECT * FROM A WHERE id = 9007199254740993').sql).not.toMatch(/"id" = \?/);
-  expect(compiled('SELECT * FROM A INNER JOIN B ON A.id = B.aid', false).sql).not.toMatch(/"id" = /);
+  expect(shape('SELECT * FROM A WHERE n > 7 AND txt Like "a*"').sql).toMatch(/WHERE \+"a0"\."n" > \? AND bc_(truth|fxt)\(/); // unsorted: no index, the table's order
+  expect(shape('SELECT * FROM A WHERE n > 7 AND txt Like "a*" ORDER BY id').sql).toMatch(/WHERE \+"a0"\."n" > \? AND bc_(truth|fxt)\(/); // sorted: ties follow the read order, so no index
+  expect(shape('SELECT Count(*) AS c FROM A WHERE n > 7 AND txt Like "a*"').sql).toMatch(/WHERE "a0"\."n" > \? AND bc_(truth|fxt)\(/); // an exact total: the index serves
+  expect(shape('SELECT * FROM A WHERE id = [p]', true, { p: '7' }).sql).not.toMatch(/"id" = \?/);
+  expect(shape('SELECT * FROM A INNER JOIN C ON A.id = C.id').sql).not.toMatch(/"id" = "a1"/);
+  expect(shape('SELECT * FROM A WHERE id = 9007199254740993').sql).not.toMatch(/"id" = \?/);
+  expect(shape('SELECT * FROM A INNER JOIN B ON A.id = B.aid', false).sql).not.toMatch(/"id" = /);
   const del = compileAction(bindQuery(parseSql('DELETE FROM B WHERE aid = 7'), catalog), {}, { locale: 'fr-FR' });
   expect(del.select.sql).toMatch(/WHERE "a0"\."aid" = \?$/);
 });
@@ -290,7 +293,7 @@ it('random criteria: same rows (or same error) with and without the native path'
     let a: string[] | string, b: string[] | string;
     try { a = rowsOrError(sql, true, values); b = rowsOrError(sql, false, values); } catch (e) { throw new Error(`${sql} ${JSON.stringify(values)}: ${String(e)}`); }
     expect(a, `${sql} ${JSON.stringify(values)}`).toEqual(b);
-    if (NATIVE.test(compiled(sql, true, values).sql)) nativeCount++;
+    if (NATIVE.test(shape(sql, true, values).sql)) nativeCount++;
   }
   expect(nativeCount).toBeGreaterThan(700);
 }, 120000);
@@ -554,3 +557,58 @@ it('random unsorted DISTINCTROW queries (one, two, three tables, TOP): the rows 
   expect(moved).toBeLessThan(joins / 2);
 }, 120000);
 it('how many queries were compared in order', () => { expect(inOrder).toBeGreaterThan(300); });
+
+// native-sql.ts and the group key of a derived table's column (compile.ts gkey): the same rows, native or not
+const DERIVED = [
+  'SELECT q.c, Count(*) AS n FROM (SELECT txt AS c FROM A) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT n AS c FROM A) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT k AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT cur AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT dbl AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT extInt AS c FROM X) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT t AS c FROM X) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT k + 1 AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT k * cur AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT dbl / 2 AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT Year(d) AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT Format(d, "yyyy-mm") AS c FROM D) AS q GROUP BY q.c',
+  'SELECT q.c, q.e, Count(*) AS n FROM (SELECT Year(d) AS c, Month(d) AS e FROM D) AS q GROUP BY q.c, q.e',
+  'SELECT q.c, Sum(q.s) AS n FROM (SELECT txt & "x" AS c, n AS s FROM A) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT UCase(txt) AS c FROM A) AS q GROUP BY q.c',
+  'SELECT q.c, Count(*) AS n FROM (SELECT IIf(k > 5, "a", "b") AS c FROM D) AS q GROUP BY q.c',
+  'SELECT DISTINCT q.c FROM (SELECT cur AS c FROM D) AS q',
+  'SELECT q.c, Count(*) AS n FROM (SELECT k > 5 AS c FROM D) AS q GROUP BY q.c',
+  'SELECT k + b AS c, Len(Format(d, "yyyy")) AS e FROM D WHERE k * 2 > 10 And Year(d) = 2025',
+];
+it.each(DERIVED)('a derived group key and a native column give the rows of the plain form: %s', (sql) => {
+  expect(sameRows(sql).length).toBeGreaterThan(0);
+});
+
+// the final statement with the native form ON (the shape tests above turn it off): a native WHERE, a native group key, and the plan they leave
+it('the statement keeps the native form: a native WHERE and a native group key, the index of a conjunct still serving', () => {
+  const where = compiled('SELECT id FROM D WHERE k = 5 And Year(d) = 2025 And cur * 2 > 3');
+  expect(where.sql).toMatch(/CASE WHEN \([^]*typeof\("a0"\."d"\) = 'text'[^]*THEN \(\(?CAST\(substr\("a0"\."d", 1, 4\) AS REAL\)/);
+  expect(where.sql).toMatch(/ELSE bc_(cmp|truth|fxt)\(/); // every row outside the guards takes the JavaScript form
+  const plan = (db.prepare(`EXPLAIN QUERY PLAN ${where.sql}`).all(...where.params as never[]) as { detail: string }[]).map((r) => r.detail).join('\n');
+  expect(plan).toMatch(/SEARCH .*USING (COVERING )?INDEX/); // k = 5 is served by its index, the native Year / cur terms filter the rows
+  const group = compiled('SELECT q.c, Count(*) AS n FROM (SELECT k + 1 AS c FROM D) AS q GROUP BY q.c');
+  expect(group.sql).toMatch(/GROUP BY CASE WHEN \+"a\d"\."c0" BETWEEN -9007199254740991 AND 9007199254740991 THEN "a\d"\."c0" WHEN "a\d"\."c0" IS NULL THEN NULL ELSE bc_gkey\(bc_val\(/);
+  expect(group.sql).not.toMatch(/GROUP BY bc_gkey\(/);
+  sameRows('SELECT id FROM D WHERE k = 5 And Year(d) = 2025 And cur * 2 > 3');
+});
+
+// A Long or Integer column holding what its CHECK would refuse (another tool wrote it with ignore_check_constraints): the group key and DISTINCT are those of the plain form
+describe('hostile values in a whole-number column: GROUP BY and DISTINCT', () => {
+  beforeAll(() => {
+    createTable(db, t('H', [f('id', 'autoNumber'), f('l', 'number', { numberSize: 'longInteger' }), f('s', 'number', { numberSize: 'integer' })]));
+    db.exec('PRAGMA ignore_check_constraints = ON');
+    const ins = db.prepare('INSERT INTO "H" ("l", "s") VALUES (?, ?)');
+    const vals: (SqlValue | bigint)[] = [null, 7, 7, 7.5, '7', ' 9', 'abc', 'ABC', 'Abc ', '', 2n ** 60n, 2n ** 60n + 1n, 2n ** 53n, 2n ** 53n + 1n, 1e999, -1e999, 1.5, -0, 0, '1e3', 1000, 2147483647, -2147483648, 3000000000];
+    vals.forEach((v, i) => ins.run(v as never, vals[(i * 7 + 3) % vals.length] as never));
+    db.exec('PRAGMA ignore_check_constraints = OFF');
+  });
+  it.each(['l', 's'])('%s: over the table and over a derived table', (c) => {
+    for (const sql of [`SELECT ${c}, Count(*) AS n FROM H GROUP BY ${c}`, `SELECT DISTINCT ${c} FROM H`, `SELECT q.c, Count(*) AS n FROM (SELECT ${c} AS c FROM H) AS q GROUP BY q.c`,
+      `SELECT DISTINCT q.c FROM (SELECT ${c} AS c FROM H) AS q`, `SELECT ${c} FROM H UNION SELECT ${c} FROM H`, `SELECT ${c} FROM H UNION SELECT s FROM H`]) expect(sameRows(sql).length, sql).toBeGreaterThan(0);
+  });
+});

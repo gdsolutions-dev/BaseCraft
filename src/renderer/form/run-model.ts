@@ -200,7 +200,7 @@ export function controlEnabled(c: ControlDef, snap: RecordSnapshot, f: SourceFie
   if (isUnbound(c)) return { disabled: prop(c, 'Enabled') === false, readOnly: prop(c, 'Locked') === true };   // its value is the form's
   return {
     disabled: prop(c, 'Enabled') === false,
-    readOnly: prop(c, 'Locked') === true || !snap.editable || snap.busy || !f || !snap.info || f.type === 'autoNumber' || !writableField(f, snap.info),
+    readOnly: prop(c, 'Locked') === true || !snap.editable || snap.busy || !f || !snap.info || f.type === 'autoNumber' || !writableField(f, snap.info, snap.rowid),
   };
 }
 

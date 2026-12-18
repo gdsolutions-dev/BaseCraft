@@ -13,6 +13,8 @@ export const textKeyTable = (table: string, field: string, schema?: string): str
 
 /** A key table as compile.ts names it (quoteIdent); a lone `"` followed by a letter never sits inside another quoted name. */
 const REF = /temp\."(bcx_key_(?:[^"]|"")*)"/g;
+/** The records whose text keys one statement reads (an object, so that a test can lower it). */
+export const KEY_BUILD = { chunk: 20_000 };
 /** Rows this module wrote to temp tables, by connection: total_changes() counts them as it counts a write to the base. */
 const own = new WeakMap<DatabaseSync, number>();
 /** The rows this module wrote to temp tables of `db` so far (not a change of the data). */
@@ -48,7 +50,15 @@ export function ensureTextKeys(db: DatabaseSync, sql: string, isTable: (name: st
       if ((known.get(name) as { stamp: string } | undefined)?.stamp === mine) continue;
       const t = `temp.${quoteIdent(name)}`;
       db.exec(`DROP TABLE IF EXISTS ${t}; CREATE TABLE ${t} (rid INTEGER PRIMARY KEY, k)`);
-      db.exec(`INSERT INTO ${t} SELECT rowid, bc_gkey(${quoteIdent(field)}) FROM ${quoteIdent(schema ?? 'main')}.${quoteIdent(table)}`);
+      // CHUNK rows a statement (a statement holds the file's read lock while it runs: one over 3,000,000 rows kept a colleague's save waiting past its busy_timeout); a write meanwhile moves data_version, the stamp above is then stale and the keys are built again at the next use
+      const src = `${quoteIdent(schema ?? 'main')}.${quoteIdent(table)}`;
+      const top = db.prepare(`SELECT max(rid) AS r, count(*) AS n FROM ${t}`);
+      for (let last = -Infinity, done = 0; ;) {
+        db.exec(`INSERT INTO ${t} SELECT rowid, bc_gkey(${quoteIdent(field)}) FROM ${src} WHERE rowid > ${Number.isFinite(last) ? last : '-9223372036854775808'} ORDER BY rowid LIMIT ${KEY_BUILD.chunk}`);
+        const { r, n } = top.get() as { r: number; n: number };
+        if (n - done < KEY_BUILD.chunk) break;
+        last = r; done = n;
+      }
       db.exec(`CREATE INDEX temp.${quoteIdent(`${name}.k`)} ON ${quoteIdent(name)} (k)`);
       db.prepare('INSERT OR REPLACE INTO temp.bcx_keys (name, stamp) VALUES (?, ?)').run(name, mine);
     }

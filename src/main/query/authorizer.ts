@@ -12,12 +12,12 @@ import { ensureTextKeys } from './text-keys';
 const ALLOWED = new Set([constants.SQLITE_SELECT, constants.SQLITE_READ, constants.SQLITE_FUNCTION]);
 /** The temp tables a query over several sources reads a server's rows from (materialize.ts). */
 export const REMOTE_PREFIX = 'bcx_remote_';
-/** SQLite names functions case-insensitively. `count`, `min`, `max`, `sum`, `typeof`, `abs`, `round`, `lower`, `rtrim`, `length` and `glob` (the text group key, compile.ts `gkey`), `coalesce` (a guarded aggregate, sql.ts) are SQLite's own pure built-ins, which the compiler emits over a
+/** SQLite names functions case-insensitively. `count`, `min`, `max`, `sum`, `typeof`, `abs`, `round`, `lower`, `rtrim`, `length` and `glob` (the text group key, compile.ts `gkey`), `upper`, `substr`, `instr`, `octet_length`, `datetime` and `julianday` (native-sql.ts), `coalesce` (a guarded aggregate, sql.ts) are SQLite's own pure built-ins, which the compiler emits over a
  *  native column (compile.ts, `native`; sql.ts, bc_agg_fin). Every statement that reaches this function is compiler output (source.ts, domain.ts,
  *  cross-run.ts, crosstab, join-write, materialize: parseSql, bindQuery, then compile*; a user's text is never a function name there,
  *  only quoted identifiers and bound parameters), so the names are allowed for all of them; `avg` and `total` stay refused. (CAST and FILTER are
  *  syntax: SQLite reports no function for them.) */
-const FUNCTIONS = new Set(['count', 'min', 'max', 'sum', 'typeof', 'abs', 'round', 'lower', 'rtrim', 'length', 'glob', 'coalesce', 'rank', 'row_number', ...[...REGISTERED_FUNCTIONS].map((n) => n.toLowerCase())]);
+const FUNCTIONS = new Set(['count', 'min', 'max', 'sum', 'typeof', 'abs', 'round', 'lower', 'rtrim', 'length', 'glob', 'upper', 'substr', 'instr', 'octet_length', 'datetime', 'julianday', 'coalesce', 'rank', 'row_number', ...[...REGISTERED_FUNCTIONS].map((n) => n.toLowerCase())]);
 /** SQLite's own limits (compound terms, tables in a join, expression height, columns, variables, lengths). */
 const LIMIT = /too many|too large|too big|too complex|at most \d+|stack overflow|recursion limit/i;
 

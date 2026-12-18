@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { createBaseFile, openBaseFile } from './file-format';
 import { createTable, tableDesign } from './schema';
-import { ensureTextKeys } from '../query/text-keys';
+import { ensureTextKeys, KEY_BUILD } from '../query/text-keys';
 import { SORT_ORDERS, type SortOrderId } from '../../shared/sort-orders';
 import { compileFilter } from './filter';
 import { countRows, readRows } from './rows';
@@ -148,6 +148,18 @@ describe.each(SORT_ORDERS as readonly SortOrderId[])('text equality through the 
     expect(built()).toBe(2);
     expect(got('Mot', 'LYON').length).toBe(ref('Mot', 'LYON').length);
     spy.mockRestore();
+  });
+  it('builds the key table in several statements (chunk lowered) and keeps the same rows', () => {
+    const was = KEY_BUILD.chunk;
+    KEY_BUILD.chunk = 1000;
+    try {
+      const spy = vi.spyOn(wdb, 'exec');
+      expect(got('Mot', 'LYON')).toEqual(ref('Mot', 'LYON'));
+      const runs = spy.mock.calls.filter(([sql]) => /INSERT INTO temp\."bcx_key_/.test(String(sql))).length;
+      spy.mockRestore();
+      expect(runs).toBeGreaterThanOrEqual(7); // 6200 rows, 1000 a statement
+      expect(got('Mot', 'zoe')).toEqual(ref('Mot', 'zoe'));
+    } finally { KEY_BUILD.chunk = was; }
   });
   it('a small table, a table of another tool and a criterion that is not a plain equality use no key table', () => {
     const c = (design: ReturnType<typeof tableDesign>, criteria: string) => compileFilter(design, [{ field: 'Mot', criteria }], FR, undefined, { textKeys: true }).sql;

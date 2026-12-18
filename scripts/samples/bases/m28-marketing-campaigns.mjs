@@ -39,7 +39,7 @@ export function build(lang) {
   const SEASON = [t('winter', 'hiver'), t('winter', 'hiver'), t('spring', 'printemps'), t('spring', 'printemps'), t('spring', 'printemps'), t('summer', 'été'), t('summer', 'été'), t('summer', 'été'), t('autumn', 'automne'), t('autumn', 'automne'), t('autumn', 'automne'), t('winter', 'hiver')];
   const MONTH = [t('January', 'janvier'), t('February', 'février'), t('March', 'mars'), t('April', 'avril'), t('May', 'mai'), t('June', 'juin'), t('July', 'juillet'), t('August', 'août'), t('September', 'septembre'), t('October', 'octobre'), t('November', 'novembre'), t('December', 'décembre')];
   const taken = new Set();
-  const campName = (ch, start) => { const iso = dayOffset(start), m = +iso.slice(5, 7) - 1, y = iso.slice(0, 4); let n = `${CH[ch]} – ${SEASON[m]} ${y}`; if (taken.has(n)) n = `${CH[ch]} – ${MONTH[m]} ${y}`; taken.add(n); return n; };
+  const campName = (ch, start) => { const iso = dayOffset(start), m = +iso.slice(5, 7) - 1, y = iso.slice(0, 4); let n = `${CH[ch]} – ${SEASON[m]} ${y}`; if (taken.has(n)) n = `${CH[ch]} – ${MONTH[m]} ${y}`; for (let k = 2; taken.has(n); k++) n = `${CH[ch]} – ${MONTH[m]} ${y} (${k})`; taken.add(n); return n; };   // the dates follow today's, so two starts of a channel can share a month
   for (let i = 0; i < 26; i++) {
     const ch = i % 6, len = r.between(21, 60), running = i === 25, start = running ? -r.between(10, 20) : -r.between(len + 5, 330 - (i % 3) * 20), end = running ? start + len : start + len;
     camps.push({ name: campName(ch, start), ch: ch + 1, start, end, budget: Math.round(len * pricePerDay[ch] * 1.15 / 50) * 50, running });

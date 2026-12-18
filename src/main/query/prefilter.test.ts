@@ -21,6 +21,9 @@ let db: DatabaseSync;
 const catalog: QueryCatalog = { table: (name) => (isTableName(db, name) ? tableDesign(db, name) : null), query: () => null };
 const compiled = (sql: string, fastPath = true, values: Record<string, SqlValue> = {}) =>
   compileSelect(bindQuery(parseSql(sql), catalog), values, { locale: 'fr-FR', fastPath });
+/** The statement's shape, with no native form of an expression (native-sql.ts): what these tests read is the native integer path, not that one. */
+const shape = (sql: string, fastPath = true, values: Record<string, SqlValue> = {}) =>
+  compileSelect(bindQuery(parseSql(sql), catalog), values, { locale: 'fr-FR', fastPath, nativeExpr: false });
 const ordered = (sql: string, fastPath: boolean, values?: Record<string, SqlValue>): string[] => {
   const c = compiled(sql, fastPath, values);
   const stmt = authorizedPrepare(db, c.sql);
@@ -116,21 +119,21 @@ it('the bound is moved out for a decimal literal only, and the amount pre-filter
     ['SELECT id FROM P WHERE cur > (SELECT Max(k) FROM P)', false],
   ] as [string, boolean][]) {
     const q = /TOP/.test(sql) ? sql : free(sql); // the pre-filter only where the order does not show: a totals query
-    const c = compiled(q).sql;
+    const c = shape(q).sql;
     expect(AMOUNT_PRE.test(c), sql).toBe(pre);
-    if (!pre && !sql.includes('SELECT Max')) expect(c, sql).toBe(compiled(q, false).sql); // a subquery's aggregate has its own native form
-    expect(AMOUNT_PRE.test(compiled(sql + ' ORDER BY id').sql), sql).toBe(false); // sorted: none, whatever the criterion
+    if (!pre && !sql.includes('SELECT Max')) expect(c, sql).toBe(shape(q, false).sql); // a subquery's aggregate has its own native form
+    expect(AMOUNT_PRE.test(shape(sql + ' ORDER BY id').sql), sql).toBe(false); // sorted: none, whatever the criterion
   }
-  expect(compiled(free('SELECT id FROM P WHERE cur > 99')).sql).toMatch(/"a0"\."cur" >= \?/);
-  expect(compiled(free('SELECT id FROM P WHERE cur > 99')).params).toContain(99);
-  expect(compiled(free('SELECT id FROM P WHERE cur > 99.5')).params.some((x) => typeof x === 'number' && x < 99.5 && x > 99.49)).toBe(true); // moved out
-  expect(compiled(free('SELECT id FROM P WHERE cur > [p]'), true, { p: 99.5 }).params).toContain(99.5); // a parameter is not
-  expect(compiled(free('SELECT id FROM P WHERE cur > 99'), false).sql).not.toMatch(/\?  *AND|>= \?/);
+  expect(shape(free('SELECT id FROM P WHERE cur > 99')).sql).toMatch(/"a0"\."cur" >= \?/);
+  expect(shape(free('SELECT id FROM P WHERE cur > 99')).params).toContain(99);
+  expect(shape(free('SELECT id FROM P WHERE cur > 99.5')).params.some((x) => typeof x === 'number' && x < 99.5 && x > 99.49)).toBe(true); // moved out
+  expect(shape(free('SELECT id FROM P WHERE cur > [p]'), true, { p: 99.5 }).params).toContain(99.5); // a parameter is not
+  expect(shape(free('SELECT id FROM P WHERE cur > 99'), false).sql).not.toMatch(/\?  *AND|>= \?/);
   // a HAVING never gets one
-  expect(AMOUNT_PRE.test(compiled('SELECT cur, Count(*) FROM P GROUP BY cur HAVING cur > 3 AND Count(*) > 1').sql)).toBe(false);
-  expect(AMOUNT_PRE.test(compiled('SELECT cur, Count(*) FROM P WHERE cur > 3 GROUP BY cur').sql)).toBe(true); // a WHERE of a grouped select does (numeric key, Count)
-  expect(AMOUNT_PRE.test(compiled('SELECT txt, Count(*) FROM P WHERE cur > 3 GROUP BY txt').sql)).toBe(false); // a text key: the variant shows
-  expect(AMOUNT_PRE.test(compiled('SELECT k, First(id) FROM P WHERE cur > 3 GROUP BY k').sql)).toBe(false); // First follows the order read
+  expect(AMOUNT_PRE.test(shape('SELECT cur, Count(*) FROM P GROUP BY cur HAVING cur > 3 AND Count(*) > 1').sql)).toBe(false);
+  expect(AMOUNT_PRE.test(shape('SELECT cur, Count(*) FROM P WHERE cur > 3 GROUP BY cur').sql)).toBe(true); // a WHERE of a grouped select does (numeric key, Count)
+  expect(AMOUNT_PRE.test(shape('SELECT txt, Count(*) FROM P WHERE cur > 3 GROUP BY txt').sql)).toBe(false); // a text key: the variant shows
+  expect(AMOUNT_PRE.test(shape('SELECT k, First(id) FROM P WHERE cur > 3 GROUP BY k').sql)).toBe(false); // First follows the order read
 });
 
 it('random amount criteria with And, native integers and bc_* conjuncts: same rows', () => {
@@ -155,7 +158,7 @@ it('random amount criteria with And, native integers and bc_* conjuncts: same ro
     const q = `${head} FROM P WHERE ${where}${head.startsWith('SELECT k') ? ' GROUP BY k' : head === 'SELECT id' ? pick(['', ' ORDER BY id']) : ''}`;
     const values = pick(PV), a = ordered(q, true, values), b = ordered(q, false, values);
     expect(a, `${q} ${JSON.stringify(values)}`).toEqual(b); // in order, strictly: the rows themselves too
-    const has = AMOUNT_PRE.test(compiled(q, true, values).sql);
+    const has = AMOUNT_PRE.test(shape(q, true, values).sql);
     if (!/^SELECT id/.test(q)) { if (has) pre++; } else expect(has, q).toBe(false);
   }
   expect(pre).toBeGreaterThan(150); // only the totals queries
@@ -183,13 +186,13 @@ it('a Date/Time criterion gets no pre-filter: the evaluator reads texts as dates
   expect([...accepted].filter((x) => !naive.has(x)).length).toBeGreaterThan(5);
   for (const crit of ['d = #2025-03-05#', 'd >= #2025-03-01# And d <= #2025-03-31#', 'd Between #2025-03-31# And #2025-03-01#', 'd > #2025-03-05 10:30:00#', 'd < #1899-12-29 18:00:00#', 'd >= [p]', 'd Between [p] And #2025-03-31#']) {
     const sql = `SELECT id FROM P WHERE ${crit}`, values = { p: '2025-03-05 00:00:00' };
-    expect(compiled(sql, true, values).sql, sql).not.toMatch(/"a0"\."d" (?:[<>]=?|=|BETWEEN) /); // (a top-level And is split in conjuncts either way)
+    expect(shape(sql, true, values).sql, sql).not.toMatch(/"a0"\."d" (?:[<>]=?|=|BETWEEN) /); // (a top-level And is split in conjuncts either way)
     expect(ordered(sql, true, values), sql).toEqual(ordered(sql, false, values));
   }
 });
 
 it('no pre-filter where the order of the rows shows: an index walk would reorder them', () => {
-  for (const sql of ['SELECT id FROM P WHERE cur > 99', 'SELECT id FROM P WHERE dbl Between 10 And 20 AND k = 7']) expect(AMOUNT_PRE.test(compiled(sql).sql), sql).toBe(false);
-  expect(AMOUNT_PRE.test(compiled('SELECT id FROM P WHERE cur > 99 ORDER BY id').sql)).toBe(false); // sorted: the tied rows follow the order read
-  expect(AMOUNT_PRE.test(compiled('SELECT Count(*) AS n FROM P WHERE cur > 99').sql)).toBe(true);
+  for (const sql of ['SELECT id FROM P WHERE cur > 99', 'SELECT id FROM P WHERE dbl Between 10 And 20 AND k = 7']) expect(AMOUNT_PRE.test(shape(sql).sql), sql).toBe(false);
+  expect(AMOUNT_PRE.test(shape('SELECT id FROM P WHERE cur > 99 ORDER BY id').sql)).toBe(false); // sorted: the tied rows follow the order read
+  expect(AMOUNT_PRE.test(shape('SELECT Count(*) AS n FROM P WHERE cur > 99').sql)).toBe(true);
 });

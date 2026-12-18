@@ -89,8 +89,9 @@ export function linkFilter(childFields: SourceField[], values: SqlValue[]): Fiel
 }
 
 /** A field the form can write (B4 R2): a field of the key table or of a 'one' table, not a join field nor a computed column. */
-export function writableField(f: SourceField, info: SourceInfo): boolean {
-  return writableColumn(info, f.name);
+export function writableField(f: SourceField, info: SourceInfo, rowid?: RowRef | null): boolean {
+  // `rowid` of an outer join's row without its key record (keylessRow): the join field of a 'one' table whose child side has no record is free, as in the datasheet (cellWritable; Access, DAO and a form alike, 2026-12-17)
+  return writableColumn(info, f.name, keylessRow(rowid) ?? undefined);
 }
 
 /** The Where Conditions sent with each page: both, ANDed in canonical text. */
@@ -215,7 +216,7 @@ export class FormRecords {
    *  measured in Access: a value set by code raises no On Dirty). */
   edit(field: string, input: CellInput, opts?: { silent?: boolean }): boolean {
     const f = this.field(field);
-    if (!f || !this.info || !this.editable || f.type === 'autoNumber' || !writableField(f, this.info)) return false;
+    if (!f || !this.info || !this.editable || f.type === 'autoNumber' || !writableField(f, this.info, this.isNew ? NaN : this.rowid)) return false;
     const first = !this.dirty && !opts?.silent && this.firstChange();
     if (!Object.keys(this.pending).length && !this.multiPending.size) this.original = this.values;
     if (this.reloads) this.nav++;   // the rows being read again in the background: this record stays as it is, its entry kept
@@ -232,7 +233,7 @@ export class FormRecords {
     const f = this.field(field);
     if (!f || !this.info) return 'unknown';
     if (f.type === 'autoNumber') return 'autoNumber';
-    if (!writableField(f, this.info) && this.info.updatable) return 'calculated';
+    if (!writableField(f, this.info, this.isNew ? NaN : this.rowid) && this.info.updatable) return 'calculated';
     return this.editable ? 'busy' : 'readOnly';
   }
 
@@ -904,7 +905,7 @@ export class FormRecords {
     const out: [string, CellInput][] = [];
     for (const [k, v] of Object.entries(values)) {
       const f = this.field(k);
-      if (f && writableField(f, this.info!)) out.push([f.name, v]);
+      if (f && writableField(f, this.info!, NaN)) out.push([f.name, v]);
     }
     return Object.fromEntries(out);
   }

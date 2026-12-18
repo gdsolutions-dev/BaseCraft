@@ -21,6 +21,7 @@ import { bool, currentTextKey, date, fail, toText, fromSerial, infoOf, LIBRARY, 
 import type { SqlValue } from '../coerce';
 import { defaultProps, quoteIdent, sameName, type FieldDef, type FieldProps, type FieldType, type NumberSize } from '../field-types';
 import type { SelectQuery } from '../query/ast';
+import { nativeOf } from './native-sql';
 
 export interface SqlField { name: string; type: FieldType; numberSize?: NumberSize }
 export type SqlParam = string | number | null;
@@ -53,7 +54,7 @@ export interface SqlCompileCtx {
   fusedAggregate?: boolean;
 }
 export interface SqlFragment { sql: string; params: SqlParam[] }
-export interface SqlCompileOptions { onError?: 'null' | 'throw' }
+export interface SqlCompileOptions { onError?: 'null' | 'throw'; /** false: no native form (native-sql.ts), as a differential test's reference; default true */ native?: boolean }
 
 export type SqlOut = number | bigint | string | null | Uint8Array;
 type Tagged = { t: 'date'; v: number } | { t: 'bool'; v: boolean } | { t: 'empty' } | { t: 'err'; code: ExprRuntimeErrorCode };
@@ -897,6 +898,12 @@ function simpleOperand(x: Expr, ctx: SqlCompileCtx): SqlFragment | null {
 /** Expression -> condition SQLite paramétrée (1/0/NULL) : `bc_truth(compileValue)`, or `bc_cmp` for a comparison of two
  *  simple operands (one call a row instead of three). Mêmes erreurs que compileValue. */
 export function compileSql(e: Expr, ctx: SqlCompileCtx, opts: SqlCompileOptions = {}): SqlFragment {
+  const f = compileCondition(e, ctx, opts);
+  // a native form (native-sql.ts) where its guards hold for the row, the form above for every other row
+  const n = opts.native === false ? null : nativeOf(e, ctx, 'truth');
+  return n ? { sql: `CASE WHEN ${n.guard} THEN ${n.sql} ELSE ${f.sql} END`, params: f.params } : f;
+}
+function compileCondition(e: Expr, ctx: SqlCompileCtx, opts: SqlCompileOptions): SqlFragment {
   if (e.k === 'bin' && COMPARISONS.has(e.op)) {
     const a = simpleOperand(e.l, ctx), b = simpleOperand(e.r, ctx);
     if (a && b) return { sql: `bc_cmp(?, ?, ?, ${a.sql}, ${b.sql})`, params: [opts.onError ?? 'null', ctx.locale, e.op, ...a.params, ...b.params] };

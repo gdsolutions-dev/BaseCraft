@@ -1191,6 +1191,23 @@ describe('a form bound to a join query (B4)', () => {
     const r = await opened({ ref: QV, info: QV_INFO, rows: QV_ROWS(), rowids: [null, 2, 3, 4, 5] });
     expect(r.snapshot).toMatchObject({ editable: false, canDelete: false }); expect(r.edit('Nom', 'x')).toBe(false);
   });
+  it('a row of a left join without its key record: its fields are typed, the one side\x27s join field too while the child side has no record (Access, 2026-12-17)', async () => {
+    const LJ: SourceInfo = {
+      fields: [sfo('Code', 'number', 'Depts', 'Code'), sfo('Nom', 'shortText', 'Depts', 'Nom'), sfo('Employe', 'shortText', 'Staff', 'Nom')],
+      updatable: true, keyTable: 'Staff', parameters: [],
+      tables: [{ table: 'Staff', role: 'key', readOnly: [], lookupBy: [] }, { table: 'Depts', role: 'one', readOnly: ['Code'], joined: ['Code'], via: 0, lookupBy: [] }],
+    };
+    const r = await opened({ ref: QV, info: LJ, rows: [[1, 'Sales', 'Ada'], [3, 'Ops', null]], rowids: [7, '~1:3'] });
+    expect(r.edit('Code', 5)).toBe(false);   // Sales has an employee
+    await r.goTo(1);
+    expect(r.snapshot).toMatchObject({ editable: true, canDelete: false });
+    expect(r.edit('Employe', 'Bob')).toBe(true);
+    expect(r.edit('Code', 30)).toBe(true);   // Ops has none
+    expect(writableField(LJ.fields[0]!, LJ, '~1:3')).toBe(true);
+    expect(writableField(LJ.fields[0]!, LJ, 7)).toBe(false);
+    expect(await r.save()).toBe(true);
+    expect(api.saves[0]![1]).toEqual({ rowid: '~1:3', values: { Code: 30, Employe: 'Bob' } });
+  });
   it('B2 events around a join save: BeforeUpdate refuses, then After Update after the save', async () => {
     const seen: string[] = [];
     let ok = false;

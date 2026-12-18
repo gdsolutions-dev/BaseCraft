@@ -222,7 +222,7 @@ describe('compileSql: cross-check with the evaluator', () => {
 
 describe('compileSql', () => {
   it('literals are parameters', () => {
-    const { sql, params } = compileSql(parseCanonical('[txt] = "x\'); DROP TABLE T; --"'), src.ctx);
+    const { sql, params } = compileSql(parseCanonical('[txt] = "x\'); DROP TABLE T; --"'), src.ctx, { native: false });
     expect(sql).not.toContain('DROP');
     expect(params).toContain("x'); DROP TABLE T; --");
   });
@@ -241,7 +241,7 @@ describe('compileSql', () => {
     expect(compileSql(parseCanonical('[prix "ttc" ÉTÉ] > 1'), c).sql).toContain('"Prix ""TTC"" été"');
   });
   it('no native operator: the declared type does not guarantee the stored class', () => {
-    for (const s of ['[i] > 2', '[id] Is Not Null']) expect(compileSql(parseCanonical(s), src.ctx).sql).toMatch(/^bc_(truth|cmp|fxt)\(/);
+    for (const s of ['[i] > 2', '[id] Is Not Null']) expect(compileSql(parseCanonical(s), src.ctx, { native: false }).sql).toMatch(/^bc_(truth|cmp|fxt)\(/);
   });
   it('onError: a bad row excludes it, or fails the query on demand', () => {
     const e = parseCanonical('[txt] * 2 > 0');
@@ -433,10 +433,10 @@ describe('bc_cmp (a comparison of two simple operands in one call)', () => {
       const ops = [...t.ctx.fields.map((f) => `[${f.name}]`), '"zoe"', '"1,5"', '""', '12', '0'];
       for (const a of ops) for (const b of ops) for (const op of ['=', '<>', '<', '>=']) {
         const cond = `${a} ${op} ${b}`;
-        const fast = compileSql(parseCanonical(cond), t.ctx);
+        const fast = compileSql(parseCanonical(cond), t.ctx, { native: false });
         if (!a.startsWith('[') && !b.startsWith('[')) continue; // two literals: compared once, no row read
         expect(fast.sql, cond).toMatch(/^bc_cmp\(/);
-        const slow = compileSql(parseCanonical(`(${cond}) And True`), t.ctx); // not a bare comparison: bc_truth(bc_op)
+        const slow = compileSql(parseCanonical(`(${cond}) And True`), t.ctx, { native: false }); // not a bare comparison: bc_truth(bc_op)
         const read = (f: { sql: string; params: unknown[] }) => db.prepare(`SELECT ${f.sql} AS r FROM ${quoteIdent(name)} ORDER BY rowid`).all(...(f.params as never[])).map((x) => (x as { r: unknown }).r);
         expect(read(fast), `${name}: ${cond}`).toEqual(read(slow));
       }

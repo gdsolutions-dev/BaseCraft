@@ -6,7 +6,7 @@ import { coerce, type CellInput, type SqlValue } from '../../shared/coerce';
 import { listScope, SQL_FUNCTIONS, type SqlFragment } from '../../shared/expr/sql';
 import { defaultProps, quoteIdent, sameName, type TableDesign } from '../../shared/field-types';
 import type { LocaleInfo } from '../../shared/locale-format';
-import { isSelectBody, type Query } from '../../shared/query/ast';
+import { isSelectBody, type Query, type SelectQuery } from '../../shared/query/ast';
 import { bindQuery, isMixed, LOCAL_SOURCE, QueryBindError, toSourceInfo, type BoundQuery, type QueryCatalog } from '../../shared/query/bind';
 import { ExprSyntaxError, type Expr } from '../../shared/expr/ast';
 import { invalidQueryError, isSqlSource, parseQueryDefinition, passThroughOf } from '../../shared/query/definition';

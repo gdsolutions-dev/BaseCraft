@@ -1,7 +1,7 @@
 // Starts the packaged application (electron-builder's unpacked folder) and checks what only packaging can break: it opens a base with no
 // node_modules beside it, its resources are there, and it serves the base over HTTPS from its own web client.
 //   node scripts/run-ts.mjs scripts/packaged-smoke.ts [path of the executable]     (Linux without a display: under xvfb-run)
-// It also runs Python (the Immediate window), prints a report to a PDF (Windows: the save dialog is answered with the keyboard) and checks that
+// It also runs Python (the Immediate window), prints a report to a PDF (Windows: the save dialog is answered through UI Automation) and checks that
 // ELECTRON_RUN_AS_NODE no longer turns the executable into Node (the Electron fuses, package.json « electronFuses »).
 // The application is started as a user starts it and its window is read through Chromium's debugging port, once it is there. Not with Playwright's
 // electron.launch: it holds back an application run from its sources, not a packaged one, and attaching while the window is being made it can
@@ -24,6 +24,31 @@ import { emptyWebApp } from '../src/shared/web-app';
 const PLACES = ['dist/win-unpacked/BaseCraft.exe', 'dist/linux-unpacked/basecraft', 'dist/mac-arm64/BaseCraft.app/Contents/MacOS/BaseCraft'];
 const RESOURCES = ['app.asar', 'web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1'];
 const WINDOW_MS = 90_000;
+// Answers the application's own Save dialog (process SMOKE_PID) with SMOKE_PATH: the File name box (control 1001, class Edit) is given the text
+// by WM_SETTEXT and the dialog is told OK by WM_COMMAND. No keystroke and no focus, so nothing can land in the window the person at the machine
+// is using. Not UI Automation's Value and Invoke: from Windows PowerShell the dialog's Win32 controls come without them. Exit 3: no dialog came.
+const ANSWER_SAVE_DIALOG = `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);'
+$A = [System.Windows.Automation.AutomationElement]; $P = [System.Windows.Automation.PropertyCondition]; $S = [System.Windows.Automation.TreeScope]
+$mine = New-Object $P($A::ProcessIdProperty, [int]$env:SMOKE_PID)
+$isDialog = New-Object $P($A::ClassNameProperty, '#32770')
+$fileName = New-Object System.Windows.Automation.AndCondition((New-Object $P($A::AutomationIdProperty, '1001')), (New-Object $P($A::ClassNameProperty, 'Edit')))
+$end = (Get-Date).AddSeconds(40)
+while ((Get-Date) -lt $end) {
+  foreach ($w in $A::RootElement.FindAll($S::Children, $mine)) {
+    $d = if ($w.Current.ClassName -eq '#32770') { $w } else { $w.FindFirst($S::Descendants, $isDialog) }
+    if (-not $d) { continue }
+    $box = $d.FindFirst($S::Descendants, $fileName)
+    if (-not $box) { continue }
+    [void][Smoke.User32]::SendMessage([IntPtr]$box.Current.NativeWindowHandle, 0x000C, [IntPtr]::Zero, $env:SMOKE_PATH)
+    if (-not [Smoke.User32]::PostMessage([IntPtr]$d.Current.NativeWindowHandle, 0x0111, [IntPtr]1, [IntPtr]::Zero)) { throw 'WM_COMMAND IDOK not posted' }
+    exit 0
+  }
+  Start-Sleep -Milliseconds 300
+}
+Write-Output 'no Save dialog of the application came up'; exit 3`;
 const get = (url: string) => new Promise<{ status: number; body: string }>((ok, no) => {
   https.get(url, { rejectUnauthorized: false }, (r) => { let body = ''; r.on('data', (d) => { body += d; }); r.on('end', () => ok({ status: r.statusCode ?? 0, body })); }).on('error', no);
 });
@@ -111,12 +136,12 @@ export default async function smoke([given]: string[]): Promise<number> {
       await sleep(300);
     }
     console.log('ok   it runs Python');
-    // PDF: the report is rendered by the application and written where the save dialog is told to (Windows: the dialog is answered by the keyboard)
+    // PDF: the report is rendered by the application and written where the save dialog is told to (Windows: the dialog is answered through UI Automation)
     if (process.platform === 'win32') {
       const pdf = join(dir, 'report.pdf');
       await evaluate(page, `window.__pdf = basecraft.reports.exportPdf({ html: '<!doctype html><html><body><p>smoke</p></body></html>', name: 'smoke', landscape: false }), true`);
-      const typed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -AssemblyName System.Windows.Forms; Start-Sleep -Seconds 4; [System.Windows.Forms.SendKeys]::SendWait('${pdf.replace(/[{}+^%~()]/g, '{$&}').replace(/'/g, "''")}{ENTER}')`], { timeout: 60_000, encoding: 'utf8' });
-      if (typed.status !== 0) throw new Error(`the save dialog was not answered: ${typed.stderr}`);
+      const typed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ANSWER_SAVE_DIALOG], { timeout: 60_000, encoding: 'utf8', env: { ...process.env, SMOKE_PID: String(app.pid), SMOKE_PATH: pdf } });
+      if (typed.status !== 0) throw new Error(`the save dialog was not answered: ${typed.stdout}${typed.stderr}`);
       const saved = await evaluate(page, 'window.__pdf');
       if (saved !== 'saved' || !existsSync(pdf) || readFileSync(pdf).subarray(0, 4).toString() !== '%PDF') throw new Error(`no PDF written (${String(saved)})`);
       console.log('ok   it prints a report to a PDF');

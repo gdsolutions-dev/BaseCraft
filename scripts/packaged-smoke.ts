@@ -9,7 +9,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import https from 'node:https';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
@@ -25,12 +25,13 @@ const PLACES = ['dist/win-unpacked/BaseCraft.exe', 'dist/linux-unpacked/basecraf
 const RESOURCES = ['app.asar', 'web-client/index.html', 'python/pyodide.mjs', 'licenses.json', 'access-export.ps1', 'access-build.ps1', 'odbc.ps1', 'spellcheck.ps1'];
 const WINDOW_MS = 90_000;
 // Answers the application's own Save dialog (process SMOKE_PID) with SMOKE_PATH: the File name box (control 1001, class Edit) is given the text
-// by WM_SETTEXT and the dialog is told OK by WM_COMMAND. No keystroke and no focus, so nothing can land in the window the person at the machine
+// character by character (WM_CHAR) and the dialog is told OK by WM_COMMAND. Not WM_SETTEXT: the box shows the text but is not marked as edited, and
+// on GitHub's Windows Server the dialog answered OK without the file being where the box said. No keystroke and no focus, so nothing can land in the window the person at the machine
 // is using. Not UI Automation's Value and Invoke: from Windows PowerShell the dialog's Win32 controls come without them. Exit 3: no dialog came.
 const ANSWER_SAVE_DIALOG = `
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder l); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);'
+Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder l); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);'
 $A = [System.Windows.Automation.AutomationElement]; $P = [System.Windows.Automation.PropertyCondition]; $S = [System.Windows.Automation.TreeScope]
 $mine = New-Object $P($A::ProcessIdProperty, [int]$env:SMOKE_PID)
 $isDialog = New-Object $P($A::ClassNameProperty, '#32770')
@@ -47,7 +48,10 @@ while ((Get-Date) -lt $end) {
     while ($held -lt 4 -and (Get-Date) -lt $end) {
       $now = New-Object System.Text.StringBuilder 1024
       [void][Smoke.User32]::SendMessage($h, 0x000D, [IntPtr]1024, $now)
-      if ($now.ToString() -ceq $env:SMOKE_PATH) { $held++ } else { Write-Output "name box: $now"; $held = 0; [void][Smoke.User32]::SendMessage($h, 0x000C, [IntPtr]::Zero, $env:SMOKE_PATH) }
+      if ($now.ToString() -ceq $env:SMOKE_PATH) { $held++ } else { Write-Output "name box: $now"; $held = 0
+        [void][Smoke.User32]::SendMessage($h, 0x00B1, [IntPtr]::Zero, [IntPtr](-1)) # EM_SETSEL: all of it, replaced by the first character
+        foreach ($c in $env:SMOKE_PATH.ToCharArray()) { [void][Smoke.User32]::SendMessage($h, 0x0102, [IntPtr][int]$c, [IntPtr]::Zero) }
+      }
       Start-Sleep -Milliseconds 250
     }
     if ($held -lt 4) { throw 'the File name box does not keep the name' }
@@ -160,7 +164,7 @@ export default async function smoke([given]: string[]): Promise<number> {
       if (typed.status !== 0) throw new Error(`the save dialog was not answered: ${typed.stdout}${typed.stderr}`);
       const saved = await evaluate(page, 'window.__pdf');
       const head = existsSync(pdf) ? readFileSync(pdf).subarray(0, 4).toString() : 'no file';
-      if (saved !== 'saved' || head !== '%PDF') throw new Error(`no PDF written (${String(saved)}, ${head} at ${pdf}; ${typed.stdout.trim()})`);
+      if (saved !== 'saved' || head !== '%PDF') throw new Error(`no PDF written (${String(saved)}, ${head} at ${pdf}; ${typed.stdout.trim()}; under the name offered, in Documents: ${existsSync(join(homedir(), 'Documents', 'smoke.pdf'))})`);
       console.log('ok   it prints a report to a PDF');
     }
     // the Electron fuses: ELECTRON_RUN_AS_NODE does not make the executable a Node (it would run the script and print)

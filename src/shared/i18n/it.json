@@ -1064,6 +1064,7 @@
       "passThroughLost": "La connessione al server è stata persa durante la query pass-through; non si sa se sia stata completata.",
       "serverError_connection": "La connessione al server è stata persa durante il salvataggio; non si sa se sia andato a buon fine. Aggiorna (Home › Aggiorna) prima di riprovare.",
       "serverError_notWritten": "Il server non ha salvato il record in «{{detail}}»: un trigger, una regola o un criterio di sicurezza della tabella lo ha ignorato.",
+      "serverError_keyNotUnique": "Più record di “{{detail}}” hanno ora gli stessi valori nei campi scelti per identificarli: non è stato scritto nulla. Scegliere altri campi in Gestione tabelle collegate.",
       "serverError": "Il server ha rifiutato l'operazione: {{detail}}"
     },
     "op": {
@@ -5144,6 +5145,8 @@
       "nameExists": "Questi nomi sono già usati in questo database: {{names}}.",
       "nameInvalid": "Questi nomi non sono validi: {{names}}.",
       "missingTables": "Queste tabelle non sono più presenti nel file: {{names}}.",
+      "keyNull": "Alcuni record non hanno un valore nei campi scelti per identificarli: {{names}}. Scegliere altri campi. Nessuna modifica effettuata.",
+      "keyDuplicate": "Più record hanno gli stessi valori nei campi scelti per identificarli: {{names}}. Scegliere altri campi o aggiungerne uno. Nessuna modifica effettuata.",
       "self": "Un database non può essere collegato a se stesso.",
       "readOnly": "Il database è aperto in sola lettura."
     },
@@ -5177,6 +5180,7 @@
       "timeout": "Timeout delle query (s)",
       "connect": "Connetti",
       "readOnly": "senza chiave primaria: sola lettura",
+      "keyFields": "Campi che identificano ogni record (nessuno: sola lettura)",
       "skipped": "colonne non collegate: {{names}}",
       "noTables": "Questo server non contiene tabelle che puoi leggere.",
       "missingTables": "Il server non contiene: {{names}}. Nulla è stato modificato."
@@ -5231,6 +5235,7 @@
     "shared": "File di dati condiviso",
     "refresh": "Aggiorna",
     "relink": "Cambia origine…",
+    "key": "Identificatore univoco di record…",
     "close": "Chiudi",
     "missingTables": "Il file scelto non contiene: {{names}}. Nulla è stato modificato."
   },

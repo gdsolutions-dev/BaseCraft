@@ -16,7 +16,7 @@ export const DESIGN_CHANNELS: ReadonlySet<string> = new Set([
   CH.autoCorrectDependents, // O4 R10: asked before a rename only
   CH.autoCorrectApplyProperties, // O4 R12: writes forms and reports
   CH.linksPick, CH.linksInspect, CH.linksCreate, CH.linksList, CH.linksRelink, CH.linksConvert,
-  CH.linksInspectServer, CH.linksCreateServer, CH.linksRelinkServer, CH.linksCanRemember, // C4: the server link dialog
+  CH.linksInspectServer, CH.linksCreateServer, CH.linksRelinkServer, CH.linksSetKey, CH.linksCanRemember, // C4: the server link dialog
   CH.migrateRun, CH.migrateImport, // C7 R1, R17
   CH.odbcDsns, CH.odbcInspect, CH.odbcRun, CH.odbcLink, // C4: External Data › Import › ODBC Database
   CH.accessImportInspect, CH.accessImportRun, CH.accessImportSaveReport, CH.accessImportPickExport, // E1: External Data › Import › Access

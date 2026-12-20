@@ -128,14 +128,21 @@ export function ExportStatus() {
   // Esc held: Cancel for the jobs that can be undone, unless the focus is in an editor (there Esc undoes the edit)
   const spent = useRef(false); // survives the updates of the jobs, which re-register the listener
   const cancellable = !takes && late.some((j) => canCancel(j) && !j.cancelling);
+  // The first press of a hold decides for the whole hold: begun in an editor or under a dialog (which closes on it), its repeats are not for the jobs.
+  // Heard all the time: a hold may begin before there is a job to cancel.
+  useEffect(() => {
+    const onPress = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      spent.current = document.querySelector(DIALOG_OPEN) !== null || (el !== null && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
+    };
+    window.addEventListener('keydown', onPress, true);
+    return () => window.removeEventListener('keydown', onPress, true);
+  }, []);
   useEffect(() => {
     if (!cancellable) return;
-    // The first press of a hold decides for the whole hold: begun in an editor or under a dialog (which closes on it), its repeats are not for the jobs.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (!e.repeat) spent.current = document.querySelector(DIALOG_OPEN) !== null || (el !== null && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
-      if (!e.repeat || spent.current || e.defaultPrevented || !head) return;
+      if (e.key !== 'Escape' || !e.repeat || spent.current || e.defaultPrevented || !head) return;
       cancelJob(head);
     };
     window.addEventListener('keydown', onKey, true);

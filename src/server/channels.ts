@@ -48,6 +48,6 @@ export const REFUSED = [
   'serveStatus', 'serveStart', 'serveStop', 'serveAccounts', 'serveAccount', 'serveAudit', 'serveReadiness', 'serveSaveWhitelist', // G8: the desktop's own panel, never a browser
   'baseFileInfo', 'baseShowInFolder', 'baseSaveAs', 'baseCompact', 'baseRepair', 'baseRepairCancel', 'objectsCopyListing', 'objectsCopyNeeds', 'objectsCopyFrom', 'objectsCopyTo', 'objectsClipSet', 'objectsClipGet', 'baseSaveRuntime', 'baseBackup', 'baseExportAccdb', 'objectsExportAccdb', 'baseSplitPick', 'baseSplit', 'baseSaveStartup', 'webAppGet', 'webAppPublish', 'baseSetSortOrder', 'baseSaveNavOptions', 'baseSaveTheme', 'baseApplyTheme',
   'themesSave', 'themesRemove', 'themesImport', 'resourcesAdd', 'resourcesReplace', 'resourcesRemove', 'resourcesPickFile',
-  'linksPick', 'linksInspect', 'linksCreate', 'linksList', 'linksRelink', 'linksConvert', 'linksInspectServer', 'linksCreateServer', 'linksRelinkServer',
+  'linksPick', 'linksInspect', 'linksCreate', 'linksList', 'linksRelink', 'linksConvert', 'linksInspectServer', 'linksCreateServer', 'linksRelinkServer', 'linksSetKey',
   'migrateRun', 'migrateImport', 'exchangeExportServer', 'accessImportInspect', 'accessImportRun', 'accessImportSaveReport', 'accessImportPickExport', 'odbcDsns', 'odbcInspect', 'odbcRun', 'odbcLink',
 ] as const;

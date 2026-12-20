@@ -45,7 +45,7 @@ describe('design channels', () => {
   it('charts.data only reads: a data channel (Runtime keeps it)', () => { expect(isDesignChannel(CH.chartsData)).toBe(false); });
   it('link design channels are design, refresh is not', () => { // R15
     for (const ch of [CH.linksPick, CH.linksInspect, CH.linksCreate, CH.linksList, CH.linksRelink, CH.linksConvert,
-      CH.linksInspectServer, CH.linksCreateServer, CH.linksRelinkServer, CH.linksCanRemember]) expect(isDesignChannel(ch)).toBe(true);
+      CH.linksInspectServer, CH.linksCreateServer, CH.linksRelinkServer, CH.linksSetKey, CH.linksCanRemember]) expect(isDesignChannel(ch)).toBe(true);
     expect(isDesignChannel(CH.linksRefresh)).toBe(false);
     expect(isDesignChannel(CH.linksUnlock)).toBe(false); // C2 R7: Runtime users unlock too
   });

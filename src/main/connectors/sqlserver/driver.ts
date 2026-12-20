@@ -7,7 +7,7 @@ import type { DeleteResult } from '../../../shared/api';
 import type { SqlValue } from '../../../shared/coerce';
 import type { FieldDef } from '../../../shared/field-types';
 import type { BoundColumn } from '../../../shared/query/bind';
-import { CERTIFICATE_ERRORS, equalities, fitsBigint, linkedAs, neverUnsent, type Connection, type Credentials, type FieldError, type NativeResult, type ReadPlan, type RemoteConflict, type RemoteTable, type RemoteWrite, type SchemaWriter } from '../connector';
+import { CERTIFICATE_ERRORS, equalities, fitsBigint, keyNotUnique, linkedAs, neverUnsent, type Connection, type Credentials, type FieldError, type NativeResult, type ReadPlan, type RemoteConflict, type RemoteTable, type RemoteWrite, type SchemaWriter } from '../connector';
 import type { ServerIndex, ServerTable } from '../../migrate/plan';
 import { msCascadeDowngrades, msColumnType, msCreateIndex, msCreateTable, msFinishTable, msForeignKey, msInsertRows, msUnfiltered, msVersionColumn } from './ddl';
 import { parseRowToken, rowToken } from '../token';
@@ -271,6 +271,8 @@ export function exactCondition(t: RemoteTable, where: Record<string, SqlValue>):
   if (!sql) invalid();
   return { sql, params };
 }
+/** Whether view @p0 has an INSTEAD OF trigger for inserts. */
+const INSTEAD_OF_INSERT = "SELECT CAST(OBJECTPROPERTY(OBJECT_ID(@p0), 'HasInsteadOfInsertTrig') AS int)";
 /** A token read under another key (M3): never a delete by its values. */
 const stale = (): never => { throw new Error('bc:notFound'); };
 const DELETE_PARAMS = 2000; // per request (a DELETE, a migration's INSERT page): under sp_executesql's 2 100 parameters
@@ -450,6 +452,12 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
       const found = (await read('s.name = @p0 AND o.name = @p1', [t.schema ?? 'dbo', t.remote]))[0];
       return found ? linkedAs(found, t.name) : null; // the link keeps its name
     },
+    async keyProblem(t) {
+      const cols = t.key.map(msIdent);
+      const [row] = await exec(`SELECT CASE WHEN EXISTS (SELECT 1 FROM ${tableSql(t)} WHERE ${cols.map((c) => `${c} IS NULL`).join(' OR ')}) THEN 'null'
+        WHEN EXISTS (SELECT 1 FROM ${tableSql(t)} GROUP BY ${cols.join(', ')} HAVING count(*) > 1) THEN 'duplicate' END`);
+      return row![0] as 'null' | 'duplicate' | null;
+    },
     plan: (r) => ({ ms: msPlan(r, dbCi), cols: r.query.columns } satisfies Plan as unknown as ReadPlan),
     async count(pl) {
       const { ms } = pl as unknown as Plan;
@@ -477,7 +485,11 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
         const identity = w.cols.some((fd) => fd.props.msComputed); // only an identity column gets here (written)
         const [row] = await exec(`${k.declare}; ${identity ? `SET IDENTITY_INSERT ${tableSql(t)} ON; ${ins}; SET IDENTITY_INSERT ${tableSql(t)} OFF` : ins}; SELECT TOP (1) ${outputs(t)} FROM ${tableSql(t)} AS a ${k.join}`,
           w.cols.map((fd) => sent(values[fd.name]!, fd)), true);
-        if (!row) throw notWritten(t);
+        if (!row) {
+          // a picked key: a row inserted through a view whose filter leaves it out is written, and cannot be shown again (an INSTEAD OF trigger: not known, reported as before)
+          if (t.picked && !(await lookup(INSTEAD_OF_INSERT, [tableSql(t)]))[0]) return { ok: true as const, ref: null, values: t.design.fields.map((fd) => values[fd.name] ?? null) };
+          throw notWritten(t);
+        }
         return { ok: true as const, ...decoded(t, row) };
       });
     },
@@ -490,6 +502,10 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
       const binds: MsBind[] = t.key.map((k, j) => keyBind(t, k, at.keys[j]!));
       const bind = (v: MsBind) => binds.push(v) - 1;
       const where = t.key.map((k, j) => `a.${msIdent(k)} = @p${j}`).join(' AND ');
+      // issue #13: a picked key must name one row, read just before the write; its values serve if the write takes the row out of the view.
+      // ponytail: a second row added by someone between this read and the write is not seen; count in the statement itself if one shows up.
+      const before = t.picked && w.cols.length ? await exec(`SELECT TOP (2) ${outputs(t)} FROM ${tableSql(t)} AS a WHERE ${where}`, binds.slice()) : [];
+      if (before.length > 1) throw keyNotUnique(t);
       // R11: the rowversion when the table has one (the expected values ignored), else each comparable value as read (a date
       // as its stored text, compared to the second)
       const versioned = t.version !== undefined && at.version !== '';
@@ -501,11 +517,20 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
       const set = w.cols.map((fd) => `a.${msIdent(fd.name)} = @p${bind(sent(values[fd.name]!, fd))}`).join(', ');
       const cond = [where, ...checks].join(' AND ');
       const k = kept(t);
+      // a picked key: the number of rows written too, last, on a row of Nulls when the view no longer shows the one written (one result: msQuery keeps the last)
+      const back = t.picked ? `SELECT TOP (1) ${outputs(t)}, (SELECT count(*) FROM @k) FROM (SELECT 1 AS one) AS o LEFT JOIN (${tableSql(t)} AS a ${k.join}) ON 1 = 1`
+        : `SELECT TOP (1) ${outputs(t)} FROM ${tableSql(t)} AS a ${k.join}`;
       // nothing to write: the row checked only
-      const sql = set ? `${k.declare}; UPDATE a SET ${set} ${k.output} FROM ${tableSql(t)} AS a WHERE ${cond}; SELECT TOP (1) ${outputs(t)} FROM ${tableSql(t)} AS a ${k.join}`
+      const sql = set ? `${k.declare}; UPDATE a SET ${set} ${k.output} FROM ${tableSql(t)} AS a WHERE ${cond}; ${back}`
         : `SELECT TOP (1) ${outputs(t)} FROM ${tableSql(t)} AS a WHERE ${cond}`;
       return write(t, w.cols, async (): Promise<RemoteWrite | RemoteConflict> => {
-        const [row] = await exec(sql, binds, set !== ''); // nothing to write: a read
+        const [got] = await exec(sql, binds, set !== ''); // nothing to write: a read
+        const hidden = set !== '' && !!t.picked && got![t.design.fields.length] === null; // no key: no row shown
+        const row = hidden ? undefined : got;
+        if (hidden && Number(got!.at(-1)) && before[0]) { // written, and out of the view by its own change (its filter): no row to find again
+          const was = decoded(t, before[0]).values;
+          return { ok: true, ref: null, values: t.design.fields.map((fd, i) => (Object.hasOwn(values, fd.name) ? values[fd.name]! : was[i]!)) };
+        }
         if (row) {
           const d = decoded(t, row);
           if (set && versioned && d.ref === ref) throw notWritten(t); // OUTPUT saw the row but its version did not move: an INSTEAD OF trigger
@@ -535,6 +560,10 @@ export async function openMs(p: MsParams, c: Credentials): Promise<Connection> {
         for (const ks of chunks) {
           const cond = t.key.length === 1 ? `a.${msIdent(t.key[0]!)} IN (${ks.map((_, i) => `@p${i}`).join(', ')})`
             : ks.map((_, i) => `(${t.key.map((k, j) => `a.${msIdent(k)} = @p${i * t.key.length + j}`).join(' AND ')})`).join(' OR ');
+          if (t.picked) {
+            const cols = t.key.map((k) => `a.${msIdent(k)}`).join(', ');
+            if ((await exec(`SELECT TOP (1) 1 FROM ${tableSql(t)} AS a WHERE ${cond} GROUP BY ${cols} HAVING count(*) > 1`, ks.flatMap((k) => k.map((v, j) => keyBind(t, t.key[j]!, v))))).length) throw keyNotUnique(t);
+          }
           const [[n]] = await exec(`${declare}; DELETE a ${output} FROM ${tableSql(t)} AS a WHERE ${cond}; SELECT count(*) FROM @k`,
             ks.flatMap((k) => k.map((v, j) => keyBind(t, t.key[j]!, v))), true) as [[number]];
           count += n;

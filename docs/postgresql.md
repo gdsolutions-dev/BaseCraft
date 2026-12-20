@@ -6,7 +6,7 @@ BaseCraft links tables from a PostgreSQL server the way Access links ODBC tables
 
 - **PostgreSQL 14 or later.** BaseCraft refuses to connect to an older server.
 - **A login with `SELECT`, `INSERT`, `UPDATE` and `DELETE`** on the linked tables, plus `USAGE` on their schemas. BaseCraft lists only the tables this login can read. Each user enters their own login the first time they connect. BaseCraft never writes the password into the front-end. If you tick *Remember the password on this workstation* (ticked by default), it is encrypted with the operating system's protection (Electron's safeStorage: DPAPI on Windows, the desktop keyring on Linux) and kept in `credentials.json` in BaseCraft's user data folder, for the link's TLS mode: after a change of mode, the password is asked once more. On Linux without a keyring (no GNOME Keyring or KWallet), BaseCraft never stores it: *Remember the password on this workstation* is disabled and the password is asked at each session.
-- **A primary key** on each table you want to edit. A view or a table without a primary key opens read-only, as in Access when no unique index is chosen.
+- **A primary key** on each table you want to edit. A view or a table without a primary key opens read-only, unless you choose what identifies its records. Linking it, tick the fields that identify each record, as Access asks for a unique record identifier: it is then edited like a table (see [Views and tables without a primary key](#views-and-tables-without-a-primary-key)).
 
 ## TLS
 
@@ -123,6 +123,18 @@ The approval covers the pass-throughs too: every pass-through definition is part
 - **A form's field list in Design view.** The result taken to list the fields of a form built on a pass-through serves the next opening of that form as it is.
 - **A pass-through as a source.** Refused as the source of another query or lookup (Access allows it).
 - **The Linked Table Manager does not relink pass-throughs.** After a server moves, open each pass-through's property sheet and choose its connection again.
+
+## Views and tables without a primary key
+
+The server does not say what identifies a record of a view, or of a table without a primary key. Ticked in the link dialog, such a table shows its fields: tick the ones that identify each record (one or several), or none to keep it read-only. To change them later: External Data › Linked Table Manager, tick the link, **Unique Record Identifier…**. This works the same for PostgreSQL and SQL Server.
+
+- **Each record must have its own values.** The choice is refused when a record has no value in these fields or when two records share them. If two records come to share them later, a save or a deletion of one of them is refused and nothing is written.
+- **Not offered:** Long Text, Hyperlink, Single, Double and Yes/No fields, which do not identify a record reliably.
+- **What the server allows.** A view with totals, or a save that touches two tables of a view at once, is refused by the server, and its message is shown.
+- **A record that leaves the view.** When a save makes the record fall outside the view's filter, it is saved, and no longer shown at the next refresh.
+- **Refresh Link and Change Source** keep the choice. When one of the fields no longer exists, the link is read-only again; when the table gets a primary key, the key is used instead.
+- **Changes by other users.** On PostgreSQL, any change of the record since it was read is a conflict, as for a table. On SQL Server, the values read are compared, as for a table without a `rowversion` column.
+- A BaseCraft older than this feature opens such a link read-only.
 
 ## Design view and layout of a linked table
 

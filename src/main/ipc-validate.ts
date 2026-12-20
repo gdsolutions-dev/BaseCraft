@@ -620,6 +620,8 @@ export function copyOptions(v: unknown): CopyOptions {
 }
 
 export const nameList = (v: unknown, min = 1): string[] => (Array.isArray(v) && v.length >= min && v.length <= 1000 ? Array.from(v, lookupName) : bad());
+/** The fields picked to identify a row (issue #13): at most the 32 columns a key has, names as the server writes them. */
+export const keyList = (v: unknown): string[] => (Array.isArray(v) && v.length <= 32 ? Array.from(v, (x) => (typeof x === 'string' && x.length > 0 && x.length <= 255 ? x : bad())) : bad());
 export const importSpec = (v: unknown): ImportSpec => validSpec(v) ?? bad();
 export const importSpecOrNull = (v: unknown): ImportSpec | null => (v === null ? null : importSpec(v));
 

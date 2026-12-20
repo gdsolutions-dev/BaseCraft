@@ -1064,6 +1064,7 @@
       "passThroughLost": "Se perdió la conexión con el servidor durante la consulta de paso a través; no se sabe si se completó.",
       "serverError_connection": "Se perdió la conexión con el servidor durante el guardado; no se sabe si se completó. Actualice (Inicio › Actualizar) antes de volver a intentarlo.",
       "serverError_notWritten": "El servidor no guardó el registro en «{{detail}}»: un desencadenador, una regla o una directiva de seguridad de la tabla lo ignoró.",
+      "serverError_keyNotUnique": "Varios registros de «{{detail}}» tienen ahora los mismos valores en los campos elegidos para identificarlos: no se ha escrito nada. Elija otros campos en el Administrador de tablas vinculadas.",
       "serverError": "El servidor rechazó la operación: {{detail}}"
     },
     "op": {
@@ -5143,6 +5144,8 @@
       "nameExists": "Estos nombres ya se usan en esta base de datos: {{names}}.",
       "nameInvalid": "Estos nombres no son válidos: {{names}}.",
       "missingTables": "Estas tablas ya no están en el archivo: {{names}}.",
+      "keyNull": "Algunos registros no tienen valor en los campos elegidos para identificarlos: {{names}}. Elija otros campos. No se ha cambiado nada.",
+      "keyDuplicate": "Varios registros tienen los mismos valores en los campos elegidos para identificarlos: {{names}}. Elija otros campos o añada uno. No se ha cambiado nada.",
       "self": "Una base de datos no se puede vincular consigo misma.",
       "readOnly": "La base de datos está abierta en modo de solo lectura."
     },
@@ -5176,6 +5179,7 @@
       "timeout": "Tiempo de espera de las consultas (s)",
       "connect": "Conectar",
       "readOnly": "sin clave principal: solo lectura",
+      "keyFields": "Campos que identifican cada registro (ninguno: solo lectura)",
       "skipped": "columnas no vinculadas: {{names}}",
       "noTables": "Este servidor no tiene ninguna tabla que pueda leer.",
       "missingTables": "El servidor no contiene: {{names}}. No se cambió nada."
@@ -5230,6 +5234,7 @@
     "shared": "Archivo de datos compartido",
     "refresh": "Actualizar",
     "relink": "Cambiar origen…",
+    "key": "Identificador único de registro…",
     "close": "Cerrar",
     "missingTables": "El archivo elegido no contiene: {{names}}. No se cambió nada."
   },

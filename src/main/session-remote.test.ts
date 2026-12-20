@@ -910,7 +910,7 @@ describe('the server link dialog and the Linked Table Manager (Task 12)', () => 
       { name: 'clients2', remote: 'clients', schema: 'public', taken: false, readOnly: false }, // names ignore case
       { name: 'compta_X', remote: 'compta_X', schema: 'public', taken: false, readOnly: false },
       { name: 'compta_X1', remote: 'X', schema: 'compta', taken: false, readOnly: false }, // compta.X is compta_X too (R6)
-      { name: 'Notes1', remote: 'notes', schema: 'public', taken: false, readOnly: true }, // a local table Notes
+      { name: 'Notes1', remote: 'notes', schema: 'public', taken: false, readOnly: true, keyFields: ['id', 'Nom'] }, // a local table Notes
       { name: 'bc_x', remote: 'bc_x', schema: 'public', taken: false, readOnly: false, skipped: ['geo'], unsupported: 'reservedName' },
     ]);
     expect(srv.log.filter((x) => x === 'open' || x === 'close')).toEqual(['open', 'open', 'close']); // the dialog's connection is closed

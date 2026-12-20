@@ -6,7 +6,7 @@
 // The application is started as a user starts it and its window is read through Chromium's debugging port, once it is there. Not with Playwright's
 // electron.launch: it holds back an application run from its sources, not a packaged one, and attaching while the window is being made it can
 // wait for ever beside an application that is open and ready (21 of 60 starts on macOS, seen on the screen; 3 of 3 on GitHub's Windows).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
@@ -30,7 +30,7 @@ const WINDOW_MS = 90_000;
 const ANSWER_SAVE_DIALOG = `
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);'
+Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, System.Text.StringBuilder l); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);'
 $A = [System.Windows.Automation.AutomationElement]; $P = [System.Windows.Automation.PropertyCondition]; $S = [System.Windows.Automation.TreeScope]
 $mine = New-Object $P($A::ProcessIdProperty, [int]$env:SMOKE_PID)
 $isDialog = New-Object $P($A::ClassNameProperty, '#32770')
@@ -42,7 +42,15 @@ while ((Get-Date) -lt $end) {
     if (-not $d) { continue }
     $box = $d.FindFirst($S::Descendants, $fileName)
     if (-not $box) { continue }
-    [void][Smoke.User32]::SendMessage([IntPtr]$box.Current.NativeWindowHandle, 0x000C, [IntPtr]::Zero, $env:SMOKE_PATH)
+    # A dialog still being made puts its own default name back over ours (a slow machine): OK only once the name has held for a second.
+    $h = [IntPtr]$box.Current.NativeWindowHandle; $held = 0
+    while ($held -lt 4 -and (Get-Date) -lt $end) {
+      $now = New-Object System.Text.StringBuilder 1024
+      [void][Smoke.User32]::SendMessage($h, 0x000D, [IntPtr]1024, $now)
+      if ($now.ToString() -ceq $env:SMOKE_PATH) { $held++ } else { Write-Output "name box: $now"; $held = 0; [void][Smoke.User32]::SendMessage($h, 0x000C, [IntPtr]::Zero, $env:SMOKE_PATH) }
+      Start-Sleep -Milliseconds 250
+    }
+    if ($held -lt 4) { throw 'the File name box does not keep the name' }
     if (-not [Smoke.User32]::PostMessage([IntPtr]$d.Current.NativeWindowHandle, 0x0111, [IntPtr]1, [IntPtr]::Zero)) { throw 'WM_COMMAND IDOK not posted' }
     exit 0
   }
@@ -78,6 +86,14 @@ async function evaluate(ws: string, expression: string): Promise<unknown> {
 }
 const key = (ws: string, type: 'keyDown' | 'keyUp', k: string, code: string, vk: number, modifiers = 0) =>
   command(ws, 'Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, modifiers });
+
+/** Ends `p` and the processes it started, and waits for its end (Windows: a process left behind keeps the data folder locked). */
+async function end(p: ChildProcess): Promise<void> {
+  if (p.exitCode !== null || p.signalCode !== null) return;
+  const gone = new Promise((ok) => { p.once('exit', ok); });
+  if (process.platform === 'win32') { const r = spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { encoding: 'utf8' }); if (r.status) console.error(`taskkill: ${r.stdout}${r.stderr}`); } else p.kill();
+  await Promise.race([gone, sleep(10_000, undefined, { ref: false })]);
+}
 
 export default async function smoke([given]: string[]): Promise<number> {
   const exe = given ?? PLACES.find((p) => existsSync(p));
@@ -143,7 +159,8 @@ export default async function smoke([given]: string[]): Promise<number> {
       const typed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ANSWER_SAVE_DIALOG], { timeout: 60_000, encoding: 'utf8', env: { ...process.env, SMOKE_PID: String(app.pid), SMOKE_PATH: pdf } });
       if (typed.status !== 0) throw new Error(`the save dialog was not answered: ${typed.stdout}${typed.stderr}`);
       const saved = await evaluate(page, 'window.__pdf');
-      if (saved !== 'saved' || !existsSync(pdf) || readFileSync(pdf).subarray(0, 4).toString() !== '%PDF') throw new Error(`no PDF written (${String(saved)})`);
+      const head = existsSync(pdf) ? readFileSync(pdf).subarray(0, 4).toString() : 'no file';
+      if (saved !== 'saved' || head !== '%PDF') throw new Error(`no PDF written (${String(saved)}, ${head} at ${pdf}; ${typed.stdout.trim()})`);
       console.log('ok   it prints a report to a PDF');
     }
     // the Electron fuses: ELECTRON_RUN_AS_NODE does not make the executable a Node (it would run the script and print)
@@ -151,7 +168,7 @@ export default async function smoke([given]: string[]): Promise<number> {
     let nodeOut = '';
     for (const s of [asNode.stdout, asNode.stderr]) s.on('data', (d) => { nodeOut += d; });
     await sleep(8000);
-    asNode.kill();
+    await end(asNode);
     if (nodeOut.includes('RAN-AS-NODE')) throw new Error('ELECTRON_RUN_AS_NODE still gives Node');
     console.log('ok   ELECTRON_RUN_AS_NODE does not give Node');
     return 0;
@@ -163,7 +180,10 @@ export default async function smoke([given]: string[]): Promise<number> {
     }
     return 1;
   } finally {
-    if (!ended) { app.kill(); await Promise.race([new Promise((ok) => app.once('exit', ok)), sleep(10_000, undefined, { ref: false })]); }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 300 });
+    await end(app);
+    // Windows frees the files of an ended process a little later: tried again; a folder left in the temporary folder is no failure of the package
+    for (let i = 0; existsSync(dir); i++) {
+      try { rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i >= 20) { console.error(`left behind: ${dir} (${(e as Error).message})`); break; } await sleep(500); }
+    }
   }
 }

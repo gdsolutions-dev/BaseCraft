@@ -6,7 +6,7 @@ BaseCraft links tables from a SQL Server database the way Access links ODBC tabl
 
 - **SQL Server 2016 (13.x) or later**, Azure SQL Database or Azure SQL Managed Instance. BaseCraft refuses to connect to an older server.
 - **A SQL Server login** (SQL Server authentication: a login name and a password) **with `SELECT`, `INSERT`, `UPDATE` and `DELETE`** on the linked tables. Windows authentication and Microsoft Entra ID are not supported. BaseCraft lists only the tables and views this login can read. Each user enters their own login the first time they connect. BaseCraft never writes the password into the front-end. A remembered password is kept as for PostgreSQL links (see [PostgreSQL linked tables](postgresql.md#requirements)): encrypted with the operating system's protection, for the link's encryption mode, and never stored on Linux without a keyring.
-- **A primary key** on each table you want to edit. A view or a table without a primary key (a heap) opens read-only, as in Access when no unique index is chosen.
+- **A primary key** on each table you want to edit. A view or a table without a primary key (a heap) opens read-only, unless you choose what identifies its records. Linking it, tick the fields that identify each record, as Access asks for a unique record identifier: it is then edited like a table (see [Views and tables without a primary key](postgresql.md#views-and-tables-without-a-primary-key)).
 
 ## Server, instance and encryption
 

@@ -148,8 +148,8 @@ export function ServerLinkDialog({ kind, initial, relink, pick, importing, onClo
       okKey="import.server.ok" skippedKey="import.server.skippedInline" busyNote={<ImportBusy progress={progress} />} onClose={(v) => { if (v === null) onClose(null); }} />;
   }
   if (info) {
-    return <LinkForm server header={<SourceHeader path={info.server.label} kind={kind} />} tables={info.server.tables}
-      create={(names) => api.links.createServer(kind, info.params, names)} onClose={onClose} />;
+    return <LinkForm server pickKeys header={<SourceHeader path={info.server.label} kind={kind} />} tables={info.server.tables}
+      create={(names, _picks, keys) => api.links.createServer(kind, info.params, names, keys)} onClose={onClose} />;
   }
   return (
     <form ref={ref} data-testid="server-link-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); if (ok) void connect(); }}>

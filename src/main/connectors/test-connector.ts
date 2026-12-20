@@ -90,6 +90,10 @@ export function testConnector(o: { conflict?: Capabilities['conflict']; transact
       const conn: Connection = {
         tables: () => call('tables', tables),
         table: (t) => call('table', () => tables().find((x) => x.remote === t.remote && x.schema === t.schema) ?? null),
+        keyProblem: (t) => call('keyProblem', () => {
+          const keys = rowsOf(t).map((r) => keyIdx(t).map((i) => r.values[i]));
+          return keys.some((k) => k.includes(null)) ? 'null' : new Set(keys.map((k) => JSON.stringify(k))).size < keys.length ? 'duplicate' : null;
+        }),
         plan(r) {
           fake.log.push('plan');
           fake.lastRequest = r;

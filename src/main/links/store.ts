@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { sameName, type FieldDef, type FieldProps } from '../../shared/field-types';
-import { isServerKind, type RemoteTable, type ServerKind } from '../connectors/connector';
+import { isServerKind, keyFields, type RemoteTable, type ServerKind } from '../connectors/connector';
 import { inTransaction } from '../db/tx';
 import type { LinkMeta } from './meta';
 import { parseSheetLayout, type SheetLayout } from '../../shared/sheet-layout';
@@ -32,7 +32,7 @@ export interface LinkRow { name: string; sourceId: string; remote: string; descr
   file?: { text: TextLinkProps } | { excel: ExcelLinkProps };
   /** The datasheet's look the user gave this link (column widths in twips, 0 hidden; the rest of the layout): kept in the front-end, never in the linked file. */
   sheet?: { widths: Record<string, number>; /** absent: the user never saved the layout, the linked file's own shows */ layout?: SheetLayout };
-  server?: { schema?: string; key: string[]; fields: FieldDef[]; skipped: string[]; version?: string; meta?: LinkMeta } }
+  server?: { schema?: string; key: string[]; fields: FieldDef[]; skipped: string[]; version?: string; meta?: LinkMeta; picked?: true /* key: `pickedKey` */ } }
 
 export function sourceRows(db: DatabaseSync): SourceRow[] {
   const rows = db.prepare('SELECT id, kind, props FROM bc_sources ORDER BY rowid').all() as { id: string; kind: string; props: string }[];
@@ -55,12 +55,16 @@ function metaOf(v: unknown): LinkMeta | undefined {
 /** A server link's cached design, only when `fields` is a list of field definitions; a key naming anything but its fields reads
  *  as none (read-only): a partial key would write more than one row. */
 function serverOf(p: Record<string, unknown>): LinkRow['server'] {
-  const { fields, key, skipped, schema, version, meta } = p;
+  const { fields, key, pickedKey, skipped, schema, version, meta } = p;
   if (!Array.isArray(fields) || !fields.every((x) => isObject(x) && typeof x.name === 'string' && isObject(x.props))) return undefined;
   const defs = fields as FieldDef[];
   const keyOk = Array.isArray(key) && key.every((k) => defs.some((x) => x.name === k));
   const m = metaOf(meta);
-  return { ...(typeof schema === 'string' ? { schema } : {}), key: keyOk ? (key as string[]) : [], fields: defs,
+  const own = keyOk ? (key as string[]) : [];
+  // issue #13: the key the user picked, kept apart from the server's (an older BaseCraft reads the link as read-only); one field gone: none
+  const can = own.length ? [] : keyFields({ name: '', fields: defs });
+  const picked = Array.isArray(pickedKey) && new Set(pickedKey).size === pickedKey.length && pickedKey.every((k) => can.includes(k as string)) ? (pickedKey as string[]) : [];
+  return { ...(typeof schema === 'string' ? { schema } : {}), key: own.length ? own : picked, ...(picked.length ? { picked: true as const } : {}), fields: defs,
     skipped: Array.isArray(skipped) ? skipped.filter((x): x is string => typeof x === 'string') : [],
     // C5 R11: the rowversion column; one naming a field is no rowversion (a damaged cache reads as none)
     ...(typeof version === 'string' && !defs.some((x) => x.name === version) ? { version } : {}),
@@ -227,10 +231,10 @@ export function addOdbcLinks(db: DatabaseSync, params: { connection: string; use
   });
 }
 
-/** A link's props with `t`'s design cached (R6); its other props (description, C7's meta, a newer minor's keys) kept. */
+/** A link's props with `t`'s design cached (R6); its other props (description, C7's meta, the picked key, a newer minor's keys) kept. */
 function withServer(props: Record<string, unknown>, t: RemoteTable): string {
   const { schema: _schema, version: _version, ...rest } = props;
-  return JSON.stringify({ ...rest, ...(t.schema !== undefined ? { schema: t.schema } : {}), ...(t.version !== undefined ? { version: t.version } : {}), key: t.key, fields: t.design.fields, skipped: t.skipped });
+  return JSON.stringify({ ...rest, ...(t.schema !== undefined ? { schema: t.schema } : {}), ...(t.version !== undefined ? { version: t.version } : {}), ...(t.picked ? { key: [], pickedKey: t.key } : { key: t.key }), fields: t.design.fields, skipped: t.skipped });
 }
 const linkProps = (db: DatabaseSync, name: string) => parseObject((db.prepare('SELECT props FROM bc_links WHERE name = ?').get(name) as { props: string }).props);
 
@@ -267,6 +271,12 @@ export function relinkServerRows(db: DatabaseSync, names: string[], kind: Server
 export function setServerDesign(db: DatabaseSync, name: string, t: RemoteTable): void {
   const l = mustFind(db, name);
   db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(withServer(linkProps(db, l.name), t), l.name);
+}
+
+/** Issue #13: the fields that identify a row of a server link without a primary key; none: read-only again. */
+export function setPickedKey(db: DatabaseSync, name: string, key: string[]): void {
+  const l = mustFind(db, name), { pickedKey: _old, ...rest } = linkProps(db, l.name);
+  db.prepare('UPDATE bc_links SET props = ? WHERE name = ?').run(JSON.stringify({ ...rest, ...(key.length ? { pickedKey: key } : {}) }), l.name);
 }
 
 /** Removes the link, and its source when it was the last link. */

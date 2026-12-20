@@ -8,6 +8,7 @@ import { isServerKind, type LinkInfo, type ServerKind } from '../../shared/api';
 import { api } from '../bridge';
 import { errorMessage, useFocusFirst, type ModalApi } from '../shell/Modal';
 import type { AppDispatch, NavMenuItem } from '../shell/nav-menu';
+import { KeyFields } from './LinkDialog';
 import { ServerLinkDialog, serverTitle } from './ServerLinkDialog';
 
 /** A server link (C4) by its kind, its params readable or not: Change Source never moves it to a file. */
@@ -39,7 +40,8 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [relinking, setRelinking] = useState<LinkInfo | null>(null); // the server link dialog shown, prefilled from this link
-  const listRef = useFocusFirst<HTMLDivElement>(relinking); // back from the relink form: the focus returns to the list
+  const [keying, setKeying] = useState<{ link: LinkInfo; key: string[] } | null>(null); // issue #13: the fields that identify the rows of this server link
+  const listRef = useFocusFirst<HTMLDivElement>(relinking ?? keying?.link); // back from the relink form: the focus returns to the list
   const pickedRows = rows.filter((l) => picked.includes(l.name));
   const servers = pickedRows.filter(isServer).length;
   const kinds = new Set(pickedRows.filter(isServer).map((l) => l.kind));
@@ -63,6 +65,13 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
     if (!r.ok) return setError(r.reason === 'missingTables' ? t('ltm.missingTables', { names: r.names.join(', ') }) : t(`link.error.${r.reason}`, { names: r.names.join(', ') }));
     merge(await api.links.refresh(picked)); // their new path and state, without reopening every other file
   });
+  const saveKey = () => run(async () => {
+    const { link, key } = keying!;
+    const r = await api.links.setKey(link.name, key);
+    if (!r.ok) return setError(t(`link.error.${r.reason}`, { names: r.names.join(', ') }));
+    setKeying(null);
+    merge((await api.links.list()).filter((l) => l.name === link.name));
+  });
   const errorText = (e: string) => { const m = errorMessage(e); return t(m.key, m.params); }; // a server's refusal at Refresh (C4)
   const state = (l: LinkInfo) => {
     if (l.state !== 'readOnly') return t(`ltm.state.${l.state}`);
@@ -82,6 +91,21 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
       </div>
     );
   }
+  if (keying) {
+    const back = () => { setKeying(null); setError(null); };
+    return (
+      <form ref={listRef as unknown as React.Ref<HTMLFormElement>} data-testid="ltm-key-dialog" className="link-dialog" onSubmit={(e) => { e.preventDefault(); void saveKey(); }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (!busy) back(); } }}>
+        <p className="path-text">{keying.link.name}</p>
+        <KeyFields name={keying.link.name} fields={keying.link.keyFields!} value={keying.key} disabled={busy} onChange={(key) => { setKeying({ ...keying, key }); setError(null); }} />
+        {error && <p className="modal-error" role="alert" data-testid="ltm-error">{error}</p>}
+        <div className="modal-buttons">
+          <button type="submit" className="btn btn-primary" data-testid="ltm-key-ok" disabled={busy}>{t('dialog.button.ok')}</button>
+          <button type="button" className="btn" data-testid="ltm-key-cancel" disabled={busy} onClick={back}>{t('dialog.button.cancel')}</button>
+        </div>
+      </form>
+    );
+  }
   return (
     <div ref={listRef} data-testid="ltm-dialog" className="ltm-dialog">
       <table className="ltm-table">
@@ -96,6 +120,7 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
               <td className="ltm-path" data-testid={`ltm-path-${l.name}`}>{l.path}</td>
               <td>
                 <span data-testid={`ltm-state-${l.name}`}>{l.error ? errorText(l.error) : state(l)}</span>
+                {l.state === 'ok' && l.key?.length === 0 && <em className="muted" data-testid={`ltm-nokey-${l.name}`}> — {t('link.server.readOnly')}</em>}
                 {!!l.unreadable && <em className="muted" data-testid={`ltm-unreadable-${l.name}`}> — {t('ltm.unreadable', { count: l.unreadable })}</em>}
                 {(l.shared || (l.risk && l.risk !== 'local' && l.state !== 'syncedFolder')) && <em className="muted" data-testid={`ltm-risk-${l.name}`}> — {l.shared ? t('ltm.shared') : t(`ltm.risk.${l.risk}`)}</em>}
               </td>
@@ -108,6 +133,8 @@ function Manager({ initial, ticked, changed, onClose, retitle }: {
         <button type="button" className="btn" data-testid="ltm-select-all" disabled={busy || rows.length === 0} onClick={() => setPicked(rows.map((l) => l.name))}>{t('link.selectAll')}</button>
         <button type="button" className="btn" data-testid="ltm-refresh" disabled={busy || picked.length === 0} onClick={() => void refresh()}>{t('ltm.refresh')}</button>
         <button type="button" className="btn" data-testid="ltm-relink" disabled={busy || picked.length === 0 || mixed || pickedRows.some((l) => l.kind === 'odbc')} onClick={() => void relink()}>{t('ltm.relink')}</button>
+        {rows.some((l) => l.keyFields) && <button type="button" className="btn" data-testid="ltm-key" disabled={busy || pickedRows.length !== 1 || !pickedRows[0]!.keyFields?.length}
+          onClick={() => { const l = pickedRows[0]!; setError(null); setKeying({ link: l, key: l.key ?? [] }); }}>{t('ltm.key')}</button>}
         <button type="button" className="btn btn-primary" data-testid="ltm-close" disabled={busy} onClick={() => onClose(true)}>{t('ltm.close')}</button>
       </div>
     </div>

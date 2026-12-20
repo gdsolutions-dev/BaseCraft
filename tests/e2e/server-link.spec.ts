@@ -422,3 +422,67 @@ test('C4 Task 12 review: Refresh Link without a login says it is required; a ser
     await app.close();
   }
 });
+
+// Issue #13: a view without a key asks the fields that identify its rows, as Access does; the manager changes them
+for (const [engine, skip, cmd] of [['PostgreSQL', noLiveServer, 'cmd-linkPostgreSql'], ['SQL Server', noLiveMssql, 'cmd-linkSqlServer']] as const) {
+  test(`issue #13, live ${engine}: a view linked with the fields that identify its rows is written; none, it is read-only`, async () => {
+    test.skip(skip(), 'no test server');
+    test.setTimeout(180_000);
+    const pg = engine === 'PostgreSQL';
+    const run = async (query: (sql: string) => Promise<unknown>, params: Parameters<typeof fillServer>[1], password: string, name: string) => {
+      await query("CREATE TABLE gens (id int NOT NULL PRIMARY KEY, nom varchar(40), ville varchar(40))");
+      await query("INSERT INTO gens VALUES (1, 'Dupont', 'Lyon'), (2, 'Martin', 'Lyon')");
+      await query('CREATE VIEW vue AS SELECT id, nom, ville FROM gens');
+      const { app, page } = await launchApp({ args: [seedBase('Front')], env: { BASECRAFT_REGION: 'fr-FR' } });
+      const noms = async () => { const r = await query('SELECT nom FROM gens ORDER BY id') as { rows: { nom: string }[] } | string[][]; return Array.isArray(r) ? r.map((x) => x[0]) : r.rows.map((x) => x.nom); };
+      const type = async (text: string) => {   // in the first row's Nom (DatasheetView's geometry: a 34 px header, 30 px rows)
+        const grid = (await page.getByTestId('datasheet').filter({ visible: true }).getByTestId('data-grid-canvas').boundingBox())!;
+        for (let x = 160; x < 420; x += 40) {
+          await page.mouse.click(grid.x + x, grid.y + 34 + 15);
+          if (await expect(cell(page, 1, 0)).toBeFocused({ timeout: 700 }).then(() => true, () => false)) break;
+        }
+        await expect(cell(page, 1, 0)).toBeFocused();
+        await page.keyboard.press(text[0]!); await page.keyboard.type(text.slice(1)); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown');   // the row is saved when it is left
+      };
+      try {
+        await page.getByTestId('ribbon-tab-externalData').click();
+        await clickDataSource(page, cmd);
+        await fillServer(page, params, password);
+        await page.getByTestId('srv-connect').click();
+        await page.getByTestId(`link-table-${name}`).check();
+        await expect(page.getByTestId(`link-key-${name}`)).toContainText(fr.link.server.keyFields);
+        await expect(page.getByTestId(`link-readonly-${name}`)).toBeVisible();
+        await page.getByTestId(`link-key-${name}-ville`).check();   // two rows share it
+        await page.getByTestId('link-ok').click();
+        await expect(page.getByTestId('link-error')).toHaveText(fr.link.error.keyDuplicate.replace('{{names}}', name));
+        await page.getByTestId(`link-key-${name}-ville`).uncheck();
+        await page.getByTestId(`link-key-${name}-id`).check();
+        await expect(page.getByTestId(`link-readonly-${name}`)).toHaveCount(0);
+        await page.screenshot({ path: `test-results/link-key-${pg ? 'pg' : 'ms'}.png` });
+        await page.getByTestId('link-ok').click();
+        await page.getByTestId(`nav-item-${name}`).dblclick();
+        await expect(cell(page, 1, 0)).toHaveText('Dupont');
+        await type('Durand');
+        await expect.poll(noms).toEqual(['Durand', 'Martin']);
+        await type('Dubois');   // the same row again, with the reference its save returned
+        await expect.poll(noms).toEqual(['Dubois', 'Martin']);
+
+        // the manager: the key taken off, the open datasheet is read-only
+        await page.getByTestId('ribbon-tab-externalData').click();
+        await page.getByTestId('cmd-linkedTableManager').click();
+        await page.getByTestId(`ltm-check-${name}`).check();
+        await page.getByTestId('ltm-key').click();
+        await expect(page.getByTestId(`link-key-${name}-id`)).toBeChecked();
+        await page.getByTestId(`link-key-${name}-id`).uncheck();
+        await page.getByTestId('ltm-key-ok').click();
+        await expect(page.getByTestId(`ltm-nokey-${name}`)).toContainText(fr.link.server.readOnly);
+        await page.getByTestId('ltm-close').click();
+        await type('Refus');
+        await page.waitForTimeout(1500);
+        expect(await noms()).toEqual(['Dubois', 'Martin']);
+      } finally { await app.close(); }
+    };
+    if (pg) await withSchema(async (admin, schema) => { const { params, login } = liveParams(); await run((sql) => admin.query(sql), params, login.password, `${schema}_vue`); });
+    else await withDatabase(async (admin, database) => { const live = mssqlLive(); await run((sql) => admin.query(sql), { ...live.params, database, port: live.params.port ?? 1433 }, live.login.password, 'vue'); });
+  });
+}

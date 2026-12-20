@@ -18,7 +18,14 @@ export const CERTIFICATE_ERRORS: ReadonlySet<string> = new Set(['UNABLE_TO_VERIF
   'ERR_TLS_CERT_ALTNAME_INVALID', 'CERT_HAS_EXPIRED', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'CERT_NOT_YET_VALID']);
 /** A linked server table as the front-end caches it (R6). `remote`: what the connector reads back (PostgreSQL: the table name;
  *  `schema` beside it); `key`: field names, [] = read-only. */
-export interface RemoteTable { name: string /* link name */; remote: string; schema?: string; design: TableDesign; key: string[]; skipped: string[]; unsupported?: string; version?: string /* C5 R11: the rowversion column, never a field */ }
+export interface RemoteTable { name: string /* link name */; remote: string; schema?: string; design: TableDesign; key: string[]; skipped: string[]; unsupported?: string; version?: string /* C5 R11: the rowversion column, never a field */;
+  /** `key` was picked by the user (a view, a table without a primary key: issue #13): the server does not hold it unique, so a write checks it names one row. */
+  picked?: true }
+/** The fields a picked key may hold: what the server compares exactly (never a long text, a floating number or a Yes/No). */
+export const keyFields = (d: TableDesign): string[] => d.fields.filter(({ props: p }) =>
+  !['longText', 'hyperlink', 'yesNo'].includes(p.type) && !(p.type === 'number' && (p.numberSize === 'single' || p.numberSize === 'double'))).map((f) => f.name);
+/** A write through a picked key that names more than one row: nothing is written. */
+export const keyNotUnique = (t: RemoteTable): Error => new Error(`bc:serverError|keyNotUnique|${t.name}`);
 /** `t` linked as `name`: its design renamed and `unsupported` read again for that name (validateDesign's first refusal). */
 export function linkedAs(t: RemoteTable, name: string): RemoteTable {
   const { unsupported: _unsupported, ...rest } = t;
@@ -71,6 +78,8 @@ export interface SchemaWriter {
 export interface Connection {
   tables(): Promise<RemoteTable[]>;
   table(t: Pick<RemoteTable, 'remote' | 'schema' | 'name'>): Promise<RemoteTable | null>;
+  /** Issue #13: why `t.key` cannot be a picked key: a row has a Null in it, or two rows share it; null when each row has its own. */
+  keyProblem(t: RemoteTable): Promise<'null' | 'duplicate' | null>;
   /** Synchronous; throws bc:serverFunction|… / bc:serverNotSupported|… before anything is sent. */
   plan(r: ReadRequest): ReadPlan;
   count(p: ReadPlan): Promise<number>;

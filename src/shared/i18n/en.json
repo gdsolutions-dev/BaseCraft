@@ -992,6 +992,7 @@
       "passThroughLost": "The connection to the server was lost during the pass-through query; whether it completed is unknown.",
       "serverError_connection": "The connection to the server was lost while saving; it is not known whether the save went through. Refresh (Home › Refresh) before trying again.",
       "serverError_notWritten": "The server did not save the record in “{{detail}}”: a trigger, rule or security policy on the table ignored it.",
+      "serverError_keyNotUnique": "Several records of “{{detail}}” now share the same values in the fields chosen to identify them: nothing was written. Choose other fields in the Linked Table Manager.",
       "serverError": "The server refused the operation: {{detail}}",
       "invalidQuery_unknownFunction": "This query is not valid: the function {{name}} does not exist.",
       "invalidQuery_subqueryRows": "A subquery returns more than one record where a single value is expected.",
@@ -5013,6 +5014,7 @@
       "timeout": "Query timeout (sec)",
       "connect": "Connect",
       "readOnly": "no primary key: read-only",
+      "keyFields": "Fields that identify each record (none: read-only)",
       "skipped": "columns not linked: {{names}}",
       "noTables": "This server has no table you can read.",
       "missingTables": "The server does not contain: {{names}}. Nothing was changed."
@@ -5034,6 +5036,8 @@
       "nameExists": "These names are already used in this database: {{names}}.",
       "nameInvalid": "These names are not valid: {{names}}.",
       "missingTables": "These tables are no longer in the file: {{names}}.",
+      "keyNull": "Some records have no value in the fields chosen to identify them: {{names}}. Choose other fields. Nothing was changed.",
+      "keyDuplicate": "Several records share the same values in the fields chosen to identify them: {{names}}. Choose other fields, or add one. Nothing was changed.",
       "self": "A database cannot be linked to itself.",
       "readOnly": "The database is open read-only."
     }
@@ -5067,6 +5071,7 @@
     "shared": "Shared data file",
     "refresh": "Refresh",
     "relink": "Change Source…",
+    "key": "Unique Record Identifier…",
     "close": "Close",
     "missingTables": "The chosen file does not contain: {{names}}. Nothing was changed."
   },

@@ -1064,6 +1064,7 @@
       "passThroughLost": "Die Verbindung zum Server ging während der Pass-Through-Abfrage verloren; es ist unbekannt, ob sie abgeschlossen wurde.",
       "serverError_connection": "Die Verbindung zum Server ging während des Speicherns verloren; ob gespeichert wurde, ist unbekannt. Aktualisieren Sie (Start › Aktualisieren), bevor Sie es erneut versuchen.",
       "serverError_notWritten": "Der Server hat den Datensatz in „{{detail}}“ nicht gespeichert: Ein Trigger, eine Regel oder eine Sicherheitsrichtlinie der Tabelle hat ihn ignoriert.",
+      "serverError_keyNotUnique": "Mehrere Datensätze von „{{detail}}“ haben jetzt dieselben Werte in den zur Identifizierung gewählten Feldern: Es wurde nichts geschrieben. Wählen Sie im Tabellenverknüpfungs-Manager andere Felder.",
       "serverError": "Der Server hat den Vorgang abgelehnt: {{detail}}"
     },
     "op": {
@@ -5119,6 +5120,8 @@
       "nameExists": "Diese Namen werden in dieser Datenbank bereits verwendet: {{names}}.",
       "nameInvalid": "Diese Namen sind ungültig: {{names}}.",
       "missingTables": "Diese Tabellen sind nicht mehr in der Datei: {{names}}.",
+      "keyNull": "Einige Datensätze haben in den zur Identifizierung gewählten Feldern keinen Wert: {{names}}. Wählen Sie andere Felder. Es wurde nichts geändert.",
+      "keyDuplicate": "Mehrere Datensätze haben in den zur Identifizierung gewählten Feldern dieselben Werte: {{names}}. Wählen Sie andere Felder, oder fügen Sie eines hinzu. Es wurde nichts geändert.",
       "self": "Eine Datenbank kann nicht mit sich selbst verknüpft werden.",
       "readOnly": "Die Datenbank ist schreibgeschützt geöffnet."
     },
@@ -5152,6 +5155,7 @@
       "timeout": "Abfragetimeout (s)",
       "connect": "Verbinden",
       "readOnly": "kein Primärschlüssel: schreibgeschützt",
+      "keyFields": "Felder, die jeden Datensatz identifizieren (keine: schreibgeschützt)",
       "skipped": "nicht verknüpfte Spalten: {{names}}",
       "noTables": "Dieser Server enthält keine Tabelle, die Sie lesen können.",
       "missingTables": "Der Server enthält nicht: {{names}}. Es wurde nichts geändert."
@@ -5206,6 +5210,7 @@
     "shared": "Freigegebene Datendatei",
     "refresh": "Aktualisieren",
     "relink": "Quelle ändern…",
+    "key": "Eindeutiger Datensatzbezeichner…",
     "close": "Schließen",
     "missingTables": "Die gewählte Datei enthält nicht: {{names}}. Es wurde nichts geändert."
   },

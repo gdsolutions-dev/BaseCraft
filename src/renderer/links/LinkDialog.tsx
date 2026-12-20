@@ -61,15 +61,34 @@ export function SourceHeader({ path, kind }: { path: string; kind: string }) {
   );
 }
 
-/** A table to link. readOnly (a server's): no primary key. */
-export type LinkTable = LinkFileInfo['tables'][number] & { readOnly?: boolean };
+/** Issue #13: the fields that identify a row of a server's view or table without a primary key, ticked by the user as Access asks them;
+ *  none: read-only. The key follows the fields' order. */
+export function KeyFields({ name, fields, value, disabled, onChange }: { name: string; fields: string[]; value: string[]; disabled?: boolean; onChange(v: string[]): void }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="modal-field link-key" data-testid={`link-key-${name}`}>
+      <legend>{t('link.server.keyFields')}</legend>
+      <div className="link-key-list">
+        {fields.map((f) => (
+          <label key={f}><input type="checkbox" data-testid={`link-key-${name}-${f}`} disabled={disabled} checked={value.includes(f)}
+            onChange={(e) => onChange(fields.filter((x) => (x === f ? e.target.checked : value.includes(x))))} />{f}</label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A table to link. readOnly (a server's): no primary key; keyFields: the fields that can identify its rows. */
+export type LinkTable = LinkFileInfo['tables'][number] & { readOnly?: boolean; keyFields?: string[] };
 
 /** The tables to tick, linked by `create` (true: links created). `server`: a server's texts (C4: skipped columns, no table, missing).
  *  C7 R17: `okKey` the OK button's label (« Importer »), `create` may answer `cancelled` (Stop: back to the list, no message), `busyNote`
  *  what shows while it runs (the import's progress and « Arrêter »). */
-export function LinkForm({ header, tables, create, onClose, server = false, okKey = 'link.ok', busyNote, missingKey = 'link.server.missingTables', noTablesKey, skippedKey, allPicked = false, canSubmitEmpty = false, renamable = false, takenNames: firstTaken = [], reread }: {
-  header: ReactNode; tables: LinkTable[]; create(names: string[], picks: LinkPick[]): Promise<LinkResult | { ok: false; reason: 'cancelled' }>; onClose(v: true | null): void;
+export function LinkForm({ header, tables, create, onClose, server = false, okKey = 'link.ok', busyNote, missingKey = 'link.server.missingTables', noTablesKey, skippedKey, allPicked = false, canSubmitEmpty = false, pickKeys = false, renamable = false, takenNames: firstTaken = [], reread }: {
+  header: ReactNode; tables: LinkTable[]; create(names: string[], picks: LinkPick[], keys: Record<string, string[]>): Promise<LinkResult | { ok: false; reason: 'cancelled' }>; onClose(v: true | null): void;
   server?: boolean; okKey?: string; busyNote?: ReactNode; missingKey?: string; noTablesKey?: string; skippedKey?: string; allPicked?: boolean; canSubmitEmpty?: boolean;
+  /** A server's links: a ticked view or table without a primary key asks the fields that identify its rows (issue #13). */
+  pickKeys?: boolean;
   /** 0.9.1, file links: a table whose name is taken can be ticked and linked under another name, typed on its line (`takenNames`: the names the front-end uses). */
   renamable?: boolean; takenNames?: string[];
   /** After a refused create (a name taken meanwhile): the file's tables and the names used, read again so that the line says it. */
@@ -82,6 +101,7 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
   const free = tables.filter((x) => (renamable || !x.taken) && !x.unsupported).map((x) => x.name);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string[]>(allPicked ? free : []);
+  const [keys, setKeys] = useState<Record<string, string[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useFocusFirst<HTMLFormElement>(); // shown after the server form (C4): the focus comes here
@@ -100,7 +120,8 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
     if (wrong) return;
     setBusy(true);
     try {
-      const r = await create(chosen.map((x) => x.name), chosen.map((x) => ({ remote: x.name, name: nameOf(x) })));
+      const r = await create(chosen.map((x) => x.name), chosen.map((x) => ({ remote: x.name, name: nameOf(x) })),
+        Object.fromEntries(chosen.flatMap((x) => (pickKeys && keys[x.name]?.length ? [[x.name, keys[x.name]!]] : []))));
       if (r.ok) return onClose(true);
       if (r.reason === 'cancelled') return;
       setError(t(server && r.reason === 'missingTables' ? missingKey : `link.error.${r.reason}`, { names: r.names.join(', ') }));
@@ -124,7 +145,7 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
                   aria-describedby={x.unsupported || x.skipped?.length ? `link-notes-${i}` : undefined}
                   onChange={(e) => toggle(x.name, e.target.checked)} />
                 {x.name}{x.taken && <em className="muted"> — {t('link.taken')}</em>}
-                {x.readOnly && <em className="muted" data-testid={`link-readonly-${x.name}`}> — {t('link.server.readOnly')}</em>}
+                {x.readOnly && !(pickKeys && keys[x.name]?.length) && <em className="muted" data-testid={`link-readonly-${x.name}`}> — {t('link.server.readOnly')}</em>}
               </label>
               {renamable && x.taken && picked.includes(x.name) && (
                 <div className="link-as">
@@ -134,6 +155,9 @@ export function LinkForm({ header, tables, create, onClose, server = false, okKe
                 </div>
               )}
               {problem(x) && <div className="link-as"><span className="modal-error" id={`link-name-error-${i}`} role="alert" data-testid={`link-name-error-${x.name}`}>{t(`link.error.${problem(x)}`, { names: nameOf(x) })}</span></div>}
+              {pickKeys && x.readOnly && !!x.keyFields?.length && picked.includes(x.name) && (
+                <KeyFields name={x.name} fields={x.keyFields} value={keys[x.name] ?? []} disabled={busy} onChange={(v) => { setKeys((k) => ({ ...k, [x.name]: v })); setError(null); }} />
+              )}
               {(x.unsupported || !!x.skipped?.length) && <div className="link-notes muted" id={`link-notes-${i}`}>
               {x.unsupported && <p data-testid={`link-unsupported-${x.name}`}>{t('link.unsupported', { reason: t(`designError.${x.unsupported}`) })}</p>}
               {!!x.skipped?.length && <p data-testid={`link-skipped-${x.name}`}>{t(skippedKey ?? 'link.server.skipped', { names: x.skipped.join(', ') })}</p>}

@@ -8,7 +8,7 @@ export const WRITE_CHANNELS: ReadonlySet<string> = new Set([
   CH.relationsSave, CH.relationsDelete, CH.relationsSaveLayout,
   CH.objectsSave, CH.objectsRename, CH.objectsDelete, CH.objectsCopy, CH.objectsSetDescription, CH.autoCorrectApplyProperties,
   CH.importRun, CH.importExcelRun, CH.linkText, CH.linkExcel, CH.importSaveSpec, CH.importDeleteSpec, CH.exchangeSavedImportSave, CH.exchangeSavedImportDelete,
-  CH.linksCreate, CH.linksRelink, CH.linksConvert, CH.linksCreateServer, CH.linksRelinkServer, CH.migrateRun, CH.migrateImport, CH.odbcLink, CH.accessImportRun,
+  CH.linksCreate, CH.linksRelink, CH.linksConvert, CH.linksCreateServer, CH.linksRelinkServer, CH.linksSetKey, CH.migrateRun, CH.migrateImport, CH.odbcLink, CH.accessImportRun,
   CH.baseCompact, CH.baseSaveStartup, CH.baseSetSortOrder, CH.baseSaveNavOptions, CH.baseSaveTheme, CH.baseApplyTheme, CH.webAppPublish, CH.serveSaveWhitelist,
   CH.resourcesAdd, CH.resourcesReplace, CH.resourcesRemove,
 ]);

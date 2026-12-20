@@ -117,11 +117,11 @@ import { withSource, withTarget } from './db/copy-source';
 import type { CopyListing, CopyNeed, CopyOptions, CopyResult, CopySelection } from '../shared/copy-objects';
 import { isWritable, isZip, LinkedSources, sourceKindOf, type SourceConn } from './links/connections';
 import {
-  addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setLinkSheet, setServerDesign, serverSourceFor, sourceRows,
+  addFileLinks, addLinks, addOdbcLinks, addServerLinks, findLink, ODBC, isLinkName, linkRows, relinkFileRows, relinkRows, patchLinkMeta, setPickedKey, relinkServerRows, removeLink, resolveSourcePath, setLinkDescription, setLinkSheet, setServerDesign, serverSourceFor, sourceRows,
   type ExcelLinkProps, type LinkRow, type SourceRow, type TextLinkProps,
 } from './links/store';
 import { CONNECTORS, isServerKind, type ConnectorRegistry } from './connectors/registry';
-import { linkedAs, type Connection, type Connector, type NativeResult, type RemoteTable, type ServerKind } from './connectors/connector';
+import { keyFields, linkedAs, type Connection, type Connector, type NativeResult, type RemoteTable, type ServerKind } from './connectors/connector';
 import { isLost, RemoteSources } from './connectors/remote-sources';
 import {
   degradedSource, fieldNames, remoteAutoLookup, remoteDelete, remoteHasValue, remoteInsert, remotePageSource, remoteSaveSource, remoteTableRef, remoteUpdate, rowSourceOf,
@@ -243,6 +243,14 @@ function withLinkSheet(d: TableDesign, link: LinkRow): TableDesign {
 }
 /** What one export holds: what ends its copies (a stopped or failed export). */
 interface ExportOwn { closers: Array<() => void> }
+
+/** `t` under the key its user picked; a field that cannot be one, or twice: bc:invalidArgument. */
+const withPickedKey = (t: RemoteTable, key: string[]): RemoteTable => {
+  const can = keyFields(t.design);
+  if (!key.every((k) => can.includes(k)) || new Set(key).size !== key.length) throw new Error('bc:invalidArgument');
+  return { ...t, key, picked: true };
+};
+const keyRefusal = (name: string, no: 'null' | 'duplicate'): LinkResult => ({ ok: false, reason: no === 'null' ? 'keyNull' : 'keyDuplicate', names: [name] });
 
 export class Session {
   private db: DatabaseSync | null = null;
@@ -813,9 +821,9 @@ export class Session {
   private remoteTable(l: LinkRow, s: SourceRow): RemoteTable {
     const fields = this.cachedFields(l);
     if (!fields || !l.server) throw new Error(`bc:linkUnavailable|unsupportedKind|${this.serverLabel(s) || l.name}`); // no label: the link's name (M9)
-    const { schema, key, skipped, version, meta } = l.server;
+    const { schema, key, skipped, version, meta, picked } = l.server;
     return { name: l.name, remote: l.remote, ...(schema !== undefined ? { schema } : {}), design: withMetadata({ name: l.name, fields }, meta), key, skipped,
-      ...(version !== undefined ? { version } : {}) };
+      ...(version !== undefined ? { version } : {}), ...(picked ? { picked } : {}) };
   }
   /** The write sequence moves for a write to a server source (PF6): a read-only front-end refuses it (ReadOnlyError), except for the web server (G1), whose front-end is
    *  read-only by design and whose write goes to the server alone. */
@@ -1123,7 +1131,8 @@ export class Session {
     if (s && isServerKind(kind)) { // no risk: C3's location risks are a file's (a share, a synchronized folder)
       const d = this.serverParams(s);
       return { name: l.name, sourceId: l.sourceId, kind, path: d?.label ?? '', state: d && this.cachedFields(l) ? 'ok' : 'unsupportedKind', ...(d ? { params: d.params } : {}),
-        remote: l.remote, ...(l.server?.schema ? { schema: l.server.schema } : {}) };
+        remote: l.remote, ...(l.server?.schema ? { schema: l.server.schema } : {}),
+        ...(l.server && (l.server.picked || !l.server.key.length) ? { key: l.server.key, keyFields: keyFields({ name: l.name, fields: l.server.fields }) } : {}) };
     }
     const c = conn();
     const state = c.db && !isTableName(c.db, cacheTable(l)) ? 'missingTable' : c.state;
@@ -1479,12 +1488,14 @@ export class Session {
     const tables = this.offered(await this.remote.probe(connector, p, password === '' ? null : { user, password }, (c) => c.tables())); // no password: the key's (B1)
     return { key: connector.key(p), label: connector.label(p), tables: tables.map((t) => ({
       name: t.name, remote: t.remote, ...(t.schema !== undefined ? { schema: t.schema } : {}), taken: false, readOnly: t.key.length === 0,
+      ...(t.key.length === 0 && !t.unsupported ? { keyFields: keyFields(t.design) } : {}),
       ...(t.skipped.length ? { skipped: t.skipped } : {}), ...(t.unsupported ? { unsupported: t.unsupported } : {}),
     })) };
   }
   /** Links `names`, names inspectServer offered, of the server `params` with their designs (R6), on the key's credential. A name
-   *  the front-end uses refuses them all (nameExists); one the server no longer offers: missingTables. */
-  async createServerLinks(kind: ServerKind, params: unknown, names: string[]): Promise<LinkResult> {
+   *  the front-end uses refuses them all (nameExists); one the server no longer offers: missingTables. `keys` (issue #13): the fields picked
+   *  to identify a row, by name of `names`, for a view or a table without a primary key; one with a Null or shared by two rows refuses all. */
+  async createServerLinks(kind: ServerKind, params: unknown, names: string[], keys: Record<string, string[]> = {}): Promise<LinkResult> {
     const front = this.writeDb();
     const { connector, p } = this.connectorOf(kind, params);
     const tables = this.offered(await this.remote.probe(connector, p, null, (c) => c.tables()));
@@ -1494,7 +1505,29 @@ export class Session {
     const picked = wanted.map((n) => tables.find((t) => !t.unsupported && t.name === n));
     const missing = wanted.filter((_, i) => !picked[i]);
     if (missing.length) return { ok: false, reason: 'missingTables', names: missing };
-    addServerLinks(front, kind, p, picked as RemoteTable[]);
+    const linked = (picked as RemoteTable[]).map((t) => (!t.key.length && Object.hasOwn(keys, t.name) && keys[t.name]!.length ? withPickedKey(t, keys[t.name]!) : t));
+    const refused = await this.remote.probe(connector, p, null, async (c) => {
+      for (const t of linked) { const no = t.picked ? await c.keyProblem(t) : null; if (no) return keyRefusal(t.name, no); }
+      return null;
+    });
+    if (refused) return refused;
+    addServerLinks(this.writeDb(), kind, p, linked);
+    return { ok: true };
+  }
+  /** Issue #13: the fields that identify a row of link `name` (a view, a table without a primary key): writable then; none: read-only again.
+   *  Refused when a row has a Null in them or two rows share them. */
+  async setLinkKey(name: string, key: string[]): Promise<LinkResult> {
+    this.writeDb();
+    const r = this.remoteOf(name);
+    if (!r) throw new Error('bc:notFound');
+    const { picked, ...t } = this.remoteTable(r.link, r.source);
+    if (t.key.length && !picked) throw new Error('bc:invalidArgument'); // the server's own key
+    if (key.length) {
+      const next = withPickedKey(t, key);
+      const no = await this.remote.run(r.source.id, (c) => c.keyProblem(next), true);
+      if (no) return keyRefusal(r.link.name, no);
+    }
+    setPickedKey(this.writeDb(), r.link.name, key);
     return { ok: true };
   }
   /** Relink (R9) to the server `params`: `names` keep their names and move there with its designs, each one's table (same schema and

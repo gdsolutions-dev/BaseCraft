@@ -1064,6 +1064,7 @@
       "passThroughLost": "De verbinding met de server is tijdens de pass-through-query verbroken; het is niet bekend of de query is voltooid.",
       "serverError_connection": "De verbinding met de server is verbroken tijdens het opslaan; het is niet bekend of het opslaan is gelukt. Vernieuw (Start › Vernieuwen) voordat u het opnieuw probeert.",
       "serverError_notWritten": "De server heeft de record in '{{detail}}' niet opgeslagen: een trigger, regel of beveiligingsbeleid van de tabel heeft deze genegeerd.",
+      "serverError_keyNotUnique": "Meerdere records van ‘{{detail}}’ hebben nu dezelfde waarden in de velden die ze moeten identificeren: er is niets geschreven. Kies andere velden in Koppelingsbeheer.",
       "serverError": "De server heeft de bewerking geweigerd: {{detail}}"
     },
     "op": {
@@ -5119,6 +5120,8 @@
       "nameExists": "Deze namen worden al gebruikt in deze database: {{names}}.",
       "nameInvalid": "Deze namen zijn ongeldig: {{names}}.",
       "missingTables": "Deze tabellen staan niet meer in het bestand: {{names}}.",
+      "keyNull": "Sommige records hebben geen waarde in de velden die ze moeten identificeren: {{names}}. Kies andere velden. Er is niets gewijzigd.",
+      "keyDuplicate": "Meerdere records hebben dezelfde waarden in de velden die ze moeten identificeren: {{names}}. Kies andere velden of voeg er een toe. Er is niets gewijzigd.",
       "self": "Een database kan niet aan zichzelf worden gekoppeld.",
       "readOnly": "De database is alleen-lezen geopend."
     },
@@ -5152,6 +5155,7 @@
       "timeout": "Time-out van query's (s)",
       "connect": "Verbinding maken",
       "readOnly": "geen primaire sleutel: alleen-lezen",
+      "keyFields": "Velden die elke record identificeren (geen: alleen-lezen)",
       "skipped": "niet-gekoppelde kolommen: {{names}}",
       "noTables": "Deze server bevat geen tabel die u kunt lezen.",
       "missingTables": "De server bevat niet: {{names}}. Er is niets gewijzigd."
@@ -5206,6 +5210,7 @@
     "shared": "Gedeeld gegevensbestand",
     "refresh": "Vernieuwen",
     "relink": "Bron wijzigen…",
+    "key": "Unieke recordaanduiding…",
     "close": "Sluiten",
     "missingTables": "Het gekozen bestand bevat niet: {{names}}. Er is niets gewijzigd."
   },

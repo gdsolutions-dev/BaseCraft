@@ -7,12 +7,12 @@ import type { DeleteResult } from '../../../shared/api';
 import type { SqlValue } from '../../../shared/coerce';
 import type { FieldDef } from '../../../shared/field-types';
 import type { BoundColumn } from '../../../shared/query/bind';
-import { CERTIFICATE_ERRORS, equalities, fitsBigint, linkedAs, neverUnsent, type Connection, type Credentials, type FieldError, type ReadPlan, type RemoteConflict, type RemoteTable, type RemoteWrite } from '../connector';
+import { CERTIFICATE_ERRORS, equalities, fitsBigint, keyNotUnique, linkedAs, neverUnsent, type Connection, type Credentials, type FieldError, type ReadPlan, type RemoteConflict, type RemoteTable, type RemoteWrite } from '../connector';
 import { pgColumnType, pgCreateTable, pgFinishTable, pgForeignKey, pgInsertRows } from './ddl';
 import { pgKey, pgLabel, type PgParams } from './params';
 import { pgCondition, pgIdent, pgNumber, type PgExprCtx, type PgParam } from './sql-expr';
 import { parseRowToken, rowToken } from '../token';
-import { castOf, pgPlan, present, type PgPlan } from './sql-query';
+import { castOf, pgPlan, present, rowVersion, type PgPlan } from './sql-query';
 import { pgDecode, ptProps, remoteTable, type PgColumn } from './types';
 
 // R13: the server's text for every type but these, which pg parses (numbers that fit a double, booleans): int8, numeric,
@@ -147,9 +147,12 @@ const planValues = (x: Pick<PgPlan, 'params'>) => x.params.map((q: PgParam) => s
 const tokenOf = (names: string[], keys: unknown[], v: unknown): string | null =>
   keys.length && v != null && keys.every((k) => typeof k === 'string') ? rowToken(names, keys as string[], String(v)) : null;
 const tableSql = (t: RemoteTable) => `${t.schema !== undefined ? `${pgIdent(t.schema)}.` : ''}${pgIdent(t.remote)}`;
-/** A table's fields in design order, then its key as text and xmin (R4): what every write returns. A keyless table (a view:
+/** The table as a write names it: under a picked key, with the alias the row's digest needs. */
+const target = (t: RemoteTable) => (t.picked ? `${tableSql(t)} AS t0` : tableSql(t));
+const versionSql = (t: RemoteTable) => (t.picked ? rowVersion(t, 't0') : 'xmin::text');
+/** A table's fields in design order, then its key as text and its version (xmin, or a picked key's digest) (R4): what every write returns. A keyless table (a view:
  *  read-only, its insert reached only through the API) returns no xmin, which a view does not have. */
-const outputs = (t: RemoteTable) => [...t.design.fields.map((f) => pgIdent(f.name)), ...t.key.map((k) => `${pgIdent(k)}::text`), ...(t.key.length ? ['xmin::text'] : [])].join(', ');
+const outputs = (t: RemoteTable) => [...t.design.fields.map((f) => pgIdent(f.name)), ...t.key.map((k) => `${pgIdent(k)}::text`), ...(t.key.length ? [versionSql(t)] : [])].join(', ');
 const decoded = (t: RemoteTable, row: unknown[]) => {
   const n = t.design.fields.length;
   return { values: t.design.fields.map((fd, i) => pgDecode(fd, row[i])), ref: tokenOf(t.key, row.slice(n, n + t.key.length), row[n + t.key.length]) };
@@ -299,12 +302,26 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
       throw e;
     }
   };
+  /** Issue #13: each of `keys` of a picked key must name one row, read just before the write.
+   *  ponytail: a second row added by someone between this read and the write is not seen; count in the statement itself if one shows up. */
+  const oneRowEach = async (t: RemoteTable, keys: string[][]) => {
+    if (!t.picked) return;
+    const cols = t.key.map(pgIdent).join(', ');
+    const tuples = keys.map((k, i) => `(${k.map((_, j) => `$${i * t.key.length + j + 1}`).join(', ')})`).join(', ');
+    if ((await exec(`SELECT 1 FROM ${tableSql(t)} WHERE (${cols}) IN (${tuples}) GROUP BY ${cols} HAVING count(*) > 1 LIMIT 1`, keys.flat())).length) throw keyNotUnique(t);
+  };
   const where = (t: RemoteTable) => t.key.map((k, j) => `${pgIdent(k)} = $${j + 1}`).join(' AND ');
   return {
     tables: () => read('true', []),
     async table(t) {
       const found = (await read('n.nspname = $1 AND c.relname = $2', [t.schema ?? 'public', t.remote]))[0];
       return found ? linkedAs(found, t.name) : null; // the link keeps its name
+    },
+    async keyProblem(t) {
+      const cols = t.key.map(pgIdent);
+      const [row] = await exec(`SELECT CASE WHEN EXISTS (SELECT 1 FROM ${tableSql(t)} WHERE ${cols.map((c) => `${c} IS NULL`).join(' OR ')}) THEN 'null'
+        WHEN EXISTS (SELECT 1 FROM ${tableSql(t)} GROUP BY ${cols.join(', ')} HAVING count(*) > 1) THEN 'duplicate' END`);
+      return (row![0] as 'null' | 'duplicate' | null);
     },
     plan: (r) => ({ pg: pgPlan(r, collation), cols: r.query.columns } satisfies Plan as unknown as ReadPlan),
     async count(pl) {
@@ -324,7 +341,7 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
       if ('errors' in w) return { ok: false, errors: w.errors };
       const into = w.cols.length ? ` (${w.cols.map((fd) => pgIdent(fd.name)).join(', ')}) VALUES (${w.cols.map((_, i) => `$${i + 1}`).join(', ')})` : ' DEFAULT VALUES';
       return write(t, w.cols, async () => {
-        const [row] = await exec(`INSERT INTO ${tableSql(t)}${into} RETURNING ${outputs(t)}`, w.cols.map((fd) => sent(values[fd.name]!, fd.props.type === 'yesNo')));
+        const [row] = await exec(`INSERT INTO ${target(t)}${into} RETURNING ${outputs(t)}`, w.cols.map((fd) => sent(values[fd.name]!, fd.props.type === 'yesNo')));
         if (!row) throw notWritten(t);
         for (const fd of w.cols) if (fd.props.type === 'autoNumber' && values[fd.name] !== null) { const s = pgSyncSequence(t, fd, Number(values[fd.name])); await exec(s.sql, s.params); }
         return { ok: true as const, ...decoded(t, row) };
@@ -338,14 +355,15 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
       const w = written(t, values);
       if ('errors' in w) return { ok: false, errors: w.errors };
       const set = w.cols.map((fd, i) => `${pgIdent(fd.name)} = $${keys.length + i + 1}`).join(', ');
-      const xmin = `xmin = $${keys.length + w.cols.length + 1}::xid`;
+      const at1 = `$${keys.length + w.cols.length + 1}`, same = t.picked ? `${versionSql(t)} = ${at1}` : `xmin = ${at1}::xid`;
       // nothing to write: the version checked only (UPDATE … SET k = k would refuse a GENERATED ALWAYS key)
-      const sql = set ? `UPDATE ${tableSql(t)} SET ${set} WHERE ${where(t)} AND ${xmin} RETURNING ${outputs(t)}`
-        : `SELECT ${outputs(t)} FROM ${tableSql(t)} WHERE ${where(t)} AND ${xmin}`;
+      const sql = set ? `UPDATE ${target(t)} SET ${set} WHERE ${where(t)} AND ${same} RETURNING ${outputs(t)}`
+        : `SELECT ${outputs(t)} FROM ${target(t)} WHERE ${where(t)} AND ${same}`;
       return write(t, w.cols, async (): Promise<RemoteWrite | RemoteConflict> => {
+        if (set) await oneRowEach(t, [keys]);
         const [row] = await exec(sql, [...keys, ...w.cols.map((fd) => sent(values[fd.name]!, fd.props.type === 'yesNo')), version]);
         if (row) return { ok: true, ...decoded(t, row) };
-        const [now] = await exec(`SELECT ${outputs(t)} FROM ${tableSql(t)} WHERE ${where(t)}`, keys); // F12: absent, or its new token
+        const [now] = await exec(`SELECT ${outputs(t)} FROM ${target(t)} WHERE ${where(t)}`, keys); // F12: absent, or its new token
         if (!now) return { ok: false, conflict: 'deleted' };
         const d = decoded(t, now);
         if (d.ref === ref) throw notWritten(t); // same version: the server skipped the row (a changed conflict would loop)
@@ -363,6 +381,7 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
       try {
         if (many) await exec('BEGIN');
         for (const ks of chunks) {
+          await oneRowEach(t, ks);
           const tuples = ks.map((k, i) => `(${k.map((_, j) => `$${i * t.key.length + j + 1}`).join(', ')})`).join(', ');
           count += (await exec(`DELETE FROM ${tableSql(t)} WHERE (${cols}) IN (${tuples}) RETURNING 1`, ks.flat())).length;
         }
@@ -377,7 +396,7 @@ export async function openPg(p: PgParams, c: Credentials): Promise<Connection> {
     },
     async find(t, where, limit, lock, exact) {
       const c = exact ? exactCondition(t, where, 1) : findCondition(t, where, collation, 1);
-      const rs = await exec(`SELECT ${outputs(t)} FROM ${tableSql(t)} WHERE ${c.sql} LIMIT $${c.params.length + 1}${lock ? ' FOR UPDATE' : ''}`, [...planValues(c), limit]);
+      const rs = await exec(`SELECT ${outputs(t)} FROM ${target(t)} WHERE ${c.sql} LIMIT $${c.params.length + 1}${lock ? ' FOR UPDATE' : ''}`, [...planValues(c), limit]);
       return rs.map((r) => decoded(t, r));
     },
     async transaction(fn) {

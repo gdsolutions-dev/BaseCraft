@@ -992,6 +992,7 @@
       "passThroughLost": "La connexion au serveur a été perdue pendant la requête SQL direct ; on ne sait pas si elle a abouti.",
       "serverError_connection": "La connexion au serveur a été perdue pendant l’enregistrement ; on ne sait pas s’il a abouti. Actualisez (Accueil › Actualiser) avant de réessayer.",
       "serverError_notWritten": "Le serveur n’a pas enregistré l’enregistrement dans « {{detail}} » : un déclencheur, une règle ou une stratégie de sécurité de la table l’a ignoré.",
+      "serverError_keyNotUnique": "Plusieurs enregistrements de « {{detail}} » ont maintenant les mêmes valeurs dans les champs choisis pour les identifier : rien n’a été écrit. Choisissez d’autres champs dans le Gestionnaire de tables liées.",
       "serverError": "Le serveur a refusé l’opération : {{detail}}",
       "invalidQuery_unknownFunction": "Cette requête n’est pas valide : la fonction {{name}} n’existe pas.",
       "invalidQuery_subqueryRows": "Une sous-requête renvoie plus d’un enregistrement alors qu’une seule valeur est attendue.",
@@ -5016,6 +5017,7 @@
       "timeout": "Délai d’expiration des requêtes (s)",
       "connect": "Connexion",
       "readOnly": "sans clé primaire : lecture seule",
+      "keyFields": "Champs qui identifient chaque enregistrement (aucun : lecture seule)",
       "skipped": "colonnes non liées : {{names}}",
       "noTables": "Ce serveur ne contient aucune table que vous pouvez lire.",
       "missingTables": "Le serveur ne contient pas : {{names}}. Rien n’a été modifié."
@@ -5037,6 +5039,8 @@
       "nameExists": "Ces noms sont déjà utilisés dans cette base : {{names}}.",
       "nameInvalid": "Ces noms ne sont pas valides : {{names}}.",
       "missingTables": "Ces tables ne sont plus dans le fichier : {{names}}.",
+      "keyNull": "Des enregistrements n’ont pas de valeur dans les champs choisis pour les identifier : {{names}}. Choisissez d’autres champs. Rien n’a été modifié.",
+      "keyDuplicate": "Plusieurs enregistrements ont les mêmes valeurs dans les champs choisis pour les identifier : {{names}}. Choisissez d’autres champs, ou ajoutez-en un. Rien n’a été modifié.",
       "self": "Une base ne peut pas être liée à elle-même.",
       "readOnly": "La base est ouverte en lecture seule."
     }
@@ -5070,6 +5074,7 @@
     "shared": "Fichier de données partagé",
     "refresh": "Actualiser",
     "relink": "Modifier la source…",
+    "key": "Identificateur unique…",
     "close": "Fermer",
     "missingTables": "Le fichier choisi ne contient pas : {{names}}. Rien n’a été modifié."
   },

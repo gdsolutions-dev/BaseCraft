@@ -56,6 +56,8 @@ export interface LinkInfo { /** A server source: values its last read could not 
   params?: Record<string, unknown>;
   /** The table's name in its file or on its server, when it differs from the link's (a server link always: G6, its schema too, for the constraint script). */
   remote?: string; schema?: string;
+  /** Issue #13, a server's view or table without a primary key: the fields picked to identify a row ([]: read-only) and the fields that can be. */
+  key?: string[]; keyFields?: string[];
   /** Refresh Link of a server link that failed otherwise (a timeout, a refusal): the `bc:` error, its state cannotConnect. */
   error?: string }
 /** A table of a file to link and the name it gets here (0.9.1): `remote` is its name in the file. */
@@ -69,11 +71,11 @@ export interface LinkFileInfo { kind: 'basecraft' | 'sqlite' | 'access'; takenNa
  *  appended (never one the front-end uses: `taken` stays false, the field is LinkForm's); `remote` and `schema`, the server's table;
  *  readOnly: no primary key; skipped: columns BaseCraft does not link; unsupported: the DesignErrorCode that keeps it from being linked. */
 export interface ServerLinkInfo { key: string; label: string;
-  tables: { name: string; remote: string; schema?: string; taken: boolean; readOnly: boolean; skipped?: string[]; unsupported?: string }[] }
-/** nameExists (R2) and missingTables (R9) list the names; self: the file is the front-end itself; unsupportedKind (C4 relink):
+  tables: { name: string; remote: string; schema?: string; taken: boolean; readOnly: boolean; /** readOnly: the fields that can identify a row (issue #13) */ keyFields?: string[]; skipped?: string[]; unsupported?: string }[] }
+/** keyNull, keyDuplicate: the fields picked to identify a row have a Null, or are shared by two rows. nameExists (R2) and missingTables (R9) list the names; self: the file is the front-end itself; unsupportedKind (C4 relink):
  *  tables the server holds that BaseCraft cannot link. */
 /** `notes`: tables read when linked whose values could not all be kept (`changed` left empty): the dialog says so. */
-export type LinkResult = { ok: true; notes?: ImportedTable[] } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind'; names: string[] };
+export type LinkResult = { ok: true; notes?: ImportedTable[] } | { ok: false; reason: 'nameExists' | 'nameInvalid' | 'missingTables' | 'self' | 'readOnly' | 'unsupportedKind' | 'keyNull' | 'keyDuplicate'; names: string[] };
 export interface ReconcileReport {
   addedTables: string[];
   removedTables: string[];
@@ -558,6 +560,7 @@ export const CH = {
   linksInspectServer: 'bc:links:inspectServer',
   linksCreateServer: 'bc:links:createServer',
   linksRelinkServer: 'bc:links:relinkServer',
+  linksSetKey: 'bc:links:setKey',
   linksCanRemember: 'bc:links:canRemember',
   migrateRun: 'bc:migrate:run', // progress: importProgress
   migrateImport: 'bc:migrate:import', // R17, the same progress
@@ -1040,8 +1043,10 @@ export interface BasecraftApi {
     /** C4 Task 12, the server link dialog: logs in with `params`' user and `password` (a refused login rejects
      *  bc:linkUnavailable|needsLogin|<key>, never prompts) and lists the server's tables; the login is then kept as `login`'s. */
     inspectServer(kind: ServerKind, params: unknown, password: string, remember: boolean): Promise<ServerLinkInfo>;
-    /** Links `names`, ServerLinkInfo's offered names, of the server `params` (logged in by inspectServer). */
-    createServer(kind: ServerKind, params: unknown, names: string[]): Promise<LinkResult>;
+    /** Links `names`, ServerLinkInfo's offered names, of the server `params` (logged in by inspectServer); `keys`: by name, the fields picked to identify a row (issue #13). */
+    createServer(kind: ServerKind, params: unknown, names: string[], keys?: Record<string, string[]>): Promise<LinkResult>;
+    /** The fields that identify a row of a server link without a primary key, [] for none (read-only). */
+    setKey(name: string, key: string[]): Promise<LinkResult>;
     /** Relink (R9) of server links: `names` move to the server `params`, which must hold each one's table (else nothing changes). */
     relinkServer(names: string[], kind: ServerKind, params: unknown): Promise<LinkResult>;
     /** G2: whether « Mémoriser le mot de passe » can store on this workstation (a keyring exists). */

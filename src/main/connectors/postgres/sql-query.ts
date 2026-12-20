@@ -6,13 +6,15 @@ import type { Expr } from '../../../shared/expr/ast';
 import { sameName, type FieldProps, type FieldType } from '../../../shared/field-types';
 import type { FromItem, SelectQuery } from '../../../shared/query/ast';
 import { exprType, type BoundParam, type BoundQuery, type BoundSelect, type BoundSource, type ResolvedRef } from '../../../shared/query/bind';
-import type { ReadRequest } from '../connector';
+import type { ReadRequest, RemoteTable } from '../connector';
 import { pgCondition, pgIdent, pgNumber, pgOrderKeys, pgValue, type PgExprCtx, type PgFrag, type PgParam } from './sql-expr';
 
 /** The statements of a read: `rows` takes $a (limit) and $b (offset) as its last two parameters. Output: c0…cn, then with
  *  `version` k0…km (key texts: the inner select's key values, `::text` in the outer one, R15) and v (xmin::text); `keys`: the
  *  key table's key column names (none without `version`), which each row's token names.
  *  bc:serverNotSupported|crosstab|topPercent|actionQuery|other|postgresql, bc:serverFunction|…, bc:missingParameter||<name>. */
+/** A row's version in alias `a`: xmin, or under a picked key (a view has no xmin) a digest of the whole row: any change of it is a conflict, as with xmin. */
+export const rowVersion = (t: RemoteTable, a: string): string => (t.picked ? `pg_catalog.md5((${a}.*)::pg_catalog.text)` : `${a}.xmin::text`);
 export interface PgPlan { rows: string; count: string; params: PgParam[]; columns: number; keys: string[]; version: boolean }
 
 /** What Task 9 marks on a field whose PostgreSQL type the expression generator cannot read as is (sql-expr's `resolve`
@@ -153,7 +155,7 @@ export function pgPlan(r: ReadRequest, collation: string | null): PgPlan {
     if (keyed) {
       const a = lvl.alias.get(keyed)!;
       if (m.keys) keysOf(qb).forEach((k, j) => cols.push({ sql: `${a}.${keyed.kind === 'table' ? pgIdent(k) : `"k${j}"`} AS "k${j}"`, params: [] }));
-      if (m.version) cols.push({ sql: `${a}.${keyed.kind === 'table' ? 'xmin::text' : '"v"'} AS "v"`, params: [] });
+      if (m.version) cols.push({ sql: `${keyed.kind === 'table' ? rowVersion(r.tables(keyed.name), a) : `${a}."v"`} AS "v"`, params: [] });
     }
     let top = '';
     if (q.top) {

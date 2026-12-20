@@ -114,6 +114,20 @@ test('Esc held cancels the job outside an editor; not in an editor, not under a 
   } finally { await app.close(); }
 });
 
+test('Esc held in an editor since before the line came: the job goes on', async () => {
+  const { app, page } = await launchApp({ args: [seed()], env: { BASECRAFT_REGION: 'fr-FR' } });
+  try {
+    await spyCancel(app);
+    await page.evaluate(() => { const i = document.createElement('input'); document.body.appendChild(i); i.focus(); });
+    await page.keyboard.down('Escape');
+    await tell(app, [job('a', { kind: 'query', cancellable: true, done: 1, total: 10 })]);
+    await expect(page.getByTestId('export-job-name')).toBeVisible();
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(60); await page.keyboard.down('Escape'); }
+    await page.keyboard.up('Escape');
+    expect(await cancelled(app)).toEqual([]);
+  } finally { await app.close(); }
+});
+
 test('a job that takes the window (Compact): veil, status bar alive, focus on Cancel, Esc once cancels, a click blinks the line, nothing else answers', async () => {
   const { app, page } = await launchApp({ args: [seed()], env: { BASECRAFT_REGION: 'fr-FR' } });
   try {

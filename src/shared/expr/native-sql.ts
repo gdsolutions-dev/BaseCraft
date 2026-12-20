@@ -69,8 +69,8 @@ export function nativeOf(e: Expr, ctx: SqlCompileCtx, as: 'truth' | 'value'): Na
         return { c: 'text', sql: s, ascii: [`(${s} IS NULL OR (${s} NOT GLOB '*[^ -~]*' AND length(${s}) = length(CAST(${s} AS BLOB))))`], parts: 1 };
       }
       case 'dateTime': {
-        // the stored shape and a real date (datetime() renormalizes an impossible one), from 1899-12-30: there a serial grows with the instant, so the order of the texts is the order of the dates
-        g(`(${s} IS NULL OR (typeof(${s}) = 'text' AND ${s} >= '1899-12-30 00:00:00' AND ${s} GLOB ${CANON_SHAPE} AND datetime(${s}) = ${s}))`);
+        // the stored shape and a real date (datetime() renormalizes an impossible one, and hour 24 only with a modifier: '2025-03-05 24:00:00' is no date for the evaluator), from 1899-12-30: there a serial grows with the instant, so the order of the texts is the order of the dates
+        g(`(${s} IS NULL OR (typeof(${s}) = 'text' AND ${s} >= '1899-12-30 00:00:00' AND ${s} GLOB ${CANON_SHAPE} AND datetime(${s}, '+0 seconds') = ${s}))`);
         return { c: 'date', sql: s };
       }
       default: return no();

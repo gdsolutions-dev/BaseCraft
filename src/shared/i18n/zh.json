@@ -1059,6 +1059,7 @@
       "passThroughLost": "传递查询期间与服务器的连接丢失；不知道查询是否已完成。",
       "serverError_connection": "保存时与服务器的连接已断开，无法确定是否已保存。请先刷新 (开始 › 刷新) 再重试。",
       "serverError_notWritten": "服务器未将记录保存到“{{detail}}”：表的触发器、规则或安全策略忽略了它。",
+      "serverError_keyNotUnique": "“{{detail}}”中现在有多条记录在所选标识字段中的值相同：未写入任何内容。请在链接表管理器中选择其他字段。",
       "serverError": "服务器拒绝了该操作：{{detail}}"
     },
     "op": {
@@ -5063,6 +5064,8 @@
       "nameExists": "此数据库中已使用这些名称：{{names}}。",
       "nameInvalid": "这些名称无效：{{names}}。",
       "missingTables": "这些表已不在文件中：{{names}}。",
+      "keyNull": "某些记录在所选标识字段中没有值：{{names}}。请选择其他字段。未进行任何更改。",
+      "keyDuplicate": "多条记录在所选标识字段中的值相同：{{names}}。请选择其他字段或再添加一个。未进行任何更改。",
       "self": "数据库不能链接到自身。",
       "readOnly": "数据库以只读方式打开。"
     },
@@ -5096,6 +5099,7 @@
       "timeout": "查询超时（秒）",
       "connect": "连接",
       "readOnly": "无主键：只读",
+      "keyFields": "标识每条记录的字段（无：只读）",
       "skipped": "未链接的列：{{names}}",
       "noTables": "此服务器上没有你可以读取的表。",
       "missingTables": "服务器不包含：{{names}}。未更改任何内容。"
@@ -5150,6 +5154,7 @@
     "shared": "共享数据文件",
     "refresh": "刷新",
     "relink": "更改源(C)…",
+    "key": "唯一记录标识符…",
     "close": "关闭",
     "missingTables": "所选文件不包含：{{names}}。未更改任何内容。"
   },

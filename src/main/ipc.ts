@@ -45,7 +45,7 @@ import { askRunAttachment, askStopExports, e2e, pickAttachmentPaths, pickAttachm
 import { compactOnClose, whileCompacting } from './compact-on-close';
 import { CloseVeto } from './close-veto';
 import {
-  copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
+  copyOptions, copySelection, basePath, excelOutputPath, checkExcelTarget, checkWriteTarget, revealable, fileIn, freeName, NAMED_FILE, bad, cells, cellRows, updateItems, transactionOp, definition, exportSource, exportSpec, markupFormat, serverExportRequest, savedExport, savedImport, fieldFilters, importPath, importPlan, importSpec, linkFields, linkColumns, sheetOrNull, boolOrNull, importSpecOrNull, linkKindOrUndefined, linkPath, splitPath, reportBody, bareFileName, accessPassword, accessStructure, exportKeepDir, exportQueries, exportDesigns, exportRelink, backEndPlan, exportMacros, odbcRequest, serverKey, serverKind, serverParams, migrateRequest, loginUser, bool, unlockPath, nameList, keyList, linkPicks, objectKind, objectKindOrAll, pageRequest, relation,
   relationsLayout, columnWidths, sheetLayoutArg, relationsListOptions, saveRequest, lookupName, nameArg, printRequest, sourcePageRequest, chartDataRequest, domainRequest, sourceRef, sourceSaveRequest, expectedValues, clipboardText, spellWords, hyperlinkUrl, autoLookupRequest, rowRef, rowRefs, description, queryRef, queryParams, runActionOptions, startupOptions, webAppArg, navOptionsArg, navSaveArgs, themeArg, themeApplyArgs, resourceNameArg, resourceNamesArg, pictureDataUrlArg, iconBytes, settingValue, nameChanges, propertyTargetsArg, dataMacrosArg, uint, textOutputPath, importReadPath,
 } from './ipc-validate';
 import type { ImportTexts } from './import/text-import';
@@ -1493,10 +1493,13 @@ export function registerIpc(getMainWindow: () => BrowserWindow | null): void {
     if (password !== '') { credentials.set(info.key, { user: params.user, password }, remember); pushed.add(info.key); } // db-host keeps the dialog's accepted login too
     return info;
   });
-  handle(CH.linksCreateServer, (k, p, n) => {
+  handle(CH.linksCreateServer, (k, p, n, y) => {
     const kind = serverKind(k); const params = serverParams(kind, p); const names = nameList(n);
-    return tableOp(() => need().createServerLinks(kind, params, names));
+    if (y === null || typeof y !== 'object' || Array.isArray(y)) throw bad();
+    const keys = Object.fromEntries(Object.entries(y).map(([name, key]) => [name, keyList(key)]));
+    return tableOp(() => need().createServerLinks(kind, params, names, keys));
   });
+  handle(CH.linksSetKey, (n, k) => { const name = lookupName(n), key = keyList(k); return tableOp(() => need().setLinkKey(name, key)); });
   handle(CH.linksRelinkServer, (n, k, p) => {
     const names = nameList(n); const kind = serverKind(k); const params = serverParams(kind, p);
     return tableOp(() => need().relinkServer(names, kind, params));

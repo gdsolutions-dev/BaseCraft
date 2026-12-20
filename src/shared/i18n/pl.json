@@ -1074,6 +1074,7 @@
       "passThroughLost": "Połączenie z serwerem zostało utracone podczas zapytania przekazującego; nie wiadomo, czy zostało ukończone.",
       "serverError_connection": "Połączenie z serwerem zostało utracone podczas zapisywania; nie wiadomo, czy zapis się powiódł. Odśwież (Narzędzia główne › Odśwież) przed ponowną próbą.",
       "serverError_notWritten": "Serwer nie zapisał rekordu w „{{detail}}”: wyzwalacz, reguła lub zasada zabezpieczeń tabeli go zignorowała.",
+      "serverError_keyNotUnique": "Kilka rekordów „{{detail}}” ma teraz te same wartości w polach wybranych do ich identyfikacji: nic nie zostało zapisane. Wybierz inne pola w Menedżerze tabel połączonych.",
       "serverError": "Serwer odrzucił operację: {{detail}}"
     },
     "op": {
@@ -5231,6 +5232,8 @@
       "nameExists": "Te nazwy są już używane w tej bazie danych: {{names}}.",
       "nameInvalid": "Te nazwy są nieprawidłowe: {{names}}.",
       "missingTables": "Tych tabel nie ma już w pliku: {{names}}.",
+      "keyNull": "Niektóre rekordy nie mają wartości w polach wybranych do ich identyfikacji: {{names}}. Wybierz inne pola. Nic nie zostało zmienione.",
+      "keyDuplicate": "Kilka rekordów ma te same wartości w polach wybranych do ich identyfikacji: {{names}}. Wybierz inne pola lub dodaj kolejne. Nic nie zostało zmienione.",
       "self": "Baza danych nie może być połączona sama ze sobą.",
       "readOnly": "Baza danych jest otwarta tylko do odczytu."
     },
@@ -5264,6 +5267,7 @@
       "timeout": "Limit czasu zapytań (s)",
       "connect": "Połącz",
       "readOnly": "brak klucza podstawowego: tylko do odczytu",
+      "keyFields": "Pola identyfikujące każdy rekord (brak: tylko do odczytu)",
       "skipped": "niepołączone kolumny: {{names}}",
       "noTables": "Ten serwer nie zawiera tabel, które możesz odczytać.",
       "missingTables": "Serwer nie zawiera: {{names}}. Nic nie zostało zmienione."
@@ -5318,6 +5322,7 @@
     "shared": "Udostępniony plik danych",
     "refresh": "Odśwież",
     "relink": "Zmień źródło…",
+    "key": "Unikatowy identyfikator rekordu…",
     "close": "Zamknij",
     "missingTables": "Wybrany plik nie zawiera: {{names}}. Nic nie zostało zmienione."
   },

@@ -417,7 +417,8 @@ export function buildRows() {
     const season = [0.6, 0.7, 1, 1.3, 1.5, 1.5, 1.4, 1.3, 1.1, 0.9, 0.8, 1.2][month];
     const n = Math.round((5 + rand() * 4) * growth * season * (d.getUTCDay() === 0 ? 0.5 : 1));
     for (let k = 0; k < n; k++) {
-      const store = chance(0.3), c = store ? rnd(420) : 420 + rnd(1180), cust = customers[c];
+      // the last 12 individuals never order, whatever the build day (qryCustomersWithoutOrders is never empty)
+      const store = chance(0.3), c = store ? rnd(420) : 420 + rnd(1180 - 12), cust = customers[c];
       const age = (TODAY - t) / DAY;
       const StatusID = age > 20 ? (chance(0.015) ? 6 : chance(0.01) ? 4 : 5) : age > 10 ? (chance(0.2) ? 3 : 5) : age > 7 ? 2 : 1;
       const ShipMethodID = store ? (cust.CountryCode === 'US' ? 5 : 3) : cust.CountryCode === 'US' || cust.CountryCode === 'CA' ? 1 : 3;

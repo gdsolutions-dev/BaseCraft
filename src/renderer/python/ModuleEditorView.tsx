@@ -25,7 +25,7 @@ import { ModuleFindBody } from './ModuleFindDialog';
 import { procedureAt, procedures, type Procedure } from './module-search';
 import { pythonErrorText, showPythonError } from './PythonErrorDialog';
 import { PythonError, pythonHost } from './python-host';
-import { moduleSavedByUser } from '../designer/code-module';
+import { moduleSavedByUser, registerOpenModule } from '../designer/code-module';
 import './module-editor.css';
 
 type SyntaxError = { line: number; col: number; message: string; text?: string };   // text: a runtime error, already worded (R10)
@@ -225,6 +225,21 @@ function ModuleEditor({ tab, tabs, readOnly, dispatch, initial, vba }: DocViewPr
     const r = await modal.confirm({ titleKey: 'module.saveFirstTitle', messageKey: 'module.saveFirst', params: { name: live.current.tab.name }, buttons: ['yes', 'no', 'cancel'] });
     return r === 'no' || (r === 'yes' && (await save()) !== null);
   };
+
+  /** The whole text becomes `source`: only what differs is replaced (one undoable edit). */
+  const replaceText = (source: string) => {
+    const ev = view.current!, old = ev.state.doc.toString(), next = source.replace(/\r\n?/g, '\n');
+    let from = 0;
+    while (from < old.length && old[from] === next[from]) from++;
+    if (old !== next) ev.dispatch({ changes: { from, to: old.length, insert: next.slice(from) }, userEvent: 'input' });
+  };
+  // A new or read-only module is not written from a designer: the first has no object yet, the second is refused by the save.
+  const openRef = useRef({ replaceText, save, settled });
+  openRef.current = { replaceText, save, settled };
+  useEffect(() => (tab.isNew || readOnly ? undefined : registerOpenModule({
+    name: () => live.current.tab.name, text: () => view.current?.state.doc.toString() ?? '', replace: (s) => openRef.current.replaceText(s),
+    save: async () => { await openRef.current.settled(); return (await openRef.current.save()) !== null; },
+  })), [tab.id, tab.isNew, readOnly]);
 
   /** Convert VBA to Python: the result goes into the editor as one edit (Ctrl+Z undoes it) and is saved with the converter's exports. */
   const convert = async () => {

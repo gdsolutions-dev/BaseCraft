@@ -6,7 +6,7 @@ import { api } from '../bridge'
 import { askConvertOptions } from '../macro/ConvertMacrosDialog'
 import { listFunctions } from '../python/function-index'
 import type { ModalApi } from '../shell/Modal'
-import { saveModuleSource } from './code-module'
+import { moduleText, saveModuleSource } from './code-module'
 import { convertEventMacros } from './convert-events'
 
 export async function convertObjectMacros(a: { kind: 'form' | 'report'; name: string; doc: DesignDoc; readOnly: boolean; modal: ModalApi; edit(apply: (d: DesignDoc) => DesignDoc): void }): Promise<void> {
@@ -15,7 +15,7 @@ export async function convertObjectMacros(a: { kind: 'form' | 'report'; name: st
   if (a.readOnly) { await modal.confirm({ titleKey: 'dialog.errorTitle', messageKey: 'dialog.op.readOnly', buttons: ['ok'] }); return }
   const module = codeBehindModule(kind, name)
   const found = (await api.objects.list('module')).find((m) => sameName(m.name, module))
-  const existing = found ? ((await api.objects.get('module', found.name)).definition as { source?: string } | null)?.source ?? '' : `# Code of the ${kind} ${name}\n`
+  const existing = found ? await moduleText(found.name) : `# Code of the ${kind} ${name}\n`
   const probe = convertEventMacros(a.doc, kind, existing, { errorHandling: false, comments: false }, { moduleOf: () => null })
   if (!probe) { await message('macro.convertEvents.none'); return }
   const options = await askConvertOptions(modal)
@@ -23,7 +23,7 @@ export async function convertObjectMacros(a: { kind: 'form' | 'report'; name: st
   const fns = await listFunctions()
   const out = convertEventMacros(a.doc, kind, existing, options, { moduleOf: (f) => { const x = fns.find((y) => sameName(y.fn, f)); return x ? { module: x.module, fn: x.fn } : null } })!
   if (out.converted) {
-    await saveModuleSource(found?.name ?? module, out.source)
+    if (!(await saveModuleSource(found?.name ?? module, out.source))) return
     a.edit(out.edit)
   }
   await message('macro.convertEvents.done', { object: name, count: out.converted, module: found?.name ?? module })

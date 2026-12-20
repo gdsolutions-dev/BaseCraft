@@ -76,6 +76,63 @@ test('Convert Macros to Python on a form: the embedded macro becomes a procedure
   } finally { await app.close() }
 })
 
+test('Convert Macros to Python adds to the module that exists, open in its editor', async () => {
+  test.setTimeout(240_000)
+  const { app, page } = await launchApp({ env: { BASECRAFT_REGION: 'fr-FR' }, args: [base()] })
+  try {
+    await design(page, 'FMacro')
+    await page.getByTestId('cmd-viewCode').click()   // creates Form_FMacro, opens it
+    await expect(page.getByTestId('module-editor')).toBeVisible({ timeout: 60_000 })
+    await page.getByTestId('doc-tab-form-FMacro').click()
+    await page.getByTestId('cmd-convertMacros').click()
+    await page.getByTestId('convert-macros-ok').click()
+    await expect(page.getByTestId('modal')).toContainText('Form_FMacro', { timeout: 120_000 })
+    await page.getByTestId('modal-btn-ok').click()
+    expect((await getModule(page, 'Form_FMacro')).source).toMatch(/Code of the form FMacro[\s\S]*def cmdM_Click\(\):/)
+    await page.getByTestId('doc-tab-module-Form_FMacro').click()
+    await expect(page.locator('.cm-content')).toContainText('def cmdM_Click():')
+  } finally { await app.close() }
+})
+
+// Issue #9: the second event of a form whose module exists already was refused (bc:nameExists)
+test('a second event procedure goes into the module that exists, its tab closed or open with unsaved text', async () => {
+  test.setTimeout(240_000)
+  const { app, page } = await launchApp({ env: { BASECRAFT_REGION: 'fr-FR' }, args: [base()] })
+  const build = async (event: string) => {
+    await page.getByTestId('doc-tab-form-FVide').click()
+    await page.getByTestId('sheet-tab-event').click()
+    await page.getByTestId(`prop-${event}`).fill('[Event Procedure]')
+    await page.getByTestId(`prop-${event}`).press('Enter')
+    await page.getByTestId(`prop-${event}-build`).click()
+    await expect(page.getByTestId('module-editor')).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId('modal')).toHaveCount(0)
+  }
+  try {
+    await design(page, 'FVide')
+    await page.getByTestId('ctl-cmdX').click()
+    await build('OnClick')
+    await expect(page.locator('.cm-bc-error-line')).toContainText('def cmdX_Click(')
+    await page.getByTestId('doc-tab-close-module-Form_FVide').click()
+    await expect(page.getByTestId('module-editor')).toHaveCount(0)
+
+    await page.getByTestId('sheet-object').selectOption('doc')
+    await build('OnLoad')   // the module exists, closed
+    await expect(page.locator('.cm-bc-error-line')).toContainText('def Form_Load(')
+    expect((await getModule(page, 'Form_FVide')).source).toMatch(/def cmdX_Click\(\):[\s\S]*def Form_Load\(\):/)
+
+    await page.locator('.cm-content').click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type('# garde')
+    await build('OnOpen')   // open, with text not saved yet
+    await expect(page.locator('.cm-bc-error-line')).toContainText('def Form_Open(')
+    await page.keyboard.press('Control+s')
+    await expect(page.getByTestId('doc-tab-module-Form_FVide')).not.toContainText('•', { timeout: 60_000 })
+    const m = await getModule(page, 'Form_FVide')
+    expect(m.source).toMatch(/def cmdX_Click\(\):[\s\S]*def Form_Load\(\):[\s\S]*# garde[\s\S]*def Form_Open\(\):/)
+    expect(m.exports.map((e) => e.name)).toEqual(['cmdX_Click', 'Form_Load', 'Form_Open'])
+  } finally { await app.close() }
+})
+
 const modules = (page: Page) => page.evaluate(() => (window as unknown as { basecraft: BasecraftApi }).basecraft.objects.list('module')).then((l) => l.map((m) => m.name).sort())
 const nav = async (page: Page, item: string, cmd: string, name?: string) => {
   await page.getByTestId(item).click({ button: 'right' })

@@ -223,7 +223,7 @@ function Shell() {
         : a.isNew || a.embedded ? undefined : tabs.find((x) => isDoc(x, a.kind, a.name));
       // a macro's Open with args in the same view reads the records again: the record being edited is saved (or asked) first;
       // in Dialog mode an open form is only activated (R12)
-      const reload = a.type === 'open' && !!a.args;
+      const reload = a.type === 'open' && !!a.args && a.kind !== 'module';   // a module's args are a line to show: its text stays, nothing to save
       const activateOnly = a.type === 'open' && !!tab && dialogActivates(tab, a.args);
       const target = a.type === 'open' && tab ? reopenMode(tab, a.mode) : a.mode;
       const modeChanges = !!tab && !activateOnly && tab.mode !== target;

@@ -71,7 +71,8 @@ beforeAll(() => {
   const b = db.prepare('INSERT INTO "B" ("aid", "x") VALUES (?, ?)');
   // a REAL passes the CHECK range of an integer column: 7.5 and -5.5 among the integers
   for (let i = 0; i < 300; i++) b.run(pick([null, 7, 7.5, 9, -5, -5.5, 2147483647, -2147483648, int(-20, 400)]), pick([null, int(-5, 5)]));
-  for (const id of [7n, 9n, BIG, BIG + 1n]) db.prepare('INSERT INTO "C" ("id") VALUES (?)').run(id);
+  // C: small keys; two AutoNumbers beyond 2^53 (exact in SQLite, rounded by the bc_* path) are autonumber-join.test.ts' own case
+  for (const id of [7n, 9n, 50n, 300n]) db.prepare('INSERT INTO "C" ("id") VALUES (?)').run(id);
   const x = db.prepare('INSERT INTO "X" ("extInt", "t") VALUES (?, ?)');
   for (let i = 0; i < 300; i++) x.run(pick<SqlValue | bigint>([null, 7, 9, '7', ' 9', 'abc', 7.5, BIG + 1n, int(-20, 400)]), pick(['a', 'A', null]));
   // D: indexed Long Integer k (Nulls, the CHECK bounds, a REAL), a Byte, a Date/Time of every stored shape (see the Date/Time test)
@@ -101,7 +102,7 @@ const CASES: [string, 'native' | 'bc', Record<string, SqlValue>?][] = [
   // beyond the brief
   ['SELECT * FROM A WHERE id = [p]', 'bc', { p: '7' }], // a text value
   ['PARAMETERS [q] Long; SELECT * FROM B WHERE aid = [q] AND x Is Not Null', 'native', { q: -5 }],
-  ['SELECT * FROM A INNER JOIN C ON A.id = C.id', 'bc' /* two AutoNumbers beyond 2^53 */],
+  ['SELECT * FROM A INNER JOIN C ON A.id = C.id', 'native' /* two AutoNumbers: SQLite's exact integers */],
   ['SELECT * FROM A WHERE id = 9007199254740991', 'native'],
   ['SELECT * FROM A WHERE id = 9007199254740993', 'bc' /* not a safe integer */],
   ['SELECT * FROM A INNER JOIN B ON B.aid = A.n AND A.txt = "a" AND 7 = 7', 'native' /* 7.5 = 7.5 on both paths */],
@@ -137,7 +138,7 @@ const CASES: [string, 'native' | 'bc', Record<string, SqlValue>?][] = [
   ['SELECT * FROM D WHERE b <= k', 'native'],
   ['SELECT * FROM A WHERE id >= 9007199254740991', 'native' /* AutoNumber against a safe literal: rounding is monotone */],
   ['SELECT * FROM A WHERE id > 7 AND id <= 9007199254740991', 'native'],
-  ['SELECT * FROM A INNER JOIN C ON A.id < C.id', 'bc' /* AutoNumber against AutoNumber */],
+  ['SELECT * FROM A INNER JOIN C ON A.id < C.id', 'native' /* AutoNumber against AutoNumber */],
   ['SELECT * FROM A INNER JOIN B ON A.id >= B.aid AND A.n < 8', 'native'],
   ['SELECT * FROM X WHERE extInt >= 7', 'bc'],
   ['SELECT * FROM X WHERE extInt <> 7 AND t Is Not Null', 'bc'],
@@ -215,7 +216,7 @@ const CASES: [string, 'native' | 'bc', Record<string, SqlValue>?][] = [
   ['SELECT * FROM D WHERE Not (k = 5 Or k = 7)', 'bc'],
   ['SELECT * FROM D WHERE k = 5 Or k Between b And 7', 'bc'],
   ['SELECT * FROM A WHERE id = 7 Or id = 9007199254740991 Or n = 9', 'native'],
-  ['SELECT * FROM A INNER JOIN C ON A.id = C.id Or A.id = 7', 'bc' /* AutoNumber against AutoNumber */],
+  ['SELECT * FROM A INNER JOIN C ON A.id = C.id Or A.id = 7', 'native' /* AutoNumber against AutoNumber */],
   ['SELECT * FROM A INNER JOIN B ON A.id = B.aid Or B.x = 1', 'native'],
   ['SELECT * FROM A LEFT JOIN B ON A.id = B.aid Or A.id = 9', 'native'],
   ['SELECT * FROM A LEFT JOIN B ON (A.id = B.aid And B.x > 0) Or (A.n = B.x And A.id > 7)', 'native'],
@@ -246,7 +247,7 @@ it('native SQL is emitted only under the invariant', () => {
   expect(shape('SELECT * FROM A WHERE n > 7 AND txt Like "a*" ORDER BY id').sql).toMatch(/WHERE \+"a0"\."n" > \? AND bc_(truth|fxt)\(/); // sorted: ties follow the read order, so no index
   expect(shape('SELECT Count(*) AS c FROM A WHERE n > 7 AND txt Like "a*"').sql).toMatch(/WHERE "a0"\."n" > \? AND bc_(truth|fxt)\(/); // an exact total: the index serves
   expect(shape('SELECT * FROM A WHERE id = [p]', true, { p: '7' }).sql).not.toMatch(/"id" = \?/);
-  expect(shape('SELECT * FROM A INNER JOIN C ON A.id = C.id').sql).not.toMatch(/"id" = "a1"/);
+  expect(shape('SELECT * FROM A INNER JOIN C ON A.id = C.id').sql).toMatch(/"id" = "a1"/);
   expect(shape('SELECT * FROM A WHERE id = 9007199254740993').sql).not.toMatch(/"id" = \?/);
   expect(shape('SELECT * FROM A INNER JOIN B ON A.id = B.aid', false).sql).not.toMatch(/"id" = /);
   const del = compileAction(bindQuery(parseSql('DELETE FROM B WHERE aid = 7'), catalog), {}, { locale: 'fr-FR' });

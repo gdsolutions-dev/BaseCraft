@@ -104,8 +104,9 @@ export function build(lang) {
   A.query(Q.stat, t('Number of tasks per status (source of a chart).', 'Nombre de tâches par statut (source d\'un graphique).'), `SELECT [${F.status}], Count(*) AS [${F.tasks}] FROM [${Q.detail}] GROUP BY [${F.status}]`);
   A.query(Q.gantt, t('Tasks with a text bar: dots for the weeks since the project start, blocks for the weeks of the task.', 'Tâches avec une barre en texte : des points pour les semaines depuis le début du projet, des blocs pour les semaines de la tâche.'),
     `SELECT [${F.project}], [${F.task}], [${F.assigneeName}], [${F.start}], [${F.due}], [${F.status}], String(Int(DateDiff("d", [${F.pstart}], [${F.start}]) / 7), "·") & String(Int(DateDiff("d", [${F.start}], [${F.due}]) / 7) + 1, "█") AS [${F.bar}] FROM [${Q.detail}]`);
-  const board = (name, st, extra = '') => A.query(name, t(`Tasks "${st}" for the board.`, `Tâches « ${st} » pour le tableau.`), `SELECT [${F.task}], [${F.assigneeName}], [${F.due}], [${F.late}], [${F.priority}] FROM [${Q.detail}] WHERE [${F.status}] = "${st}"${extra}`);
-  board(Q.b1, ST.todo, ` AND [${F.start}] <= Date() + 14`); board(Q.b2, ST.doing); board(Q.b3, ST.review); board(Q.b4, ST.done, ` AND [${F.due}] >= Date() - 10`);
+  const board = (name, st, extra = '', top = '') => A.query(name, t(`Tasks "${st}" for the board.`, `Tâches « ${st} » pour le tableau.`), `SELECT ${top}[${F.task}], [${F.assigneeName}], [${F.due}], [${F.late}], [${F.priority}] FROM [${Q.detail}] WHERE [${F.status}] = "${st}"${extra}`);
+  // Done: the ten latest, not a window before today (a window empties some days after the build).
+  board(Q.b1, ST.todo, ` AND [${F.start}] <= Date() + 14`); board(Q.b2, ST.doing); board(Q.b3, ST.review); board(Q.b4, ST.done, ` ORDER BY [${F.due}] DESC, [${F.taskId}] DESC`, 'TOP 10 ');
   A.query(Q.projTasks, t('Open tasks of a project (subform source).', 'Tâches d\'un projet (source de sous-formulaire).'), `SELECT [${F.projectId}], [${F.task}], [${F.assigneeName}], [${F.status}], [${F.due}], [${F.late}] FROM [${Q.detail}]`);
   A.direct(Q.cross, `TRANSFORM Count(*) AS [${F.tasks}] SELECT [${F.assigneeName}] FROM [${Q.detail}] GROUP BY [${F.assigneeName}] PIVOT [${F.status}]`, t('Tasks of each person by status: a crosstab.', 'Tâches de chaque personne par statut : une analyse croisée.'), 'lists');
 
@@ -113,8 +114,8 @@ export function build(lang) {
   const num = { TextAlign: 'right' };
   const lateRule = (f = F.late) => ({ FormatConditions: fc({ op: 'greaterEqual', a: '1', ...alert }) });
   A.sub({ name: N.subTasks, desc: t('Tasks of a project (subform)', 'Tâches d\'un projet (sous-formulaire)'), source: query(Q.projTasks), order: F.due,
-    cols: [[t('Task', 'Tâche'), F.task, 6], [t('Assignee', 'Assigné'), F.assigneeName, 3.4], [t('Status', 'Statut'), F.status, 2.6], [t('Due', 'Échéance'), F.due, 2.4, { Format: 'shortDate' }], [t('Days late', 'Jours de retard'), F.late, 2, { ...num, FormatConditions: fc({ op: 'greaterEqual', a: '1', ...alert }) }]] });
-  const boardCols = [[t('Task', 'Tâche'), F.task, 4.2], [t('Due', 'Échéance'), F.due, 1.8, { Format: 'shortDate', FormatConditions: fc({ op: 'expression', a: `[${F.late}] > 0`, ...alert }) }]];
+    cols: [[t('Task', 'Tâche'), F.task, 5.8], [t('Assignee', 'Assigné'), F.assigneeName, 3.4], [t('Status', 'Statut'), F.status, 2.6], [t('Due', 'Échéance'), F.due, 2.4, { Format: 'shortDate' }], [t('Days late', 'Jours de retard'), F.late, 2, { ...num, FormatConditions: fc({ op: 'greaterEqual', a: '1', ...alert }) }]] });
+  const boardCols = [[t('Task', 'Tâche'), F.task, 2.9], [t('Due', 'Échéance'), F.due, 1.8, { Format: t('mm/dd', 'dd/mm'), FormatConditions: fc({ op: 'expression', a: `[${F.late}] > 0`, ...alert }) }]];
   [Q.b1, Q.b2, Q.b3, Q.b4].forEach((q, i) => A.sub({ name: N.b[i], desc: t('Board column (subform)', 'Colonne du tableau (sous-formulaire)'), source: query(q), order: F.due, cols: boardCols }));
   A.card({ name: N.task, desc: t('Enter or update a task', 'Saisir ou mettre à jour une tâche'), tbl: T.tasks, title: t('Task', 'Tâche'), sub: t('What, who, when: the status moves the task across the board', 'Quoi, qui, quand : le statut déplace la tâche sur le tableau'),
     items: [fld(F.task, t('Task', 'Tâche'), 17.6),
@@ -131,9 +132,9 @@ export function build(lang) {
   // the status board: four columns of tasks
   {
     const W = 24, g = S.gutter, cw = (W - 2 * g - 0.9) / 4, titles = [ST.todo, ST.doing, ST.review, ST.done];
-    const counts = [`[${F.status}]='${ST.todo}'`, `[${F.status}]='${ST.doing}'`, `[${F.status}]='${ST.review}'`, `[${F.status}]='${ST.done}' AND [${F.due}]>=Date()-10`];
+    const counts = [`[${F.status}]='${ST.todo}'`, `[${F.status}]='${ST.doing}'`, `[${F.status}]='${ST.review}'`, `[${F.status}]='${ST.done}'`];
     const controls = titles.flatMap((ti, i) => [
-      k.ctl('textBox', `txtBoardHead${i}`, g + i * (cw + 0.3), 0.2, cw, 0.8, { ControlSource: `="${ti} · " & DCount("*","${Q.detail}","${counts[i]}")`, FontName: S.fontHead, FontSize: 12, FontWeight: 'bold', ForeColor: S.accent, BorderStyle: 'transparent', BackStyle: 'transparent' }),
+      k.ctl('textBox', `txtBoardHead${i}`, g + i * (cw + 0.3), 0.2, cw, 0.8, { ControlSource: i === 3 ? `="${ti} · " & IIf(DCount("*","${Q.detail}","${counts[i]}") > 10, 10, DCount("*","${Q.detail}","${counts[i]}"))` : `="${ti} · " & DCount("*","${Q.detail}","${counts[i]}")`, FontName: S.fontHead, FontSize: 12, FontWeight: 'bold', ForeColor: S.accent, BorderStyle: 'transparent', BackStyle: 'transparent' }),
       k.ctl('subform', `sub${i}`, g + i * (cw + 0.3), 1.1, cw, 13, { SourceObject: N.b[i], BorderStyle: 'solid', BorderColor: S.panelBorder })]);
     A.form({ op: 'form.create', name: N.board, layout: 'doc', description: t('Status board: tasks by status, late ones highlighted', 'Tableau d\'avancement : les tâches par statut, celles en retard en évidence'),
       doc: k.formDoc(null, W, [k.header(2.5, k.title(t('Status board', 'Tableau d\'avancement'), W, t('To do, in progress, in review and recently done; late tasks stand out', 'À faire, en cours, en revue et terminées récemment ; les tâches en retard ressortent'))), k.detail(15, controls),

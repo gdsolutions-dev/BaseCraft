@@ -53,6 +53,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "bench:battery": "node scripts/run-ts.mjs tests/bench/battery/run.ts",
+    "bench:perf": "node scripts/run-ts.mjs tests/bench/battery/run.ts --track",
     "build": "electron-vite build",
     "build:cli": "vite build -c vite.cli.config.ts",
     "build:webclient": "vite build -c vite.web.config.ts",

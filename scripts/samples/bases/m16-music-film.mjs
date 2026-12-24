@@ -86,9 +86,9 @@ export function build(lang) {
 
   // --- Forms ---
   const stat = (name) => ({ kind: 'comboBox', name, props: { RowSourceType: 'valueList', RowSource: Object.values(ST).join(';'), ColumnCount: 1 } });
-  A.subForm(A.hidden, FORM.subT, t('Tracks of an album (subform).', 'Titres d\'un album (sous-formulaire).'), table(T.trk), [[t('No.', 'N°'), F.no, 1.4, A.right], [t('Title', 'Titre'), F.name, 6], [t('Seconds', 'Secondes'), F.sec, 2.4, A.right]]);
+  A.subForm(A.hidden, FORM.subT, t('Tracks of an album (subform).', 'Titres d\'un album (sous-formulaire).'), table(T.trk), [[t('No.', 'N°'), F.no, 1, A.right], [t('Title', 'Titre'), F.name, 5], [t('Seconds', 'Secondes'), F.sec, 2, A.right]]);
   {
-    const op = listForm(k, FORM.subA, t('Artists of an album (subform).', 'Artistes d\'un album (sous-formulaire).'), table(T.aa), [[t('Artist', 'Artiste'), F.rid, 4.2], [t('Role', 'Rôle'), F.role, 3.2]]);
+    const op = listForm(k, FORM.subA, t('Artists of an album (subform).', 'Artistes d\'un album (sous-formulaire).'), table(T.aa), [[t('Artist', 'Artiste'), F.rid, 4.2], [t('Role', 'Rôle'), F.role, 3]]);
     const cell = op.doc.sections.find((x) => x.kind === 'detail').controls[0]; cell.kind = 'comboBox';   // the cell shows the artist name, not the id
     Object.assign(cell.props, { RowSourceType: 'tableQuery', RowSource: `SELECT [${F.rid}], [${F.artist}] FROM [${T.art}] ORDER BY [${F.artist}]`, ColumnCount: 2, ColumnWidths: '0;2400', BoundColumn: 1, LimitToList: true });
     A.form(A.hidden, op);

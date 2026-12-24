@@ -86,7 +86,7 @@ export function build(lang) {
   const SC = (src) => ({ ...one, FormatConditions: fc(bad(`[${src}]<10`), warn(`[${src}]<12`)) });
 
   // --- Forms ---
-  sublist(FRM.sub, t('The grades of a student (subform)', 'Les notes d\'un élève (sous-formulaire)'), query(Q.detail), [[t('Date', 'Date'), F.gDate, 2.6, { Format: 'shortDate' }], [t('Subject', 'Matière'), F.subName, 5], [t('Term', 'Trimestre'), F.termName, 3], [t('Score', 'Note'), F.score, 2, SC(F.score)], [t('Weight', 'Poids'), F.weight, 1.8, num]]);
+  sublist(FRM.sub, t('The grades of a student (subform)', 'Les notes d\'un élève (sous-formulaire)'), query(Q.detail), [[t('Date', 'Date'), F.gDate, 2.6, { Format: 'shortDate' }], [t('Subject', 'Matière'), F.subName, 4.6], [t('Term', 'Trimestre'), F.termName, 3], [t('Score', 'Note'), F.score, 2, SC(F.score)], [t('Weight', 'Poids'), F.weight, 1.8, num]]);
   entry(FRM.stu, t('Student file with the grades and the report card', 'Dossier de l\'élève avec ses notes et son bulletin'), table(T.stu), t('Students', 'Élèves'), t('Identity, class and every grade; print the report card for this student', 'Identité, classe et toutes les notes ; imprimez le bulletin de cet élève'),
     [fld(F.stuId, t('No.', 'N°'), 2, { name: 'txtStudentID', props: { Locked: true, TabStop: false } }), fld(F.first, t('First name', 'Prénom'), 5.6), fld(F.last, t('Last name', 'Nom'), 5.6), combo(F.clsId, t('Class', 'Classe'), 3, `SELECT ${F.clsId}, ${F.clsName} FROM ${T.cls} ORDER BY ${F.clsName}`),
       fld(F.birth, t('Born', 'Naissance'), 3.4, { props: shortDate }), fld(F.email, t('Email', 'Courriel'), 7), x.chk(F.active, t('Active', 'Actif'), 3)],

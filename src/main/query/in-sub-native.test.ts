@@ -53,7 +53,8 @@ beforeAll(() => {
   for (const id of ids) a.run(id, pick(['a', 'b', null]), pick([null, -5, 7, 7.5, 9, int(-5, 60), int(-5, 60)]));
   const b = db.prepare('INSERT INTO "B" ("aid", "x") VALUES (?, ?)');
   for (let i = 0; i < 80; i++) b.run(pick([null, 7, 7.5, 9, -5, int(-5, 60)]), pick([null, int(-3, 3)]));
-  for (const id of [7n, 9n, BIG, BIG + 1n]) db.prepare('INSERT INTO "C" ("id") VALUES (?)').run(id);
+  // C: small keys; two AutoNumbers beyond 2^53 (exact in SQLite, rounded by the bc_* path) are autonumber-join.test.ts' own case
+  for (const id of [7n, 9n, 50n, 300n]) db.prepare('INSERT INTO "C" ("id") VALUES (?)').run(id);
   db.prepare('INSERT INTO "D" ("d") VALUES (?)').run('2025-03-01 00:00:00');
   const x = db.prepare('INSERT INTO "X" ("extInt", "t") VALUES (?, ?)');
   for (let i = 0; i < 80; i++) x.run(pick<SqlValue | bigint>([null, 7, 9, '7', 'abc', 7.5, BIG + 1n, int(-5, 60)]), pick(['a', null]));
@@ -98,9 +99,9 @@ const CASES: [string, 'native' | 'bc', Record<string, SqlValue>?][] = [
   ['SELECT * FROM A WHERE n In (SELECT aid FROM B WHERE aid In (SELECT id FROM A))', 'native'],
   ['SELECT * FROM A WHERE [p] In (SELECT aid FROM B)', 'bc', { p: '7' }],
   ['SELECT * FROM A WHERE [p] In (SELECT aid FROM B)', 'bc', { p: 7.5 }],
+  ['SELECT * FROM A WHERE id In (SELECT id FROM C)', 'native' /* two AutoNumbers: SQLite's exact integers */],
+  ['SELECT * FROM A WHERE id Not In (SELECT id FROM C)', 'native'],
   // not native
-  ['SELECT * FROM A WHERE id In (SELECT id FROM C)', 'bc' /* two AutoNumbers beyond 2^53 */],
-  ['SELECT * FROM A WHERE id Not In (SELECT id FROM C)', 'bc'],
   ['SELECT * FROM A WHERE n In (SELECT aid + 0 FROM B)', 'bc' /* an expression */],
   ['SELECT * FROM A WHERE n In (SELECT aid FROM B GROUP BY aid)', 'bc'],
   ['SELECT * FROM A WHERE n In (SELECT Max(aid) FROM B)', 'bc'],

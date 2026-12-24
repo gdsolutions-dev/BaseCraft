@@ -59,12 +59,12 @@ export function start(lang, meta, seed) {
       x += w + 0.2;
     });
     const detail = k.detail(0.8, cells, S.panel); detail.props.AlternateBackColor = S.page;
-    push({ op: 'form.create', name, layout: 'doc', description, doc: k.formDoc(source, x, [k.header(0.9, heads), detail], { DefaultView: 'continuous', NavigationButtons: false, ...props }) }, 'hidden', name);
+    push({ op: 'form.create', name, layout: 'doc', description, doc: k.formDoc(source, x - 0.2, [k.header(0.9, heads), detail], { DefaultView: 'continuous', NavigationButtons: false, ...props }) }, 'hidden', name);
   };
   /** A page-wide list (see formHelpers.list). */
   c.list = (name, description, source, title, sub, cols, opts) => push(h.list(name, description, source, title, sub, cols, opts), 'list', name);
   /** Below a main form's fields: a heading and a subform linked by the field `link`. */
-  c.below = (heading, subName, link, rows = 5) => (top) => ({ controls: [h.kick('lblSubHead', top + 0.2, heading), h.sub('subDetail', 1.2, top + 0.9, 17.6, rows * 0.8 + 0.9, subName, link)], height: rows * 0.8 + 1.6 });
+  c.below = (heading, subName, link, rows = 5) => (top) => ({ controls: [h.kick('lblSubHead', top + 0.2, heading), h.sub('subDetail', 1.2, top + 0.9, 17.6, rows * 0.8 + 0.9, subName, link)], height: rows * 0.8 + 2 });
 
   // ---- chart pages ----
   const W = 24, g = S.gutter;

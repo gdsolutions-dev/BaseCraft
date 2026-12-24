@@ -188,7 +188,7 @@ def create_invoice():
     cols: [[t('Project', 'Projet'), F.project, 6], [t('Status', 'Statut'), F.status, 2.6], [t('Budget h', 'Budget h'), F.budget, 2.2, num], [t('Used h', 'Utilisées h'), F.used, 2.4, { ...num, Format: 'fixed', DecimalPlaces: '1' }],
       [t('% used', '% utilisé'), F.pct, 2, { ...num, FormatConditions: fc({ op: 'greaterEqual', a: '100', ...alert }) }]] });
   A.sub({ name: N.subEnt, desc: t('Time entries of a project (subform)', 'Saisies d\'un projet (sous-formulaire)'), source: query(Q.projEntries), order: `${F.workDate} DESC`,
-    cols: [[t('Date', 'Date'), F.workDate, 2.6, { Format: 'shortDate' }], [t('Consultant', 'Consultant'), F.staff, 4], [t('Hours', 'Heures'), F.hours, 1.8, num], [t('Description', 'Description'), F.desc, 6], [t('Billable', 'Facturable'), F.billable, 2.2, A.yn]] });
+    cols: [[t('Date', 'Date'), F.workDate, 2.6, { Format: 'shortDate' }], [t('Consultant', 'Consultant'), F.staff, 4], [t('Hours', 'Heures'), F.hours, 1.8, num], [t('Description', 'Description'), F.desc, 5.6], [t('Billable', 'Facturable'), F.billable, 2.2, A.yn]] });
   A.card({ name: N.entry, desc: t('Enter the time worked on a project', 'Saisir le temps travaillé sur un projet'), tbl: T.entries, title: t('Time entry', 'Saisie de temps'), sub: t('Who worked how long on which project', 'Qui a travaillé combien de temps sur quel projet'),
     items: [combo(F.projectId, t('Project', 'Projet'), 9.2, `SELECT [${F.projectId}], [${F.project}] FROM [${T.projects}] WHERE [${F.status}] <> "${ST.done}" ORDER BY [${F.project}]`, '0;6000'),
       combo(F.staffId, t('Consultant', 'Consultant'), 8, `SELECT [${F.staffId}], [${F.staff}] FROM [${T.staff}]`, '0;4400'),

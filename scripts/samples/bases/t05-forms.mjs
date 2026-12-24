@@ -109,7 +109,7 @@ export function build(lang) {
     listForm(k, SUB.patient, t('Appointments of a patient (subform)', 'Rendez-vous d\'un patient (sous-formulaire)'), query(Q.patientAppts),
       [[t('Date', 'Date'), F.apptDate, 3, { Format: 'shortDate' }], [t('Practitioner', 'Praticien'), F.pract, 3.6], [t('Reason', 'Motif'), F.reason, 4], [t('Fee', 'Honoraires'), F.fee, 2.4, { Format: 'currency', TextAlign: 'right' }], [t('Status', 'Statut'), F.status, 3]], { OrderBy: `${F.apptDate} DESC` }),
     listForm(k, SUB.pract, t('Appointments of a practitioner (subform)', 'Rendez-vous d\'un praticien (sous-formulaire)'), query(Q.practAppts),
-      [[t('Date', 'Date'), F.apptDate, 3, { Format: 'shortDate' }], [t('Patient', 'Patient'), F.patient, 5], [t('Reason', 'Motif'), F.reason, 4], [t('Fee', 'Honoraires'), F.fee, 2.4, { Format: 'currency', TextAlign: 'right' }], [t('Status', 'Statut'), F.status, 3]], { OrderBy: `${F.apptDate} DESC` }),
+      [[t('Date', 'Date'), F.apptDate, 2.6, { Format: 'shortDate' }], [t('Patient', 'Patient'), F.patient, 4.2], [t('Reason', 'Motif'), F.reason, 3.6], [t('Fee', 'Honoraires'), F.fee, 2.4, { Format: 'currency', TextAlign: 'right' }], [t('Status', 'Statut'), F.status, 2.6]], { OrderBy: `${F.apptDate} DESC` }),
   ];
   const patientCols = [[t('Last name', 'Nom'), F.last, 4.5], [t('First name', 'Prénom'), F.first, 4.5], [t('City', 'Ville'), F.city, 4], [t('Phone', 'Téléphone'), F.phone, 4], [t('Insured', 'Assuré'), F.insured, 2.4]];
   const practCols = [[t('Last name', 'Nom'), F.last, 4.5], [t('First name', 'Prénom'), F.first, 4.5], [t('Specialty', 'Spécialité'), F.specialty, 5.5], [t('Email', 'Courriel'), F.email, 7]];
@@ -157,7 +157,7 @@ export function build(lang) {
         onPage(0, k.field(F.specialty, 1.6, y + 1.4, 6, {}, t('Specialty', 'Spécialité'))),
         onPage(0, k.field(F.email, 8, y + 1.4, 8.6, {}, t('Email', 'Courriel'))),
         onPage(1, k.field(F.bio, 1.6, y + 1.4, 15, { height: 3.4 }, t('Biography', 'Biographie'))),
-        onPage(2, sub('subTabAppts', 1.6, y + 1.4, 15.2, 4.4, SUB.pract, F.practId))]) ] })),
+        onPage(2, sub('subTabAppts', 1.6, y + 1.4, 16.8, 4.4, SUB.pract, F.practId))]) ] })),
     card(sol(7), t('Solution of lesson 7: the patient card with tabs', 'Solution de la leçon 7 : la fiche patient avec onglets'), T.patients, t('Patients', 'Patients'), t('Three tabs: identity, contact and notes', 'Trois onglets : identité, contact et notes'),
       firstLast(), (y) => ({ height: 7, controls: [k.ctl('tabControl', 'tabPatient', 1.2, y + 0.2, 17.4, 6.4, { Pages: [t('Identity', 'Identité'), t('Contact', 'Contact'), 'Notes'] }, [
         onPage(0, k.field(F.birth, 1.6, y + 1.4, 5.2, { props: shortDate }, t('Birth date', 'Date de naissance'))),

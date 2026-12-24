@@ -132,7 +132,7 @@ def resolve_ticket():
   const box = (vals) => ({ kind: 'comboBox', props: { RowSourceType: 'valueList', RowSource: vals.join(';'), LimitToList: true } });
   const lateRule = { FormatConditions: fc({ op: 'greaterEqual', a: '1', ...alert }) };
   A.sub({ name: N.subCom, desc: t('Comments of a ticket (subform)', 'Commentaires d\'un ticket (sous-formulaire)'), source: query(Q.tComments), order: `${F.day}, ${F.comId}`,
-    cols: [[t('Date', 'Date'), F.day, 2.6, dmy], [t('Author', 'Auteur'), F.author, 4], [t('Comment', 'Commentaire'), F.body, 8.4], [t('Internal', 'Interne'), F.internal, 1.8, A.yn]] });
+    cols: [[t('Date', 'Date'), F.day, 2.6, dmy], [t('Author', 'Auteur'), F.author, 4], [t('Comment', 'Commentaire'), F.body, 8], [t('Internal', 'Interne'), F.internal, 1.8, A.yn]] });
   A.sub({ name: N.subTick, desc: t('Tickets of a customer (subform)', 'Tickets d\'un client (sous-formulaire)'), source: query(Q.cTickets), order: `${F.opened} DESC`,
     cols: [[t('No.', 'N°'), F.tId, 1.4, num], [t('Subject', 'Objet'), F.subject, 7], [t('Status', 'Statut'), F.status, 2.6], [t('Opened', 'Ouvert le'), F.opened, 2.6, dmy], [t('Over', 'Retard'), F.late, 1.4, { ...num, ...lateRule }]] });
   {

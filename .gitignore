@@ -23,6 +23,8 @@ samples/templates/
 samples/templates-download/
 # Wide test base built by scripts/big-table.mjs (about 2 GB): regenerate it, never commit it
 samples/BigTable*.basecraft
+# The performance base and its history (npm run bench:perf): made on each PC
+samples/perf/
 
 # Microsoft's Northwind sample: its design text stays out of the repository (the tests that read it skip without it)
 tests/fixtures/access/northwind-pivot-forms.json

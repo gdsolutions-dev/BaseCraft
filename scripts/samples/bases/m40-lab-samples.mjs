@@ -130,7 +130,7 @@ def validate_sample():
   const cmpFmt = (src) => ({ FormatConditions: fc(bad(`[${src}]='${q2(CP.bad)}'`)) });
 
   // --- Forms ---
-  sublist(FRM.subRe, t('Results of a sample (subform)', 'Résultats d\'un échantillon (sous-formulaire)'), query(Q.det), [[t('Test', 'Essai'), F.teName, 4.2], [t('Value', 'Valeur'), F.value, 2.2, { ...dec, FormatConditions: fc(bad(`[${F.flag}]=1`)) }], [t('Unit', 'Unité'), F.unit, 2.2], [t('Limits', 'Limites'), F.limits, 2.8], [t('Check', 'Contrôle'), F.cmp, 3, cmpFmt(F.cmp)]]);
+  sublist(FRM.subRe, t('Results of a sample (subform)', 'Résultats d\'un échantillon (sous-formulaire)'), query(Q.det), [[t('Test', 'Essai'), F.teName, 3.6], [t('Value', 'Valeur'), F.value, 2.2, { ...dec, FormatConditions: fc(bad(`[${F.flag}]=1`)) }], [t('Unit', 'Unité'), F.unit, 2.2], [t('Limits', 'Limites'), F.limits, 2.8], [t('Check', 'Contrôle'), F.cmp, 2.6, cmpFmt(F.cmp)]]);
   sublist(FRM.subCl, t('Samples of a client (subform)', 'Échantillons d\'un client (sous-formulaire)'), query(Q.sam), [[t('Code', 'Code'), F.code, 2.6], [t('Type', 'Type'), F.type, 2.6], [t('Received', 'Reçu'), F.rec, 2.6, { Format: 'shortDate' }], [t('Status', 'Statut'), F.status, 2.8, stFmt(F.status)], [t('Out of limits', 'Hors limites'), F.nBad, 2.4, { ...num, FormatConditions: fc(bad(`[${F.nBad}]>0`, { bold: false })) }]]);
   entry(FRM.sa, t('Sample with its results', 'Échantillon avec ses résultats'), table(T.sa), t('Sample', 'Échantillon'), t('Enter each test of the panel in the list; Validate checks that none is missing', 'Saisissez chaque essai du panel dans la liste ; Valider vérifie qu\'aucun ne manque'),
     [fld(F.saId, t('No.', 'N°'), 1.8, { name: 'txtSampleID', props: { Locked: true, TabStop: false } }), fld(F.code, t('Code', 'Code'), 2.8), combo(F.clId, t('Client', 'Client'), 5.4, `SELECT ${F.clId}, ${F.clName} FROM ${T.cl} ORDER BY ${F.clName}`),
@@ -142,7 +142,7 @@ def validate_sample():
       fld(F.on, t('Date', 'Date'), 3.4, { props: shortDate }), fld(F.value, t('Value', 'Valeur'), 3, { props: dec })]);
   entry(FRM.cl, t('Client file with its samples', 'Fiche client avec ses échantillons'), table(T.cl), t('Client', 'Client'), t('Contact and every sample sent', 'Contact et tous les échantillons envoyés'),
     [fld(F.clId, t('No.', 'N°'), 2, { name: 'txtClientID', props: { Locked: true, TabStop: false } }), fld(F.clName, t('Name', 'Nom'), 8), fld(F.email, t('Email', 'Courriel'), 7)],
-    (y) => ({ height: 5.8, controls: [kick('lblSamples', y + 0.1, t('SAMPLES', 'ÉCHANTILLONS')), subctl('subSamples', 1.2, y + 0.8, 14.2, 4.4, FRM.subCl, F.clId)] }));
+    (y) => ({ height: 5.8, controls: [kick('lblSamples', y + 0.1, t('SAMPLES', 'ÉCHANTILLONS')), subctl('subSamples', 1.2, y + 0.8, 14.4, 4.4, FRM.subCl, F.clId)] }));
   lst(FRM.openList, t('Samples waiting for validation; the oldest due dates first, late ones in red', 'Échantillons à valider ; échéances les plus anciennes d\'abord, retards en rouge'), query(Q.open), t('Open samples', 'Échantillons ouverts'), t('Late when the due date has passed', 'En retard quand l\'échéance est passée'),
     [[t('Code', 'Code'), F.code, 2.4], [t('Client', 'Client'), F.clName, 4.4], [t('Type', 'Type'), F.type, 2.4], [t('Received', 'Reçu'), F.rec, 2.4, { Format: 'shortDate' }], [t('Status', 'Statut'), F.status, 2.6, stFmt(F.status)], [t('Missing', 'Manquants'), F.miss, 2, num], [t('Due', 'Échéance'), F.dueTxt, 4, { FormatConditions: fc(bad(`[${F.late}]=1`)) }]],
     { totals: [[t('Open', 'Ouverts'), `=DCount("*","${Q.open}")`, 0.8, 3, {}]], props: { OrderBy: `${F.due}` } });

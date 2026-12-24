@@ -109,7 +109,7 @@ export function build(lang) {
     fld(F.photo, t('Photo', 'Photo'), 8, { kind: 'attachment', height: 3.2 }), fld(F.invoice, t('Invoice', 'Facture'), 8, { kind: 'attachment', height: 3.2 })]);
   c.entry(FM.room, t('A room with its items', 'Une pièce avec ses objets'), table(T.room), t('Room', 'Pièce'), t('The items kept in this room, the most valuable first', 'Les objets rangés dans cette pièce, le plus précieux d\'abord'), [
     fld(F.roomId, t('No.', 'N°'), 2, { props: { Locked: true, TabStop: false } }), fld(F.room, t('Room', 'Pièce'), 9), fld(F.floor, t('Floor', 'Étage'), 3)],
-  (top) => ({ controls: [h.kick('lblSubHead', top + 0.2, t('Items', 'Objets')), h.sub('subItems', 1.2, top + 0.9, 13, 6.4, FM.sub, F.roomId)], height: 7.8 }));
+  (top) => ({ controls: [h.kick('lblSubHead', top + 0.2, t('Items', 'Objets')), h.sub('subItems', 1.2, top + 0.9, 13.2, 6.4, FM.sub, F.roomId)], height: 7.8 }));
   c.list(FM.list, t('Every item', 'Tous les objets'), query(Q.items), t('Items', 'Objets'), t('The most valuable first; warranties already over in grey', 'Les plus précieux d\'abord ; garanties échues en gris'), [
     [t('Item', 'Objet'), F.item, 4.2, { FontWeight: 'bold' }], [t('Room', 'Pièce'), F.room, 4, ], [t('Category', 'Catégorie'), F.cat, 3, ], [t('Bought', 'Acheté'), F.bought, 2.4, { Format: 'shortDate' }], [t('Price', 'Prix'), F.price, 2.4, num], [t('Value', 'Valeur'), F.value, 2.6, num],
     [t('Warranty', 'Garantie'), F.warranty, 2.4, { Format: 'shortDate', FormatConditions: cond({ op: 'expression', a: `[${F.warranty}]<Date()`, fore: '#8a8a8a' }) }]],

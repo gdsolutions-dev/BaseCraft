@@ -1,6 +1,8 @@
 // Every long jump of a datasheet leaves its current cell in view: Ctrl+End then Ctrl+Home (record 1 current, the view back at the top),
 // the record navigator (First, Last, Go To), Page Up / Page Down, Ctrl+Up / Ctrl+Down, Home / End.
+import { DatabaseSync } from 'node:sqlite';
 import { test, expect, type Page } from '@playwright/test';
+import { saveObject } from '../../src/main/db/objects';
 import { createTable } from '../../src/main/db/schema';
 import { f, t } from '../../src/shared/test-fixtures';
 import type { ControlDef, DesignDoc } from '../../src/shared/design/model';
@@ -54,6 +56,35 @@ test('the datasheet keeps its current cell in view after every jump', async () =
     await page.keyboard.press('Home'); await inView(page);
     await page.keyboard.press('Control+End'); await at(ROWS);
     await page.keyboard.press('Control+Home'); await at(1);
+  } finally { await app.close(); }
+});
+
+// Issue #7: with no current cell, Last left the page before the first one (offset -200) to be read, and the next refresh (every interval on a
+// server link) asked for it: « The request is not valid », and the sheet was not refreshed.
+test('Last, pressed before any cell of the sheet is current: the next refresh reads the rows again without an error', async () => {
+  test.setTimeout(120_000);
+  const file = seedBase('jumps-no-cell', (db) => {
+    createTable(db, t('T', [f('Id', 'autoNumber'), f('Name', 'shortText')]));
+    db.exec(`WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<${ROWS}) INSERT INTO "T" ("Name") SELECT 'n'||n FROM s`);
+    saveObject(db, 'query', 'Q', { formatVersion: '1.0', sql: 'SELECT Id, Name FROM T;' }, null);
+  });
+  const { app, page } = await launchApp({ args: [file] });
+  try {
+    for (const item of ['nav-item-T', 'nav-item-query-Q']) {
+      await page.getByTestId(item).dblclick();
+      await expect(sheet(page).getByTestId('glide-cell-1-0')).toHaveText('1');
+      await expect(current(page)).toHaveCount(0);
+      await nav(page, 3).click();
+      await expect(input(page)).toHaveValue(String(ROWS));
+      await inView(page);
+      const other = new DatabaseSync(file, { timeout: 5000 });   // another workstation
+      other.exec(`UPDATE "T" SET "Name" = '${item}' WHERE "Id" = ${ROWS}`);
+      other.close();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.send('bc:base:dataChanged'));
+      await expect(sheet(page).getByTestId(`glide-cell-2-${ROWS - 1}`)).toHaveText(item);
+      await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
+      await page.keyboard.press('Control+w');
+    }
   } finally { await app.close(); }
 });
 

@@ -904,7 +904,8 @@ export function DatasheetView({ tab, active, readOnly, dispatch, source, params,
   const firstEditable = () => {
     const s = live.current.shape;
     const shown = orderRef.current; // a hidden field is never the one to go to
-    const rowid = s?.cache.get(live.current.selection.current?.cell[1] ?? -1)?.rowid;   // the row the cursor is on: a join field of a key-less row is writable there
+    const at = live.current.selection.current?.cell[1];
+    const rowid = at === undefined ? undefined : s?.cache.get(at)?.rowid;   // the row the cursor is on (none before a first click: no row is read, issue #7): a join field of a key-less row is writable there
     return shown.find((k) => { const x = s?.design.fields[k]; return !!x && x.props.type !== 'autoNumber' && !serverComputed(x.props) && (!s?.src || cellWritable(s.src, k, rowid)); }) ?? shown[0] ?? 0;
   };
 

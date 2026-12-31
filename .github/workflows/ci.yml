@@ -15,28 +15,31 @@ concurrency:
 
 jobs:
   ci:
-    name: ${{ matrix.os }} (${{ matrix.shard }}/4)
+    name: ${{ matrix.os }} (${{ matrix.part }}${{ matrix.part != 'unit' && matrix.part != 'package' && '/6' || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
+        # Every part is its own job and all start together: a run lasts as long as its longest part, not as their sum.
+        #   unit: typecheck and unit tests; package: benches, installers and the packaged application;
+        #   1 to 6: a sixth of the e2e suite each (over 1,200 scenarios, one worker). The 6 also stands in the job name and in the two e2e steps.
+        # 19 jobs with the web docker one: an organization on GitHub Free runs 20 at a time, and at each push CodeQL adds three (two
+        # for a minute, one for some 14 minutes). More parts than that would only wait for a free runner.
+        os: [windows-latest, ubuntu-latest]
+        part: [unit, package, '1', '2', '3', '4', '5', '6']
         # macOS (2026-11-29): build and unit tests only, no e2e or benches (owner: no interactive session); installers signed and notarized
         # where the secrets exist (2026-12-03, scripts/mac-dist.sh).
-        os: [windows-latest, ubuntu-latest, macos-latest]
-        # The e2e suite (over 1,200 scenarios, one worker) no longer fits one 90-minute job: four shards per system. Shard 1 also runs
-        # the unit tests, the benches and the installers; macOS has shard 1 only (no e2e).
-        shard: [1, 2, 3, 4]
-        exclude:
-          - { os: macos-latest, shard: 2 }
-          - { os: macos-latest, shard: 3 }
-          - { os: macos-latest, shard: 4 }
+        include:
+          - { os: macos-latest, part: unit }
+          - { os: macos-latest, part: package }
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
-    # Live PostgreSQL tests (G3), Linux only: service containers need a Linux runner, and an empty image is not started.
+    # Live PostgreSQL tests (G3), Linux only: service containers need a Linux runner, and an empty image is not started. None in the
+    # package part, which has no such test.
     services:
       postgres:
-        image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:17' || '' }}
+        image: ${{ matrix.os == 'ubuntu-latest' && matrix.part != 'package' && 'postgres:17' || '' }}
         env:
           POSTGRES_USER: basecraft
           POSTGRES_PASSWORD: basecraft
@@ -46,7 +49,7 @@ jobs:
       # Live SQL Server tests (C5 G2), Linux only, as PostgreSQL. The SA password is this CI container's only (never a
       # workstation's); it has no character the shell would read, so the health command needs no inner quotes.
       mssql:
-        image: ${{ matrix.os == 'ubuntu-latest' && 'mcr.microsoft.com/mssql/server:2022-CU26-ubuntu-22.04' || '' }}
+        image: ${{ matrix.os == 'ubuntu-latest' && matrix.part != 'package' && 'mcr.microsoft.com/mssql/server:2022-CU26-ubuntu-22.04' || '' }}
         env:
           ACCEPT_EULA: 'Y'
           MSSQL_SA_PASSWORD: BasecraftCi2026
@@ -60,10 +63,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+        if: matrix.part == 'unit'
       # A service container takes no server arguments: TLS (self-signed) and pg_stat_statements are set inside it, then it restarts.
       # ALTER SYSTEM refuses to run in a multi-statement string (an implicit transaction): one -c each.
       - name: PostgreSQL TLS and statistics
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part != 'package'
         env:
           PG: ${{ job.services.postgres.id }}
         run: |
@@ -77,63 +81,63 @@ jobs:
           for _ in $(seq 1 30); do docker exec "$PG" pg_isready -U basecraft -d basecraft_test && break; sleep 1; done
           docker exec "$PG" psql -U basecraft -d basecraft_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" -c "SHOW ssl"
       - run: npm test
-        if: matrix.shard == 1
+        if: matrix.part == 'unit'
         env:
           BASECRAFT_PG_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require' || '' }}
           BASECRAFT_MSSQL_TEST_URL: ${{ matrix.os == 'ubuntu-latest' && 'sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require' || '' }}
       # Access dates are read as wall-clock UTC: the reader must not depend on the machine's time zone.
       - name: Access reader in other time zones
-        if: runner.os == 'Linux' && matrix.shard == 1
+        if: runner.os == 'Linux' && matrix.part == 'unit'
         run: |
           TZ=America/New_York npx vitest run --configLoader runner src/main/links/access.test.ts
           TZ=Asia/Tokyo npx vitest run --configLoader runner src/main/links/access.test.ts
       - name: Install xvfb
         if: runner.os == 'Linux'
         run: sudo apt-get install -y xvfb
-      # g8-serve.spec.ts opens the base the desktop serves in a real browser.
+      # g8-serve.spec.ts opens the base the desktop serves in a real browser: it runs in the package part. On Windows the package part
+      # alone installs Chromium (--with-deps spends about 3 minutes there installing Media Foundation). On Linux the e2e parts keep
+      # the step (some 20 s): it also installs fonts the e2e have always run with.
       - name: Chromium for the served base
-        if: runner.os != 'macOS'
+        if: (runner.os == 'Linux' && matrix.part != 'unit') || (runner.os == 'Windows' && matrix.part == 'package')
         run: npx playwright install --with-deps chromium
-      # e2e writes test-results/perf-a1.json, which the strict bench reads: keep this order.
+      # g8-serve.spec.ts is left out of the e2e parts (grep also reads the file name).
       - name: e2e (Linux, under xvfb)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run e2e -- --shard=${{ matrix.shard }}/4
+        if: runner.os == 'Linux' && matrix.part != 'unit' && matrix.part != 'package'
+        run: xvfb-run -a npm run e2e -- --shard=${{ matrix.part }}/6 --grep-invert g8-serve.spec.ts
         env:
           BASECRAFT_PG_TEST_URL: postgres://basecraft:basecraft@localhost:5432/basecraft_test?sslmode=require
           BASECRAFT_MSSQL_TEST_URL: sqlserver://sa:BasecraftCi2026@localhost:1433/master?tls=require
       - name: e2e
-        if: runner.os == 'Windows'
-        run: npm run e2e -- --shard=${{ matrix.shard }}/4
-      # The strict bench reads the e2e output (test-results/perf-a1.json, written by recette-a1.spec.ts): none on macOS. That spec may
-      # be in another shard: run it alone here when this shard did not.
-      - name: Benches
-        if: runner.os != 'macOS' && matrix.shard == 1
+        if: runner.os == 'Windows' && matrix.part != 'unit' && matrix.part != 'package'
+        run: npm run e2e -- --shard=${{ matrix.part }}/6 --grep-invert g8-serve.spec.ts
+      # Two specs run here, after their build: g8-serve.spec.ts (the served base, in Chromium) and recette-a1.spec.ts, which writes the
+      # test-results/perf-a1.json the strict bench reads (it runs in its e2e part too). None on macOS. Keep this order.
+      - name: Served base in a browser, benches
+        if: runner.os != 'macOS' && matrix.part == 'package'
         shell: bash
         run: |
-          if [ ! -f test-results/perf-a1.json ]; then
-            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx playwright test tests/e2e/recette-a1.spec.ts; else npx playwright test tests/e2e/recette-a1.spec.ts; fi
-          fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run e2e -- tests/e2e/recette-a1.spec.ts tests/e2e/g8-serve.spec.ts; else npm run e2e -- tests/e2e/recette-a1.spec.ts tests/e2e/g8-serve.spec.ts; fi
           npm run bench
         env:
           BASECRAFT_BENCH_STRICT: 1
           BASECRAFT_BENCH_FACTOR: 2
       # Test builds: the dist:* scripts run the strict licence check, which blocks while an exception is pending.
       - run: npx electron-vite build
-        if: matrix.shard == 1
+        if: matrix.part == 'package'
       - run: npm run build:webclient
-        if: matrix.shard == 1
+        if: matrix.part == 'package'
       - run: node scripts/licenses.mjs --allow-pending
-        if: matrix.shard == 1
+        if: matrix.part == 'package'
       # The Summit Cycles sample File > New offers (gitignored, built each time: about 4 s); the Installers steps pack it
       - run: npm run templates
-        if: matrix.shard == 1
+        if: matrix.part == 'package'
       - name: Installers (Windows)
-        if: runner.os == 'Windows' && matrix.shard == 1
+        if: runner.os == 'Windows' && matrix.part == 'package'
         run: npx electron-builder --win --x64 --publish never
       # Signed (Developer ID) and notarized where the repository has the secrets, unsigned elsewhere: scripts/mac-dist.sh.
       # The secrets go to these two steps only.
       - name: Installers (macOS)
-        if: runner.os == 'macOS' && matrix.shard == 1
+        if: runner.os == 'macOS' && matrix.part == 'package'
         run: bash scripts/mac-dist.sh dist
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -143,10 +147,10 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # ponytail: .deb needs author.email (decision gate, Task 13); once set, drop "AppImage tar.gz" to build all targets.
       - name: Installers (Linux)
-        if: runner.os == 'Linux' && matrix.shard == 1
+        if: runner.os == 'Linux' && matrix.part == 'package'
         run: npx electron-builder --linux AppImage tar.gz --x64 --arm64 --publish never
       - uses: actions/upload-artifact@v4
-        if: matrix.shard == 1
+        if: matrix.part == 'package'
         with:
           name: installers-${{ runner.os }}
           path: |
@@ -159,18 +163,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: The packaged application starts and serves (Windows)
-        if: runner.os == 'Windows' && matrix.shard == 1
+        if: runner.os == 'Windows' && matrix.part == 'package'
         run: npm run smoke:packaged
       - name: The packaged application starts and serves (macOS)
-        if: runner.os == 'macOS' && matrix.shard == 1
+        if: runner.os == 'macOS' && matrix.part == 'package'
         run: npm run smoke:packaged
       - name: The packaged application starts and serves (Linux)
-        if: runner.os == 'Linux' && matrix.shard == 1
+        if: runner.os == 'Linux' && matrix.part == 'package'
         run: xvfb-run -a npm run smoke:packaged
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: diagnostics-${{ runner.os }}-${{ matrix.shard }}
+          name: diagnostics-${{ runner.os }}-${{ matrix.part }}
           path: |
             test-results/
             playwright-report/
